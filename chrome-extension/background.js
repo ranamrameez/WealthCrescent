@@ -344,7 +344,10 @@ async function pushRows(rows) {
   const errors = [];
   // Preserve every valid observation, including repeated prices. Tickers are
   // normalized, but rows are never collapsed into a single sample.
-  const scrapedRows = rows.filter(row => row?.ticker && Number.isFinite(row.price)).map(row => ({ ...row, ticker: String(row.ticker).trim().toUpperCase() }));
+  const { minPrice = 0, maxPrice = 30 } = typeof getScrapeConfig === 'function' ? await getScrapeConfig() : {};
+  const scrapedRows = rows.filter(row => row?.ticker && Number.isFinite(row.price)
+    && row.price > 0 && row.price >= minPrice && row.price <= maxPrice)
+    .map(row => ({ ...row, ticker: String(row.ticker).trim().toUpperCase() }));
   for (const [rowIndex, row] of scrapedRows.entries()) {
     try {
       const previousResponse = await networkRequest(`${RTDB_BASE_URL}/${priceCachePath(row.ticker)}.json?auth=${encodeURIComponent(auth.idToken)}`);
@@ -725,8 +728,11 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
       case 'SAVE_CONFIGS': {
         const target = new URL(message.scrape?.targetUrl);
         if (target.origin !== 'https://webd.thegroup.com.qa') throw new Error('Use a supported market URL.');
+        const minPrice = Number(message.scrape.minPrice ?? 0);
+        const maxPrice = Number(message.scrape.maxPrice ?? 30);
+        if (!Number.isFinite(minPrice) || !Number.isFinite(maxPrice) || minPrice < 0 || maxPrice <= minPrice) throw new Error('Set a non-negative QAR minimum and a maximum above it.');
         await setSyncConfig(message.sync);
-        await setScrapeConfig({ targetUrl: target.href });
+        await setScrapeConfig({ targetUrl: target.href, minPrice, maxPrice });
         sendResponse({ ok: true }); break;
       }
       case 'TEST_SCRAPE': {
