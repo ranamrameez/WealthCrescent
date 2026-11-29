@@ -17,4 +17,4 @@ Use a clean test device and an upgrade fixture. Keep Play Protect enabled. Insta
 
 ## Distribution documentation
 
-Android Agent 3, 29 November 2026. Align the repository download instructions with the Android workflow so testers can identify the legacy debug APK, the separate native preview APK, and the signed legacy outputs when available.
+The [download guide](../README.md#download-android-builds) identifies the legacy debug APK (`com.WealthCrescent.app.debug`), the independently installable native preview (`com.WealthCrescent.nativepreview`), and signed legacy outputs (`com.WealthCrescent.app`). The [Android workflow](../.github/workflows/android-build.yml) verifies the packaged preview manifest before publishing the preview APK. Use the signed legacy package as the upgrade baseline and the native preview for fixture testing.
