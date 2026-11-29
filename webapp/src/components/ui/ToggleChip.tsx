@@ -1,3 +1,4 @@
+import './ToggleChip.css';
 import { CheckIcon } from '../icons';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
@@ -25,12 +26,15 @@ export function ToggleChip({
       <button
         {...props}
         type="button"
-        className={`chip${checked ? ' active' : ''}`}
+        className={`chip checkbox-chip${checked ? ' active' : ''}`}
         onClick={() => onChange(!checked)}
-        aria-pressed={checked}
+        role="checkbox"
+        aria-checked={checked}
         title={title}
       >
-        {checked && <CheckIcon size={11} />}
+        <span className="checkbox-chip-indicator" aria-hidden="true">
+          {checked && <CheckIcon size={11} />}
+        </span>
         {label}
       </button>
     </div>

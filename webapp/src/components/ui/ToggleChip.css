@@ -1,0 +1,21 @@
+.chip.checkbox-chip {
+	gap: 7px;
+	text-align: start;
+}
+
+.checkbox-chip-indicator {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 15px;
+	width: 15px;
+	height: 15px;
+	box-sizing: border-box;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+}
+
+.chip.checkbox-chip:disabled {
+	cursor: default;
+	opacity: .55;
+	transform: none;
+}
