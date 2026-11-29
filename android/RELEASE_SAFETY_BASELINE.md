@@ -14,3 +14,7 @@ The [Android build on main](https://github.com/ranamrameez/WealthCrescent/action
 Get the exact warning text, Android version, device model, installation source, package version and certificate fingerprint for the affected build. Record the detail in the safety claim with private values redacted. The reported warning has yet to be reproduced and its cause is open.
 
 Use a clean test device and an upgrade fixture. Keep Play Protect enabled. Install through the signed internal testing track, record the result and check Play Console for unresolved findings. Verify that account-backed records survive upgrade and that manual entry and user-selected imports cover the replacement for background capture. Keep signing material, financial records and device identifiers out of PRs. Use the [Android register](DELIVERY_REGISTER.md) for the implementation and release claims.
+
+## Distribution documentation
+
+Android Agent 3, 29 November 2026. Align the repository download instructions with the Android workflow so testers can identify the legacy debug APK, the separate native preview APK, and the signed legacy outputs when available.
