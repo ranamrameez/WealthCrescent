@@ -16,6 +16,8 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QSE_TICKER_DATALIST_ID } from '../../../components/TickerDatalist';
 import { TickerLogo } from '../../../components/TickerLogo';
+import { useQseFeed } from '../hooks/useLiveQseWorkbook';
+import { qseTradePriceWarning } from '../../../lib/stockData/qseTradePriceWarning';
 import { confirmDialog } from '../../../components/ConfirmDialog';
 import { ArrowLeftIcon, ArrowRightIcon, CashIcon, CheckIcon, EditIcon, PlusIcon, SaveIcon, TrashIcon, TransferIcon, XIcon } from '../../../components/icons';
 import { toast } from '../../../components/Toast';
@@ -99,16 +101,19 @@ export function TransactionRows({ initial, onSaved }: { initial?: Partial<Transa
       toast(`Cannot sell ${quantityError.requested} ${quantityError.ticker}: only ${fmt(quantityError.available, 0)} shares are available after the earlier rows.`);
       return;
     }
-    const threshold = workbook.settings.tradePriceDeviationPct ?? 10;
-    const deviations = valid.flatMap(row => {
-      const ticker = row.ticker.toUpperCase();
-      const marketPrice = workbook.marketPrices[ticker] ?? 0;
-      const deviation = tradePriceDeviationPct(row.price, marketPrice);
-      return deviation !== null && Math.abs(deviation) > threshold
-        ? [`${ticker}: entered ${fmtQSEPrice(row.price)} vs market ${fmtQSEPrice(marketPrice)} (${deviation > 0 ? '+' : ''}${deviation.toFixed(1)}%)`]
-        : [];
-    });
-    if (deviations.length && !(await confirmDialog(`${deviations.join('\\n')}\\n\\nThis exceeds your ${threshold}% warning threshold. Save these trades anyway?`, 'Trade prices differ from market prices?'))) return;
+    const shared = useQseFeed.getState().points;
+    const now = Date.now();
+    const warnings = valid.map(row => qseTradePriceWarning(row, workbook, shared, now)).filter(warning => warning !== null);
+    let muted: string[] = [];
+    if (warnings.length && !(await confirmDialog(
+      `${warnings.map(warning => warning.text).join('\n')}\n\nExceeds your ${workbook.settings.tradePriceDeviationPct ?? 10}% warning threshold.`,
+      'Trade price differs from reference',
+      {
+        confirmLabel: 'Save anyway',
+        choices: [...new Set(warnings.map(warning => warning.ticker))].map(ticker => ({ key: ticker, label: `Don't warn for ${ticker}` })),
+        onConfirmedChoices: keys => { muted = keys; },
+      },
+    ))) return;
     if (!(await ensureSignedIn('Sign in to save your transactions.'))) return;
     try {
       const beforeCount = useWorkbookStore.getState().workbook.transactions.length;
@@ -119,6 +124,10 @@ export function TransactionRows({ initial, onSaved }: { initial?: Partial<Transa
       console.error('Failed to add QSE trade from the transaction form.', error);
       toast('Could not save the trade. Your entries are still here; please try again.');
       return;
+    }
+    if (muted.length) {
+      const store = useWorkbookStore.getState();
+      store.updateSettings({ priceWarningMutedTickers: [...new Set([...(store.workbook.settings.priceWarningMutedTickers ?? []), ...muted])] });
     }
     toast(`Added ${valid.length} transaction${valid.length > 1 ? 's' : ''}.`);
     setRows([emptyRow()]);

@@ -9,8 +9,8 @@ export async function mountConfig(container) {
     <p class="muted">Random push intervals vary between 1× and 2× this minimum. Constant timing uses the configured interval. Set 0 to sync after every automatic scrape.</p>
     </section><section class="config-section"><h3>Automatic scraping</h3><label>Scrape interval (seconds)<input name="scrapeIntervalSeconds" type="number" min="0" step="0.1" required></label><label><input name="scrapeOnPriceChange" type="checkbox"> Scrape on every price change</label><label><input name="sendMetadata" type="checkbox"> Send full scrape metadata</label><label><input name="respectTimeWindows" type="checkbox"> Follow Qatar time windows</label><p class="muted">By default Firebase receives only ticker, price, date/time, daily min/max and change. Enable metadata to also store parser keys, raw cells and diagnostics.</p></section><section class="config-section"><h3>Scraping windows (Qatar time)</h3><div class="windows"></div><button type="button" class="add-window secondary">Add time pair</button>
     <p class="muted">Automatic scraping runs within these windows. End times are exclusive; overnight pairs are supported. Manual scrape and push work outside these windows.</p>
-    </section></div><section class="config-section"><h3>Market page</h3><div class="config-grid">${Object.keys(scrape).map(key => `<label>${({ targetUrl: 'Market-watch URL', rowSelector: 'Row selector', tickerSelector: 'Ticker selector', priceSelector: 'Price selector', changeSelector: 'Change % selector', nameSelector: 'Company name selector' })[key]}<input name="${key}" type="text" ${key === 'targetUrl' ? 'required' : ''}></label>`).join('')}</div>
-    <p class="muted">Prices are detected automatically using named grid columns.</p>
+    </section></div><section class="config-section"><h3>Market page</h3><div class="config-grid">${Object.keys(scrape).map(key => `<label>${({ targetUrl: 'Market-watch URL', minPrice: 'Minimum price (QAR)', maxPrice: 'Maximum price (QAR)', rowSelector: 'Row selector', tickerSelector: 'Ticker selector', priceSelector: 'Price selector', changeSelector: 'Change % selector', nameSelector: 'Company name selector' })[key]}<input name="${key}" type="${key === 'targetUrl' ? 'text' : 'number'}" ${key === 'targetUrl' ? 'required' : 'min="0" step="any" required'}></label>`).join('')}</div>
+    <p class="muted">Only identified last-price columns within the QAR range are collected. Zero is treated as no quote.</p>
     </section><button type="submit">Save configurations</button><span class="config-message" role="status"></span></form>`;
   const form = container.querySelector('form');
   let dirty = false;
@@ -35,7 +35,7 @@ export async function mountConfig(container) {
     if (dirty && !changes.extensionConfigOwner) return;
     if (changes.extensionConfigOwner) dirty = false;
     const [scrape,sync] = await Promise.all([getScrapeConfig(),getSyncConfig()]);
-    form.elements.targetUrl.value = scrape.targetUrl;
+    for (const [key, value] of Object.entries(scrape)) form.elements[key].value = value;
     form.elements.minPushIntervalMinutes.value = sync.minPushIntervalMinutes;
     form.elements.pushTimingMode.value = sync.pushTimingMode;
   form.elements.scrapeIntervalSeconds.value = sync.scrapeIntervalSeconds ?? 0;

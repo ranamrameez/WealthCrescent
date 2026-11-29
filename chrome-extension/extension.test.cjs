@@ -36,16 +36,20 @@ test('AG Grid price uses lastPrice and preserves raw volume and price text', () 
   assert.equal(result.audit[0].selected.price, ' 12.340 ');
 });
 
-test('Configured invalid and zero prices remain in audit but are not pushed', () => {
-  const rows = ['bad', '0', '4.5'].map(value => {
-    const cells = { '.ticker': cell('QNBK'), '.price': cell(value) };
-    return { querySelector: selector => cells[selector], querySelectorAll: () => Object.values(cells) };
-  });
-  const ctx = context({ querySelectorAll: () => rows }); vm.runInContext(read('content.js'), ctx);
-  const result = JSON.parse(vm.runInContext(`JSON.stringify({ rows: scrapeWithConfig({ rowSelector: '.row', tickerSelector: '.ticker', priceSelector: '.price' }), audit: auditRows })`, ctx));
-  assert.equal(result.rows.length, 1);
-  assert.deepEqual(result.audit.map(row => row.accepted), [false, false, true]);
-  assert.equal(result.audit[0].selected.price, 'bad');
+test('Scraping rejects unlabeled numbers, zero and prices outside the configurable QAR range', async () => {
+  const { JSDOM } = require('../webapp/node_modules/jsdom');
+  const dom = new JSDOM(`<div role="row" row-id="IQCD"><span col-id="askVolume">10.16</span></div>
+    <table><thead><tr><th>Symbol</th><th>Volume</th><th>Last Price</th></tr></thead><tbody>
+    <tr><td>IQCD</td><td>10.16</td><td>10.19</td></tr><tr><td>ZERO</td><td>2</td><td>0</td></tr>
+    <tr><td>HIGH</td><td>20</td><td>30.01</td></tr></tbody></table>`);
+  const ctx = context(dom.window.document);
+  vm.runInContext(read('content.js'), ctx);
+  const result = JSON.parse(JSON.stringify(await vm.runInContext('scrapePrices({})', ctx)));
+  assert.deepEqual(result.rows.map(row => row.price), [10.19]);
+  assert.deepEqual(result.auditRows.map(row => row.accepted), [false, true, false, false]);
+  const wider = await vm.runInContext('scrapePrices({ minPrice: 11, maxPrice: 31 })', ctx);
+  assert.deepEqual(Array.from(wider.rows, row => row.price), [30.01]);
+  dom.window.close();
 });
 
 test('Stopped and out-of-window automatic cycles never access the market tab; stopping clears alarm', async () => {

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { TransactionRows, TransactionsPage } from '../TransactionsPage';
 import { DividendsSection } from '../../components/DividendsSection';
+import { ConfirmDialogHost } from '../../../../components/ConfirmDialog';
 import { useWorkbookStore } from '../../../../store/workbookStore';
 import { createEmptyWorkbook } from '../../../../store/defaultWorkbook';
 import { usePageTopBarStore } from '../../../../store/pageTopBarStore';
@@ -200,4 +201,20 @@ it('keeps the entered trade open for retry when the store save throws', async ()
     useWorkbookStore.setState({ addTransactions: originalAddTransactions });
     errorSpy.mockRestore();
   }
+});
+
+it('allows saving a QSE trade and muting its ticker after a ledger-reference warning', async () => {
+  render(<MemoryRouter><TransactionRows initial={{ ticker: 'QNBK', shares: 1, price: 16 }} /><ConfirmDialogHost /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Save transaction' }));
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(/last executed trade in this broker ledger/)).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: "Don't warn for QNBK" }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(useWorkbookStore.getState().workbook.settings.priceWarningMutedTickers).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Save transaction' }));
+  expect(screen.getByRole('checkbox', { name: "Don't warn for QNBK" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole('checkbox', { name: "Don't warn for QNBK" }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+  await waitFor(() => expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(3));
+  expect(useWorkbookStore.getState().workbook.settings.priceWarningMutedTickers).toEqual(['QNBK']);
 });

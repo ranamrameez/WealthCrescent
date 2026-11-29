@@ -30,6 +30,8 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_SCRAPE_CONFIG = {
   targetUrl: DEFAULT_TARGET_URL,
+  minPrice: 0,
+  maxPrice: 30,
 };
 
 export const DEFAULT_SYNC_CONFIG = {
@@ -66,12 +68,22 @@ export async function clearAuth() {
 
 export async function getScrapeConfig() {
   const { [STORAGE_KEYS.SCRAPE_CONFIG]: cfg } = await getStorage(STORAGE_KEYS.SCRAPE_CONFIG);
-  return { targetUrl: cfg?.targetUrl || DEFAULT_TARGET_URL };
+  const minPrice = Number(cfg?.minPrice ?? DEFAULT_SCRAPE_CONFIG.minPrice);
+  const maxPrice = Number(cfg?.maxPrice ?? DEFAULT_SCRAPE_CONFIG.maxPrice);
+  const range = Number.isFinite(minPrice) && Number.isFinite(maxPrice) && minPrice >= 0 && maxPrice > minPrice
+    ? { minPrice, maxPrice } : { minPrice: DEFAULT_SCRAPE_CONFIG.minPrice, maxPrice: DEFAULT_SCRAPE_CONFIG.maxPrice };
+  return { targetUrl: cfg?.targetUrl || DEFAULT_TARGET_URL, ...range };
 }
 
 export async function setScrapeConfig(patch) {
   const current = await getScrapeConfig();
-  await setStorage({ [STORAGE_KEYS.SCRAPE_CONFIG]: { ...current, ...patch } });
+  const next = { ...current, ...patch };
+  next.minPrice = Number(next.minPrice);
+  next.maxPrice = Number(next.maxPrice);
+  if (!Number.isFinite(next.minPrice) || !Number.isFinite(next.maxPrice) || next.minPrice < 0 || next.maxPrice <= next.minPrice) {
+    throw new Error('Set a non-negative QAR minimum and a maximum above it.');
+  }
+  await setStorage({ [STORAGE_KEYS.SCRAPE_CONFIG]: next });
 }
 
 export async function getSyncConfig() {
