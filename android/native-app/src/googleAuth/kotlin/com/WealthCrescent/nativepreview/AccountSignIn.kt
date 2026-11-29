@@ -125,7 +125,7 @@ private suspend fun signIn(
     )
     val credential = manager.getCredential(context, request).credential
     if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-        throw GoogleIdTokenParsingException("Unexpected credential type")
+        throw GoogleIdTokenParsingException(IllegalArgumentException("Unexpected credential type"))
     }
     val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
     auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
