@@ -37,6 +37,11 @@ export function previewQseStatementTrades(table: string[][], fileName: string, t
   ];
   const existingById = new Map(existing.filter(row => row.id).map(row => [recordKey(row), row]));
   const result = parseTheGroupStatement(table, existing, { tickerNames, reviewTrades: true, exactTradeRows: !!coverage });
+  const unreadableDateRows = result.unreadableDateRows;
+  const coverageIssue = unreadableDateRows.length
+    ? `Complete-range reconciliation requires readable dates. Check statement rows ${unreadableDateRows.join(', ')}.`
+    : undefined;
+  if (coverage && coverageIssue) throw new Error(coverageIssue);
   const rows = result.records.map((row, index) => {
     const incoming = result.incomingValues[index] ?? row;
     const match = row.id ? existingById.get(recordKey(row)) : undefined;
@@ -56,7 +61,7 @@ export function previewQseStatementTrades(table: string[][], fileName: string, t
   const removals = coverage ? reviewCoveredTrades(coverage, rows.map(row => row.incoming.date),
     workbook.transactions, new Set(rows.flatMap(row => row.match?.kind === 'trade' && row.match.id ? [row.match.id] : []))) : [];
   return {
-    rows, removals, coverage, persisted, table, tickerNames, fileName, owner, snapshot: ledgerSnapshot(workbook), brokerId: workbook.activeBrokerId,
+    rows, removals, coverage, coverageIssue, persisted, table, tickerNames, fileName, owner, snapshot: ledgerSnapshot(workbook), brokerId: workbook.activeBrokerId,
     brokerName: workbook.brokerProfiles.find(broker => broker.id === workbook.activeBrokerId)?.name ?? 'Active QSE broker',
     currency: workbook.settings.currency,
   };
@@ -110,6 +115,7 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
   if (workbook.activeBrokerId !== preview.brokerId || workbook.settings.currency !== preview.currency || ledgerSnapshot(workbook) !== preview.snapshot) {
     throw new Error('The broker or its ledger changed. Open the statement again.');
   }
+  if (preview.coverage && preview.coverageIssue) throw new Error(preview.coverageIssue);
   if (preview.coverage && preview.rows.some(row => row.conflict || row.blocked)) {
     throw new Error('Resolve the flagged statement records before applying the complete range.');
   }

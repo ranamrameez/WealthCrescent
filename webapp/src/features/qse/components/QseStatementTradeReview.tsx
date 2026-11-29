@@ -86,7 +86,8 @@ export function QseStatementTradeReviewContent({ preview: initialPreview, onClos
         <StatCard2 label="Mismatched" value={mismatches.length} />
         <StatCard2 label="Needs review" value={conflicts.length} />
       </div>
-      {!preview.coverage && <StatementCoverageFields onReview={coverage => {
+      {preview.coverageIssue && <Notice tone="warning">{preview.coverageIssue}</Notice>}
+      {!preview.coverage && !preview.coverageIssue && <StatementCoverageFields onReview={coverage => {
         try {
           setPreview(reviewQseStatementCoverage(initialPreview, coverage));
           setError('');

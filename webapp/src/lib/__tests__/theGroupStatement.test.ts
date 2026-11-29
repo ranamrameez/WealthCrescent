@@ -19,6 +19,7 @@ describe('The Group Cash statement', () => {
       ['', 'SWIFT TR. FROM', '', '', '', '6010'], ['', 'Electronic Transfer', '', '', '', '-10'],
       ['15/10/2026', 'Trading Reward', '', '', '', '1'],
     ]);
+    expect(result.unreadableDateRows).toEqual([]);
     expect(result.records).toHaveLength(3);
     expect(result.records[0]).toMatchObject({ ticker: 'QFLS', shares: 2, price: 12.24, action: 'BUY' });
     expect(result.records[1]).toMatchObject({ gross: 6010, fee: 10 });

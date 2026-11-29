@@ -17,7 +17,7 @@ General action suggestions for modules and ordinary recurring categories such as
 
 ## 2026-11-29 — Broker statement authority and reconciliation review
 
-The Group and AHL execution reviews support confirmed complete ranges in [PR #129](https://github.com/ranamrameez/WealthCrescent/pull/129). Use **Review complete range** with the dates from a complete, unfiltered broker export. Partial imports remain selective.
+The Group and AHL execution reviews support confirmed complete ranges in [PR #129](https://github.com/ranamrameez/WealthCrescent/pull/129). Use **Review complete range** with the dates from a complete, unfiltered broker export. Partial imports remain selective. If The Group export contains event rows with an unreadable nonblank date, the review lists their source row numbers and disables complete-range reconciliation. A corrected export is required to review removals. Selective import stays available for recognized rows.
 
 - Import every supported broker row and preserve the broker-reported figures. Flag unrecognized rows in the preview so an incomplete parse cannot remove local records.
 - Use the confirmed inclusive statement period and selected broker account. Keep trades before the start and after the end. Within complete coverage, keep every broker-backed trade, add missing broker rows, replace conflicting app values with broker values and show app-only manual rows as proposed removals. Show the original and proposed values and let the user confirm or cancel the reconciliation. Keep is available for uncovered rows only.
