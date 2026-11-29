@@ -5,9 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,6 +57,9 @@ private fun PreviewApp() {
     var page by rememberSaveable { mutableStateOf(PreviewPage.Overview) }
     BackHandler(enabled = page != PreviewPage.Overview) { page = PreviewPage.Overview }
 
+    val colors = MaterialTheme.colorScheme
+    val ambientTint = if (isSystemInDarkTheme()) 0.12f else 0.08f
+
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -67,7 +75,17 @@ private fun PreviewApp() {
         },
     ) { insets ->
         Column(
-            modifier = Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(colors.primary.copy(alpha = ambientTint), Color.Transparent),
+                        endY = with(LocalDensity.current) { 320.dp.toPx() },
+                    ),
+                )
+                .padding(insets)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(page.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)

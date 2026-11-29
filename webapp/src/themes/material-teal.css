@@ -84,7 +84,7 @@ html[data-color="material-teal"] .pill {
 	border: 0;
 }
 html[data-color="material-teal"] body {
-	background: var(--bg);
+	background-color: var(--bg);
 	color: var(--text);
 }
 html[data-color="material-teal"] .sidebar,
@@ -107,7 +107,7 @@ html[data-color="material-teal"] .chip:not(.active) {
 }
 html[data-color="material-teal"][data-theme="light"] body,
 html[data-color="material-teal"][data-theme="dark"] body {
-	background: var(--bg);
+	background-color: var(--bg);
 	color: var(--text);
 }
 html[data-color="material-teal"][data-theme="light"] .navbtn,

@@ -9,3 +9,26 @@
 @import './copper.css';
 @import './gold.css';
 @import './material-teal.css';
+
+/* Shared canvas treatment, including themes with their own body background. */
+@layer ambient {
+	:root {
+		--ambient-tint: 12%;
+	}
+	:root[data-theme="light"] {
+		--ambient-tint: 8%;
+	}
+}
+
+html body {
+	background-image:
+		radial-gradient(ellipse 72% 32rem at 4% 0%, color-mix(in srgb, var(--accent) var(--ambient-tint), transparent), transparent),
+		radial-gradient(ellipse 54% 25rem at 100% 12rem, color-mix(in srgb, var(--info) 7%, transparent), transparent);
+	background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+	html body {
+		background-image: none;
+	}
+}
