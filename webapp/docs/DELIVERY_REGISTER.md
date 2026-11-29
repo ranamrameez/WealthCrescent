@@ -6,7 +6,7 @@ Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-
 
 ## November 29 delivery priority
 
-Prioritize web fixes alongside native Android. Address sign-in recovery and broker statement reconciliation in independently testable slices. Roll out the shared ambient canvas across the web app and verify all themes in both modes. Coordinate application data migration with the dedicated backend.
+Prioritize web fixes alongside native Android. Address sign-in recovery and broker statement reconciliation in independently testable slices. Roll out the shared ambient canvas across the web app and verify all themes in both modes. Use the existing web workflows and calculation results as the reference for [backend extraction](../../functions/DELIVERY_REGISTER.md#start-extraction-from-the-working-web-app). Start with the account summary, then Cash and Bank reads and commands. Keep web Firebase access available while each shared API workflow is validated with both clients.
 
 | Work | Claim IDs and ownership |
 | --- | --- |
