@@ -1,11 +1,11 @@
 # Native Google sign-in
 
-The standard APK includes the offline cash ledger. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. The cash ledger belongs to the test installation and is shared when switching Google accounts. Use synthetic cash entries for these checks.
+The standard APK includes the offline cash ledger. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. The offline cash ledger belongs to the test installation. A separate signed-in section reads the most recent 20 Cash entries from the web ledger. Use synthetic cash entries for these checks.
 
 ## Prepare a test build
 
 1. Register `com.WealthCrescent.nativepreview.auth` in the existing `qse-app` Firebase project. Register the SHA-1 and SHA-256 fingerprints for the certificate that signs the APK. Run `./gradlew :native-app:signingReport -PwcGoogleAuth=true` from `android/` to get the debug fingerprints.
-2. Enable the Google provider in Firebase Authentication and download the Android Firebase configuration for the registered app. Use the Android app ID and API key from that configuration, and the **web** OAuth client ID for the same Firebase project. Confirm any API key restrictions allow the registered test app and the Firebase Auth APIs.
+2. Enable the Google provider in Firebase Authentication and download the Android Firebase configuration for the registered app. Use the Android app ID and API key from that configuration, and the **web** OAuth client ID for the same Firebase project. Confirm any API key restrictions allow the registered test app and the Firebase APIs used by the build.
 3. Add these public client configuration values to local Gradle properties. Keep this file outside the repository.
 
    ```properties
@@ -25,3 +25,7 @@ The standard APK includes the offline cash ledger. Build the opt-in variant to t
 - Build without `-PwcGoogleAuth=true` and verify that it retains the standard package ID and passes the packaged preview manifest check.
 
 [Firebase Android Google sign-in](https://firebase.google.com/docs/auth/android/google-signin)
+
+## Signed-in Cash
+
+Android Agent 1, November 29, 2026. The test APK reads `users/{uid}/cash/entries` using the signed-in Firebase identity. Compare dated entries, amount, direction and currency against web Cash, including existing records with the `IN`/`OUT` direction field. Refresh after a web edit. Sign out during a read, sign in with a second account, and verify that neither its empty state nor its transaction list exposes the previous account's entries. Verify denied access and retry. The cloud section is read-only during this slice.
