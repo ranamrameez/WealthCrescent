@@ -2,6 +2,10 @@
 
 Replace the legacy wrapper with a full-featured Kotlin and Jetpack Compose client. Use the [claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md). Each row is independently claimable. Split feature waves into one named module or workflow per PR.
 
+## November 29 delivery priority
+
+Prioritize the native Compose replacement and targeted web fixes. Native order is release-safety evidence, foundation and accessibility, Google sign-in, then account and ledger screens against the dedicated API. Design references and concrete workflow patterns are in the [Android fintech design study](../docs/FINTECH_DESIGN_STUDY.md). Apply the shared ambient canvas treatment to new native screens through the preview shell.
+
 | ID | Work | Acceptance and dependency |
 | --- | --- | --- |
 | android-release-safety | Investigate the reported Android warning and define the native release baseline. | Capture exact warning text, Android version, distribution source, signer and build/version. Inspect release manifest, dependencies and Play Console findings. Remove WebView, JavaScript bridge, notification listener and any SMS access from the native release artifact. Verify clean install and signed internal-track upgrade with Play Protect enabled. No release until applicable findings are resolved. The reported cause is unverified. |

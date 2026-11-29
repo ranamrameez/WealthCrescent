@@ -4,6 +4,10 @@ See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported
 
 Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
 
+## November 29 delivery priority
+
+Prioritize web fixes alongside native Android. Address sign-in recovery and broker statement reconciliation in independently testable slices. Roll out the shared ambient canvas across the web app and verify all themes in both modes. Coordinate application data migration with the dedicated backend.
+
 | Work | Claim IDs and ownership |
 | --- | --- |
 | Access | `auth-google-recovery` owns web sign-in. Native Google sign-in is tracked separately under [Android](../../android/DELIVERY_REGISTER.md). |
