@@ -6,7 +6,9 @@ Record every material user-requested feature, fix, scope change, and product dec
 
 Start follow-ups from current `main`. Follow the [delivery task register](webapp/docs/MULTI_AGENT_WORKFLOW.md) to claim one ready group or named task in a scoped PR before editing shared code. Own the claim through development, testing, exact-head GitHub Actions, merge and merge verification. Merge each accepted PR independently of unrelated work. If a genuine blocker remains after recovery attempts, record the blocker and claim status in the PR, finish any independent slice and continue with ready, unowned work.
 
-## Continue until the claimed work is merged
+## Complete and merge claimed work in the same run
+
+Agents must complete their claimed work in one continuous run, from implementation through validation, review fixes, merge, and verification on `main`. Continue between checkpoints without waiting for another user prompt. End before merge only if the user asks you to pause, approval is required, or a documented blocker prevents further progress.
 
 - At the start of a turn or after resuming a session, check your existing claims first. If a claim is actionable, resume it immediately. Keep working in the current turn through implementation, tests, CI, review fixes, merge, and verification on `main`. A status update, opened PR, passing local tests, or running CI is a checkpoint. Send progress in commentary and continue working. Wait for active checks and recover from ordinary failures without asking for another prompt.
 - After verifying a merge, record the evidence and immediately start the next actionable slice of your claim. When the claim is complete, reread the delivery register and open PRs, claim the next ready unowned task within the assigned scope, and start it in the same turn. A request for status during active work calls for a brief update followed by continued work unless the user asks you to pause.
