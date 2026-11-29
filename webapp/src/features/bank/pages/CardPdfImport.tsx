@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { parseDateInput } from '../../../lib/format';
+import { readStatementImportFile, STATEMENT_FILE_ACCEPT, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { useRef, useState } from 'react';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
 import { StandardButton } from '../../../components/standard/Button';
@@ -15,10 +17,32 @@ const kinds: [CreditCardTransactionKind, string][] = [
   ['charge', 'Charge'], ['payment', 'Payment'], ['fee', 'Fee'], ['markup', 'Interest or markup'], ['cashAdvance', 'Cash advance'],
 ];
 
+const sourceDateFormats = ['DD/MM/YYYY', 'MM/DD/YYYY', 'DD-MM-YYYY', 'MM-DD-YYYY', 'DD-MMM-YYYY', 'YYYY-MMM-DD'] as const;
+
+function statementAmount(raw: string | undefined, currency: string) {
+  const text = raw?.trim().replaceAll('−', '-').replace(/^\((.*)\)$/, '-$1');
+  if (!text) return NaN;
+  const sign = text.startsWith('-') ? -1 : 1;
+  const value = text.replace(/^[+-]/, '').trim().split(/\s+/);
+  if (value[0]?.toUpperCase() === currency) value.shift();
+  if (value.at(-1)?.toUpperCase() === currency) value.pop();
+  const amount = value.join(' ').replace(/^[\p{Sc}]\s*/u, '');
+  return /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount) ? sign * Number(amount.replaceAll(',', '')) : NaN;
+}
+
 export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: () => void }) {
   const ensureSignedIn = useEnsureSignedIn();
   const transactions = useCreditCardWorkbookStore(state => state.workbook.transactions);
-  const [rows, setRows] = useState<Entry[]>([]);
+  const version = useRef(0);
+  const [dateFormat, setDateFormat] = useState<(typeof sourceDateFormats)[number]>('DD/MM/YYYY');
+  const [table, setTable] = useState<string[][]>([]);
+  const [mapping, setMapping] = useState({ date: '', description: '', amount: '' });
+  const [columns = [], ...body] = table;
+  const rows: Entry[] = body.map(row => ({
+    date: parseDateInput(row[columns.indexOf(mapping.date)] ?? '', dateFormat) ?? '',
+    description: row[columns.indexOf(mapping.description)]?.trim() ?? '',
+    amount: statementAmount(row[columns.indexOf(mapping.amount)], card.currencyCode),
+  }));
   const [choices, setChoices] = useState<Record<number, CreditCardTransactionKind | ''>>({});
   const [owner, setOwner] = useState<string>();
   const [filename, setFilename] = useState('');
@@ -28,29 +52,37 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
   const seen = new Set<string>();
   const report = rows.map((row, index) => {
     const identity = key(row);
-    const disabled = recorded.has(identity) || seen.has(identity);
-    seen.add(identity);
-    return { row, index, disabled };
+    const invalid = !row.date ||
+      !row.description || !Number.isFinite(row.amount) || row.amount === 0;
+    const disabled = invalid || recorded.has(identity) || seen.has(identity);
+    if (!invalid) seen.add(identity);
+    return { row, index, disabled, invalid };
   });
   const selected = report.filter(row => choices[row.index] && !row.disabled);
   const page = useTablePagination(report);
 
   async function read(file: File) {
+    const reading = ++version.current;
     setBusy(true);
     setError('');
-    setRows([]);
+    setTable([]);
     setChoices({});
     const currentOwner = getCurrentUser()?.uid;
     try {
-      const { readBankStatementPdf } = await import('../../../lib/bankStatementPdf');
-      const [, ...table] = await readBankStatementPdf(file);
-      setRows(table.map(([date, description, amount]) => ({ date, description, amount: Number(amount) })));
+      const table = await readStatementImportFile(file);
+      if (reading !== version.current) return;
+      setMapping({
+        date: suggestStatementColumn(table[0], 'date'),
+        description: suggestStatementColumn(table[0], 'description'),
+        amount: suggestStatementColumn(table[0], 'amount'),
+      });
+      setTable(table);
       setFilename(file.name);
       setOwner(currentOwner);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not read the card statement.');
+      if (reading === version.current) setError(cause instanceof Error ? cause.message : 'Could not read the card statement.');
     } finally {
-      setBusy(false);
+      if (reading === version.current) setBusy(false);
     }
   }
 
@@ -82,16 +114,34 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
 
   return <Modal title="Import card statement" onClose={onClose} widthClass="60">
     <div className="stack-md">
-      <p>Review the PDF’s original signs and select the type of each transaction to add. Leave refunds and uncertain rows skipped.</p>
-      <Field label="Credit card statement (PDF)"><TextInput type="file" accept=".pdf,application/pdf" disabled={busy}
+      <p>Review the column mapping and original signs. Choose an import type for each transaction to add.</p>
+      <Field label="Credit card statement"><TextInput type="file" accept={STATEMENT_FILE_ACCEPT} disabled={busy}
         onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void read(file); }} /></Field>
       {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
       {rows.length > 0 && <>
+        <div className="row">
+          <Field label="Source date format"><Select value={dateFormat} disabled={busy} onChange={event => {
+            const format = sourceDateFormats.find(item => item === event.target.value);
+            if (format) { setDateFormat(format); setChoices({}); }
+          }}>
+            {sourceDateFormats.map(format => <option key={format}>{format}</option>)}
+          </Select></Field>
+          {(['date', 'description', 'amount'] as const).map(field => <Field key={field} label={field[0].toUpperCase() + field.slice(1) + ' column'}>
+            <Select value={mapping[field]} disabled={busy} onChange={event => {
+              const column = event.target.value;
+              setMapping(previous => ({ ...previous, [field]: column }));
+              setChoices({});
+            }}>
+              <option value="">Select a column</option>
+              {columns.map(column => <option key={column} value={column}>{column}</option>)}
+            </Select>
+          </Field>)}
+        </div>
         <div className="table-scroll"><table>
           <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Statement amount ({card.currencyCode})</th><th scope="col">Import as</th></tr></thead>
-          <tbody>{page.rows.map(({ row, index, disabled }) => <tr key={index}>
+          <tbody>{page.rows.map(({ row, index, disabled, invalid }) => <tr key={index}>
             <td>{row.date}</td><td>{row.description}</td><td>{row.amount}</td>
-            <td>{disabled ? 'Matching row already recorded or listed above' : <Select aria-label={`Import type for row ${index + 1}`} disabled={busy} value={choices[index] ?? ''}
+            <td>{invalid ? 'Check the date, description, and amount' : disabled ? 'Matching row already recorded or listed above' : <Select aria-label={`Import type for row ${index + 1}`} disabled={busy} value={choices[index] ?? ''}
               onChange={event => setChoices(previous => ({ ...previous, [index]: event.target.value as CreditCardTransactionKind | '' }))}>
               <option value="">Skip</option>{kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>}</td>
