@@ -30,3 +30,5 @@ Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consec
 ## 2026-11-29 — Checkbox and action button distinction
 
 [PR #126](https://github.com/ranamrameez/WealthCrescent/pull/126) shipped the shared ToggleChip indicator and checkbox semantics. Individually implemented controls still require app-wide verification. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
+
+The confirmed-range implementation is the `trading-acceptance` follow-up to PR #122, claimed by Codex on 2026-11-29.
