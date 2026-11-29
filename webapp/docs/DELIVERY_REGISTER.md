@@ -17,3 +17,11 @@ Prioritize web fixes alongside native Android. Address sign-in recovery and brok
 | QSE statement import data integrity | [`qse-import-data-integrity`](qse-import-data-integrity.md) has verified snapshots and partial recovery evidence. Reward protection is merged. Broader implementation still requires explicit approval. |
 
 Publish the PR under the listed claim ID so the central workflow and platform registers point to the same work.
+
+## Google sign-in diagnostics
+
+Web Agent 1, 2026-11-29 (Qatar). This slice checks the deployed web authentication setup, records evidence and identifies what an approved test session must verify.
+
+- **Verified on 2026-11-29.** The production GitHub Pages app and the configured Firebase `/__/auth/handler` and `/__/auth/iframe` endpoints returned HTTP 200. The GitHub Pages origin returned HTTP 404 for `/__/auth/handler`. The client calls `signInWithRedirect` with `qse-app.firebaseapp.com` as its auth domain, so its helper iframe is cross-origin. The existing redirect and friendly-error fixtures passed (10 tests).
+- **Likely failure mode.** [Firebase documents](https://firebase.google.com/docs/auth/web/redirect-best-practices) that its redirect helper needs a supported setup when a browser blocks third-party storage. Endpoint reachability establishes the deployed topology. An approved test account or staging tenant is required to confirm the user-reported return failure, and Firebase/Google console access is required to inspect authorized domains and redirect URIs.
+- **Recovery acceptance.** In staging, validate a same-origin Firebase Hosting setup before proposing a production cutover. Confirm the hosting origin and its `/__/auth/handler` are authorized. Test a signed-out deep link, successful Google return, reload, logout, account switch, cancellation and visible errors on desktop and mobile with cross-site storage blocked. Keep the production GitHub Pages configuration until that trial passes. Track this verification separately from the merged redirect-start cleanup in [#88](https://github.com/ranamrameez/WealthCrescent/pull/88).
