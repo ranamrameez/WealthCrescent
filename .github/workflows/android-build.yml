@@ -57,6 +57,11 @@ jobs:
           path: ${{ runner.temp }}/WealthCrescent-native-preview.apk
           if-no-files-found: error
 
+      - name: Compile opt-in native Google sign-in
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: bash ./gradlew :native-app:compileDebugKotlin -PwcGoogleAuth=true --no-daemon
+
   publish-preview:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build

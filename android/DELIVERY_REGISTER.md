@@ -30,3 +30,7 @@ The native app must support real user data and verified workflows across all led
 - 2026-11-29, Android Agent 1, `android-native-foundation`: retain independent tab scroll positions on navigation and recreation, and give each navigation item one accessible label. Scope is the native preview shell. Verify the Android PR build and packaged manifest, then check navigation, back behavior and rotation on a device or emulator.
 
 - 2026-11-29, Android Agent 1, `android-retire-wrapper-download`: retire the legacy wrapper and publish a directly downloadable native preview APK linked from the docs. Verify the native build and packaged manifest in PR CI, then verify the direct link after merge.
+
+## Native Google sign-in
+
+[PR #135](https://github.com/ranamrameez/WealthCrescent/pull/135) adds an opt-in test build with an Accounts sign-in and sign-out flow. Follow the [test setup and acceptance checks](native-app/GOOGLE_SIGN_IN.md) for Firebase UID continuity, cancellation, restart, and account switching. Live acceptance requires the test APK signing certificate to be registered and an approved test account.

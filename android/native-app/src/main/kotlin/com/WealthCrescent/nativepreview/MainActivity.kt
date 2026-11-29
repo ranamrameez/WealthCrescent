@@ -99,6 +99,7 @@ private fun PreviewApp() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(page.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                if (page == PreviewPage.Accounts) AccountSignIn()
                 if (initialEntries.isFailure) {
                     Text("The local cash ledger could not be opened.", color = colors.error)
                 } else {
