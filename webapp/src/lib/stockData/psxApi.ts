@@ -1,6 +1,7 @@
 import { get, ref, runTransaction, serverTimestamp } from 'firebase/database';
 import { auth, db } from '../firebase/client';
 import { PSX_CACHE_MS, PSX_PRICE_PATH, psxCacheKey, validPsxPath } from '../../../../functions/psxDataModel.mjs';
+import { decodePsxDataset, psxDatasetCachePath } from '../../../../functions/psxQuoteInputs.mjs';
 export { buildPsxReference } from '../../../../functions/psxDataModel.mjs';
 export type { PsxReference, PsxSector, PsxScreenerRow } from '../../../../functions/psxDataModel.mjs';
 
@@ -22,7 +23,7 @@ export async function requestPsxDataset(path: string) {
 /** Reads only our shared Firebase cache. The scheduled worker owns provider access. */
 export function fetchPsx<T = unknown>(path: string, ttl = PSX_CACHE_MS): Promise<PsxResponse<T>> {
   if (!validPsxPath(path)) return Promise.reject(new Error('Unsupported PSX dataset.'));
-  const id = psxCacheKey(path), key = 'psx-api:' + path;
+  const key = 'psx-api:' + path;
   let saved = memory.get(key);
   if (!saved) try {
     const value = JSON.parse(localStorage.getItem(key) || 'null');
@@ -35,15 +36,14 @@ export function fetchPsx<T = unknown>(path: string, ttl = PSX_CACHE_MS): Promise
   const request = (async (): Promise<PsxResponse> => {
     try {
       if (!db) throw new Error('Market data storage is unavailable.');
-      const snapshot = await get(ref(db, 'PSX/api/' + id));
+      const snapshot = await get(ref(db, psxDatasetCachePath(path)));
       const entry = snapshot.val();
       if (!entry?.payload) {
         if (path === PSX_PRICE_PATH) throw new Error('Shared PSX prices are not available yet.');
         if (auth?.currentUser) await requestPsxDataset(path);
         throw new Error(auth?.currentUser ? 'Dataset requested. It will appear after the next scheduled refresh (up to 15 minutes).' : 'This dataset has not been cached yet. Sign in to request it.');
       }
-      const value: PsxResponse = JSON.parse(entry.payload);
-      if (!value || !('data' in value) || !Number.isFinite(Date.parse(value.meta?.timestamp)) || !Number.isFinite(entry.fetchedAt)) throw new Error('Invalid cached market data.');
+      const value = decodePsxDataset(entry);
       value.stale = !!value.stale || Date.now() - entry.fetchedAt > ttl;
       const stored = { at: value.stale ? 0 : entry.fetchedAt, value };
       memory.set(key, stored);

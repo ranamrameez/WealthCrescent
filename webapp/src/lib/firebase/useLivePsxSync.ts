@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { fetchPsxQuotePayload } from '../../../../functions/psxQuoteInputs.mjs';
 import { parsePsxScreener } from '../stockData/livePsx';
 import { fetchPsx } from '../stockData/psxApi';
 import { usePsxFeed } from '../../features/psx/hooks/useLivePsxWorkbook';
@@ -15,7 +16,7 @@ export function useLivePsxSync() {
       if (!usePsxFeed.getState().updatedAt) usePsxFeed.setState({ loading: true });
       try {
         // Shared client handles memory, persisted fallback, and provider-cache freshness.
-        const payload = await fetchPsx('/prices').catch(() => fetchPsx('/screener'));
+        const payload = await fetchPsxQuotePayload(fetchPsx);
         if (disposed) return;
         const points = parsePsxScreener(payload);
         usePsxFeed.setState({ points, error: payload.stale ? 'Showing cached PSX prices; fresh data is unavailable.' : '', loading: false, updatedAt: payload.meta.timestamp });
