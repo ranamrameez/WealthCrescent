@@ -6,6 +6,8 @@ Use the [common claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md
 
 Deliver an independently deployable backend application with a versioned API for web, Android, and extension market-data ingestion. Firebase Auth may remain the identity provider. The backend verifies credentials, derives account ownership from the verified identity, and is the only application component with database access after cutover. Firebase Realtime Database can remain the server-side datastore behind an adapter. Existing scheduled Functions can call backend services during migration.
 
+The [standalone backend runbook](../backend/README.md) covers the independently runnable service and its versioned liveness endpoint ([PR #147](https://github.com/ranamrameez/WealthCrescent/pull/147)).
+
 ## Start extraction from the working web app
 
 Decision recorded November 29, 2026 (Qatar). Extract the existing web application's business logic and data workflows into the dedicated backend in independently testable slices. Build real native Android workflows in parallel using the same Firebase Auth identity, Realtime Database paths, and access rules as the web app during migration. Keep Firebase access behind client repository interfaces so each workflow can switch to the shared API as it becomes ready.
