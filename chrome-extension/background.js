@@ -316,7 +316,7 @@ async function syncTickerPoint(ticker, point, auth) {
   const key = String(Date.parse(point.time));
   const response = await networkRequest(RTDB_BASE_URL + '/QSE.json?auth=' + encodeURIComponent(auth.idToken), {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ['tickers/' + ticker + '/allPrices/' + key]: point, ['tickers/' + ticker + '/latest']: point, ['priceHistory/' + ticker + '/' + key]: point }),
+    body: JSON.stringify({ ['tickers/' + ticker + '/allPrices/' + key]: point, ['tickers/' + ticker + '/latest']: point, ['priceHistory/' + ticker + '/' + key]: point, ['prices/' + ticker]: point.price }),
   });
   if (!response.ok) throw new Error('Ticker price/history sync failed (' + response.status + ')');
   return true;
@@ -356,13 +356,10 @@ async function pushRows(rows) {
       const observationTime = new Date(Date.parse(nowIso) + rowIndex).toISOString();
       const point = { ticker: row.ticker, date: today, time: observationTime, price: row.price, min: row.dayLow ?? null, max: row.dayHigh ?? null, change: row.changePct ?? change.deltaPct, dayHigh: row.dayHigh ?? null, dayLow: row.dayLow ?? null, ...change,
         ...(syncConfig.sendMetadata ? { priceKey: row.priceKey || null, highLowKey: row.highLowKey || null, highLowRaw: row.highLowRaw || [], rangeError: row.rangeError || '', raw: row.raw || [], name: row.name || null, scrapedChangePct: row.changePct ?? null } : {}) };
-      if (previousPrice !== row.price) await putScalar(priceCachePath(row.ticker), row.price, auth.idToken);
+      await syncTickerPoint(row.ticker, point, auth);
       pushedSnapshot = null;
       pushed++;
       syncedTickers.push(row.ticker);
-      try {
-        await syncTickerPoint(row.ticker, point, auth);
-      } catch (error) { errors.push(`${row.ticker}: current price synced; history failed: ${error.message}`); }
     } catch (e) {
       errors.push(`${row.ticker}: ${e.message || e}`);
     }

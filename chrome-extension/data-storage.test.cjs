@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname,name),'utf8');
-function databaseContext(seed = {}) {
+function databaseContext(seed = {}, rejectWrite = () => false) {
   const db = structuredClone(seed), calls = []; let version = 1;
   const get = path => path.split('/').reduce((value,key) => value?.[key],db) ?? null;
   function put(path,value) { const parts=path.split('/'),key=parts.pop(); let parent=db; for(const p of parts) parent=parent[p] ||= {}; parent[key]=value; version++; }
@@ -16,6 +16,7 @@ function databaseContext(seed = {}) {
     priceDeviation:()=>({}), saveExtensionConfigs:async()=>{}, patchStatus:async()=>{},
     fetch:async(url,options={})=>{
       const path=new URL(url).pathname.slice(1,-5), method=options.method || 'GET';calls.push({path,method});
+      if (rejectWrite(method, path)) return {ok:false,status:403};
       if(method==='PUT') { if(options.headers?.['if-match'] && options.headers['if-match']!==String(version)) return {ok:false,status:412}; put(path,JSON.parse(options.body)); }
       if(method==='PATCH') for(const [key,value] of Object.entries(JSON.parse(options.body))) put(path+'/'+key,value);
       const tag=String(version);return {ok:true,status:200,headers:{get:()=>tag},json:async()=>structuredClone(get(path))};
@@ -60,9 +61,27 @@ test('pushRows writes the same daily bounds alongside canonical and compatible h
   const result=await vm.runInContext('pushRows([{ticker:"QFLS",price:11,dayHigh:13,dayLow:9,highLowKey:"highLow",highLowRaw:["13","9"]}])',ctx);
   assert.equal(result.pushed,1);assert.equal(result.errors.length,0);
   const latest=get('QSE/tickers/QFLS/latest');
+  assert.equal(get('QSE/prices/QFLS'),11);
   assert.equal(latest.dayHigh,13);assert.equal(latest.dayLow,9);assert.equal(latest.highLowKey,'highLow');
   assert.equal(get('QSE/tickers/QFLS/dayToDayBounds/'+latest.date+'/high'),13);
   assert.deepEqual(get('QSE/tickers/QFLS/allPrices/'+Date.parse(latest.time)),latest);
+});
+test('A rejected observation write leaves the previous quote and keeps the scrape unsynced', async () => {
+  const previous = { price: 10, date: '2026-10-01', time: '2026-10-01T12:00:00Z' };
+  const { ctx, get } = databaseContext({
+    QSE: {
+      migrationVersion: 2,
+      prices: { QFLS: 10 },
+      tickers: { QFLS: { latest: previous, allPrices: { [Date.parse(previous.time)]: previous } } },
+    },
+  }, (method, path) => method === 'PATCH' && path === 'QSE');
+  const result = await vm.runInContext('pushRows([{ ticker: "QFLS", price: 11 }])', ctx);
+  assert.equal(result.pushed, 0);
+  assert.equal(result.syncedTickers.length, 0);
+  assert.match(result.errors[0], /QFLS: Ticker price\/history sync failed/);
+  assert.equal(get('QSE/prices/QFLS'), 10);
+  assert.deepEqual(get('QSE/tickers/QFLS/latest'), previous);
+  assert.equal(Object.keys(get('QSE/tickers/QFLS/allPrices')).length, 1);
 });
 function configContext() {
   const local={chartFavourites:['QFLS'],syncConfig:{minPushIntervalMinutes:0}},cloud={},calls=[];let fail=false;
