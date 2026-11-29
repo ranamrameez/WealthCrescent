@@ -50,7 +50,8 @@ import { dateOnlyMs } from '../../../lib/datetime';
 import { recurrenceLabel } from '../../../lib/recurrenceLabel';
 import { categoryName, UNCATEGORIZED_ID } from '../../../lib/categories';
 import { useCategoryStore } from '../../../store/categoryStore';
-import { cashBalanceByCurrency, cashByCategory, cashMonthlyFlow, cashPendingByCurrency, cashRunningLedger, type CashLedgerRow } from '../../../lib/calc/cashModule';
+import { cashByCategory, cashMonthlyFlow, cashRunningLedger, type CashLedgerRow } from '../../../lib/calc/cashModule';
+import { queryCashBalances } from '../../../services/finance/cashBalanceQuery';
 import { isPlanDue, planWithinHorizon, type PlanningHorizonDays } from '../../../lib/calc/plannedBalance';
 import { dlBarV, dlDoughnut, dlLine } from '../../../lib/chartLabels';
 import { applyChartTheme } from '../../../lib/chartSetup';
@@ -147,8 +148,7 @@ function BalancesSummary({ selectedCurrencies, entries: suppliedEntries }: { sel
   const entries = suppliedEntries ?? storedEntries;
   const plannedEntries = usePlannedCashWorkbookStore((s) => s.workbook.entries);
   const { num } = useAmountFormat();
-  const balances = cashBalanceByCurrency(entries);
-  const pendingBalances = cashPendingByCurrency(entries);
+  const { cleared: balances, pending: pendingBalances } = queryCashBalances(entries);
   const codes = selectedCurrencies ?? Object.keys(balances);
   if (!codes.length) return null;
 
