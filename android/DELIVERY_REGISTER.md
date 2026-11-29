@@ -24,3 +24,5 @@ The native release omits background reading of bank notifications. Preserve serv
 ## Active slice
 
 - 2026-11-29, Android Agent 1, `android-native-foundation`: retain independent tab scroll positions on navigation and recreation, and give each navigation item one accessible label. Scope is the native preview shell. Verify the Android PR build and packaged manifest, then check navigation, back behavior and rotation on a device or emulator.
+
+- 2026-11-29, Android Agent 1, `android-retire-wrapper-download`: retire the legacy wrapper and publish a directly downloadable native preview APK linked from the docs. Verify the native build and packaged manifest in PR CI, then verify the direct link after merge.
