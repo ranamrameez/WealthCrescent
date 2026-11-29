@@ -1,0 +1,1 @@
+Agent 2, November 29, 2026. Validate the ledger status and date against execution history before acknowledging a pending payment creation retry. Cover valid settled replays and reject contradictory records without writes.
