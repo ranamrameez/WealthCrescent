@@ -45,7 +45,7 @@ Scan the QR code below to open the live web app:
 
 **[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
 
-The APK installs on Android 8.0 or later. This debug preview uses sample data. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.
+The APK installs on Android 8.0 or later. This development APK includes an offline cash ledger. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.
 
 ## For AI coding sessions
 
