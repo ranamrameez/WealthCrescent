@@ -14,3 +14,19 @@ Files are read in the browser. Credit-card imports require an explicit transacti
 In Transfers, choose an active bank account. If its history has a repeated eligible bank-to-bank route, the form offers a repeat-transfer button. The suggestion ranks by use count and breaks ties by last transaction date. Choosing it fills the counterpart, direction, available category, and FX source label from the route's latest transaction. Accounts, categories, and source remain editable. Enter current amounts before saving. For example, a previously saved QIB-to-UBL route can suggest Doha Exchange if that was the prior FX source. Suggestions are computed from existing transfers in the browser.
 
 General action suggestions for modules and ordinary recurring categories such as Grocery, configurable automatic opening, and native Android parity are follow-up work.
+
+## 2026-11-29 — Broker statement authority and reconciliation review
+
+Requested for QSE and PSX. Product changes and verification are pending.
+
+- Import every supported broker row and preserve the broker-reported figures. Flag unrecognized rows in the preview so an incomplete parse cannot remove local records.
+- Use the confirmed inclusive statement period and selected broker account. Keep trades before the start and after the end. Within complete coverage, keep every broker-backed trade, add missing broker rows, replace conflicting app values with broker values and show app-only manual rows as proposed removals. Show the original and proposed values and let the user confirm or cancel the reconciliation. Keep is available for uncovered rows only.
+- Apply the date basis of each source. A cash settlement statement cannot establish complete execution coverage, especially for PSX trades pending settlement at the boundary. Match executions one to one within the trade date and preserve repeated fills. Reimporting the same file must produce no duplicates.
+- Preserve the documented QSE exact-precision protection when whole-riyal rewards represent the same underlying event. Retain the raw statement value alongside the precise amount. Surface substantive differences in review.
+- Require a pre-write snapshot and record each applied correction or removal in auditable history with restore. Keep real statements and account data outside the repository.
+
+Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consecutive-day fills, same-day TREET duplicate-looking fills, a late-settling PSX execution, a rounded QSE reward and a partial or filtered statement.
+
+## 2026-11-29 — Checkbox and action button distinction
+
+[PR #126](https://github.com/ranamrameez/WealthCrescent/pull/126) shipped the shared ToggleChip indicator and checkbox semantics. Individually implemented controls still require app-wide verification. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
