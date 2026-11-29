@@ -38,7 +38,7 @@ function stockResolver(catalog: Record<string, string>) {
 
 type StatementTrade = Extract<StatementRecord, { kind: 'trade' }>;
 interface StatementConflict { existing: StatementRecord[]; message: string; }
-interface StatementOptions { tickerNames?: Record<string, string>; reviewTrades?: boolean; }
+interface StatementOptions { tickerNames?: Record<string, string>; reviewTrades?: boolean; exactTradeRows?: boolean; }
 export function readStatementXlsx(bytes: Uint8Array): string[][] {
   const workbook = readTabularXlsx(bytes);
   const rows = workbook.sheets[0]?.rows ?? [];
@@ -119,7 +119,34 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
     if (!options.reviewTrades) throw new Error(message);
     for (const row of group) conflicts.set(row, { existing: matches, message });
   };
-  for (const [k, group] of groups) {
+  const statementValues = new Map<StatementRecord, StatementRecord>();
+  if (options.exactTradeRows) {
+    for (const [groupKey, group] of groups) {
+      const candidates = trades.filter(trade => key(trade) === groupKey);
+      for (const row of group) {
+        const match = candidates.find(trade => !used.has(trade) && trade.shares === row.shares);
+        if (match) {
+          used.add(match);
+          replacements.set(row, [match]);
+          statementValues.set(match, row);
+        }
+      }
+    }
+  }
+  if (options.exactTradeRows) {
+    const dayKey = (row: Transaction) => JSON.stringify([row.date, tickerOf(row), row.action]);
+    const unmatched = records.filter((row): row is StatementTrade => row.kind === 'trade' && !replacements.has(row));
+    for (const row of unmatched) {
+      if (unmatched.filter(other => dayKey(other) === dayKey(row)).length !== 1) continue;
+      const candidates = trades.filter(trade => !used.has(trade) && dayKey(trade) === dayKey(row));
+      if (candidates.length !== 1) continue;
+      const [match] = candidates;
+      used.add(match);
+      replacements.set(row, [match]);
+      statementValues.set(match, row);
+    }
+  }
+  for (const [k, group] of options.exactTradeRows ? [] : groups) {
     const first = group[0];
     let matches = trades.filter(r => key(r) === k && !used.has(r));
     if (!matches.length) {
@@ -138,9 +165,7 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
           markConflict(group, candidates, `Existing ${first.ticker} trades on ${first.date} need manual price or quantity reconciliation.`);
           continue;
         }
-        const nearby = trades.filter(r => !used.has(r) && !groups.has(key(r)) && r.date !== first.date && tickerOf(r) === first.ticker && r.action === first.action && r.price === first.price && group.length === 1 && r.shares === first.shares && Math.abs(Date.parse(r.date) - Date.parse(first.date)) <= 3 * 86400000);
-        if (nearby.length) markConflict(group, nearby, `A similar ${first.ticker} trade has a different date. Correct it with Modify before importing this trade.`);
-        if (options.reviewTrades && !nearby.length) {
+        if (options.reviewTrades) {
           const pending = existing.filter((row): row is StatementTrade => row.kind === 'trade' && !!row.isPending && key(row) === k);
           if (pending.length) markConflict(group, pending, `A pending ${first.ticker} trade matches this date, side and price. Review its settlement with Modify.`);
         }
@@ -183,7 +208,6 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
     }
     matches.forEach(row => used.add(row));
   }
-  const statementValues = new Map<StatementRecord, StatementRecord>();
   const cashKey = (row: StatementRecord) => JSON.stringify([row.kind, row.date, row.kind === 'transfer' ? row.type : '']);
   const cashAmount = (row: StatementRecord) => row.kind === 'transfer' ? row.gross : row.kind === 'adjustment' ? row.amount : NaN;
   const cashRows = records.filter(row => row.kind !== 'trade');

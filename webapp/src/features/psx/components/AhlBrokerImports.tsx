@@ -5,6 +5,7 @@ import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
 import { StandardButton } from '../../../components/standard/Button';
 import { Field, TextInput } from '../../../components/ui/Field';
+import { StatementCoverageFields } from '../../../components/ui/StatementCoverageFields';
 import { toast } from '../../../components/Toast';
 import { useTablePagination } from '../../../hooks/useTablePagination';
 import { parseAhlOrderHistory } from '../../../lib/ahlOrderHistory';
@@ -18,15 +19,17 @@ import { PsxCashTransferActions } from './PsxCashTransferActions';
 
 type Preview = ReturnType<typeof prepareAhlOrderReview>;
 
-function OrderReview({ preview, close }: { preview: Preview; close: () => void }) {
+function OrderReview({ preview: initialPreview, close }: { preview: Preview; close: () => void }) {
+  const [preview, setPreview] = useState(initialPreview);
+  const [showAll, setShowAll] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState('');
-  const { rows, controls } = useTablePagination(preview.rows);
+  const { rows, controls } = useTablePagination(showAll ? preview.rows : preview.rows.filter(row => row.status !== 'existing'));
   const newIds = preview.rows.filter(row => row.status === 'new').map(row => row.fill.sourceId);
   const save = () => {
     try {
       const added = applyAhlOrderReview(preview, selected);
-      toast(`Imported ${added} AHL fills.`);
+      toast(`Imported ${added} AHL fills and removed ${preview.removals.length} app-only trades.`);
       close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save fills.');
@@ -35,24 +38,38 @@ function OrderReview({ preview, close }: { preview: Preview; close: () => void }
 
   return <div className="stack-md">
     <p>Review fills for <strong>{preview.brokerName}</strong>. Trade dates come from Execution Date. Fees use the broker profile’s settings.</p>
-    <p>Review overlapping fills against your existing trades before selecting them. Identical fills already in the ledger stay unselected.</p>
+    {!preview.coverage && <StatementCoverageFields onReview={coverage => {
+      try {
+        setPreview(prepareAhlOrderReview(initialPreview.rows.map(row => row.fill), initialPreview.brokerId, initialPreview.owner, coverage));
+        setError('');
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Unable to review this range.');
+      }
+    }} />}
+    {preview.coverage && <>
+      <p>Complete execution range {preview.coverage.from} through {preview.coverage.to}. Confirming imports the broker fills and removes the app-only trades listed below.</p>
+      {preview.removals.length > 0 && <details open><summary>App-only trades to remove ({preview.removals.length})</summary>
+        <ul>{preview.removals.map(trade => <li key={trade.id}>{trade.date} · {trade.ticker} · {trade.action} {trade.shares} @ {trade.price}</li>)}</ul>
+      </details>}
+    </>}
     {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
     <div className="row gap-sm">
-      <StandardButton tone="secondary" disabled={!newIds.length} onClick={() => setSelected(new Set(newIds))}>Select all new fills</StandardButton>
-      <StandardButton tone="secondary" disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</StandardButton>
-      <StandardButton disabled={!selected.size} onClick={save}>Import selected ({selected.size})</StandardButton>
+      {!preview.coverage && <><StandardButton tone="secondary" disabled={!newIds.length} onClick={() => setSelected(new Set(newIds))}>Select all new fills</StandardButton>
+      <StandardButton tone="secondary" disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</StandardButton></>}
+      <StandardButton disabled={!preview.coverage && !selected.size} onClick={save}>{preview.coverage ? 'Apply statement reconciliation' : `Import selected (${selected.size})`}</StandardButton>
+      <label><input type="checkbox" checked={showAll} onChange={event => setShowAll(event.target.checked)} /> Show existing matches</label>
     </div>
     <div className="table-scroll">
       <table>
         <thead><tr><th scope="col">Import</th><th scope="col">Execution</th><th scope="col">Clearing</th><th scope="col">Ticker</th><th scope="col">Side</th><th scope="col">Shares</th><th scope="col">Price (PKR)</th><th scope="col">Status</th></tr></thead>
         <tbody>{rows.map(({ fill, status }) => <tr key={fill.sourceId}>
-          <td><input type="checkbox" aria-label={`Import ${fill.ticker} ${fill.action} on ${fill.date}, fill ${fill.sourceId.split(':').at(-1)}`}
+          <td>{preview.coverage ? (status === 'existing' ? 'Keep' : 'Add') : <input type="checkbox" aria-label={`Import ${fill.ticker} ${fill.action} on ${fill.date}, fill ${fill.sourceId.split(':').at(-1)}`}
             checked={selected.has(fill.sourceId)} disabled={status === 'existing'} onChange={event => {
               const next = new Set(selected);
               if (event.target.checked) next.add(fill.sourceId);
               else next.delete(fill.sourceId);
               setSelected(next);
-            }} /></td>
+            }} />}</td>
           <td>{fill.date}</td><td>{fill.clearingDate ?? '—'}</td><td>{fill.ticker}</td><td>{fill.action}</td>
           <td>{fill.shares}</td><td>{fill.price.toFixed(2)}</td>
           <td>{status === 'existing' ? 'Already recorded' : status === 'overlap' ? 'Review overlap' : 'New'}</td>

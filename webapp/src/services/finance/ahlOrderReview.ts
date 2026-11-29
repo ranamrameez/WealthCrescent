@@ -3,6 +3,7 @@ import { validateTransactionEdit } from '../../lib/calc/tradeValidation';
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
 import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
 import { PSX_WORKBOOK_STORAGE_KEY, usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { reviewCoveredTrades, saveBrokerReconciliationBackup, type StatementCoverage } from './brokerStatementCoverage';
 import type { Transaction } from '../../types/workbook';
 import { isAhlBroker } from './psxCashTransferReview';
 
@@ -24,9 +25,12 @@ export function classifyAhlFills(fills: AhlFill[], records: Transaction[], broke
   }
   return fills.map(fill => {
     const exact = byTrade.get(ahlFillKey(fill));
-    const known = sourceIds.has(importId(fill, brokerId)) || !!exact?.shift();
+    const sourceId = importId(fill, brokerId);
+    const manualMatch = sourceIds.has(sourceId) ? undefined : exact?.shift();
+    const matchId = sourceIds.has(sourceId) ? sourceId : manualMatch?.id;
+    const known = matchId !== undefined || Boolean(manualMatch);
     const status = known ? 'existing' : byDay.has(dayKey(fill)) ? 'overlap' : 'new';
-    return { fill, status } as const;
+    return { fill, status, matchId } as const;
   });
 }
 
@@ -40,7 +44,7 @@ function context() {
   return { owner, workbook, broker };
 }
 
-export function prepareAhlOrderReview(fills: AhlFill[], requestedBrokerId: string, requestedOwner?: string) {
+export function prepareAhlOrderReview(fills: AhlFill[], requestedBrokerId: string, requestedOwner?: string, coverage?: StatementCoverage) {
   flushLocalStorageWrites();
   const { owner, workbook, broker } = context();
   if (broker.id !== requestedBrokerId || (requestedOwner && owner !== requestedOwner)) {
@@ -49,9 +53,12 @@ export function prepareAhlOrderReview(fills: AhlFill[], requestedBrokerId: strin
   const snapshot = JSON.stringify(workbook);
   const persisted = localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY);
   if (persisted !== null && persisted !== snapshot) throw new Error('The saved workbook differs from this tab. Reload and try again.');
+  const rows = classifyAhlFills(fills, workbook.transactions, broker.id);
+  const removals = coverage ? reviewCoveredTrades(coverage, fills.map(fill => fill.date),
+    workbook.transactions, new Set(rows.flatMap(row => row.matchId ? [row.matchId] : []))) : [];
   return {
-    owner, brokerId: broker.id, brokerName: broker.name, snapshot, persisted,
-    rows: classifyAhlFills(fills, workbook.transactions, broker.id),
+    coverage, removals, owner, brokerId: broker.id, brokerName: broker.name, snapshot, persisted,
+    rows,
   };
 }
 
@@ -62,14 +69,19 @@ export function applyAhlOrderReview(preview: ReturnType<typeof prepareAhlOrderRe
   }
   const timestamp = new Date().toISOString();
   const additions = preview.rows.flatMap(({ fill, status }): Transaction[] =>
-    status === 'existing' || !selected.has(fill.sourceId) ? [] : [{
+    status === 'existing' || (!preview.coverage && !selected.has(fill.sourceId)) ? [] : [{
       id: importId(fill, broker.id), brokerId: broker.id, date: fill.date, ticker: fill.ticker,
       action: fill.action, shares: fill.shares, price: fill.price, timestamp,
     }]);
-  if (!additions.length || additions.length !== selected.size) throw new Error('Select at least one available fill.');
-  const transactions = [...workbook.transactions, ...additions];
+  if (!preview.coverage && (!additions.length || additions.length !== selected.size)) throw new Error('Select at least one available fill.');
+  const removedIds = new Set(preview.removals.map(trade => trade.id));
+  if (!additions.length && !removedIds.size) return 0;
+  const transactions = [...workbook.transactions.filter(trade => !removedIds.has(trade.id)), ...additions];
   const invalid = validateTransactionEdit(workbook.transactions, transactions);
   if (invalid) throw new Error(`The selection creates ${invalid.additionalUnmatchedShares} unmatched ${invalid.ticker} sell shares. Include the earlier buys or skip those sells.`);
-  usePSXWorkbookStore.getState().setWorkbook({ ...workbook, transactions }, { expectedPersistedSnapshot: preview.persisted });
+  if (preview.coverage && (additions.length || removedIds.size)) {
+    saveBrokerReconciliationBackup('psx', owner, broker.id, preview.snapshot);
+  }
+  usePSXWorkbookStore.getState().setWorkbook({ ...workbook, transactions }, { expectedPersistedSnapshot: preview.persisted, replaceActivePortfolio: !!preview.coverage });
   return additions.length;
 }

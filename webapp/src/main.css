@@ -2907,3 +2907,16 @@ html[data-density="console"] .summary-overview .current-position-primary strong 
 .transfer-form-group:empty {
   display: none;
 }
+
+input[type="checkbox"] {
+	min-inline-size: 1rem;
+	inline-size: 1rem;
+	block-size: 1rem;
+	accent-color: var(--accent);
+	vertical-align: middle;
+}
+
+html[data-color][data-theme] input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
+}

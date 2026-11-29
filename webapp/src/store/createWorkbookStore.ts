@@ -28,7 +28,7 @@ export interface BaseWorkbook<TSettings> {
 
 export interface WorkbookStoreState<TWorkbook extends BaseWorkbook<unknown>> {
   workbook: TWorkbook;
-  setWorkbook: (wb: TWorkbook, opts?: { skipPersist?: boolean; expectedPersistedSnapshot?: string | null }) => void;
+  setWorkbook: (wb: TWorkbook, opts?: { skipPersist?: boolean; replaceActivePortfolio?: boolean; expectedPersistedSnapshot?: string | null }) => void;
   addTransaction: (tx: Transaction) => void;
   addTransactions: (txs: Transaction[]) => void;
   updateTransaction: (index: number, patch: Partial<Transaction>) => void;
@@ -262,7 +262,7 @@ export function createWorkbookStore<TWorkbook extends BaseWorkbook<unknown>>(
     return {
       workbook: loadFromLocalStorage(),
       setWorkbook: (wb, opts) => {
-        const next = normalize(wb);
+        const next = normalize(opts?.replaceActivePortfolio ? snapshotActiveProfile(wb) : wb);
         if (opts?.expectedPersistedSnapshot !== undefined) {
           writeLocalStorageSnapshot(storageKey, next, opts.expectedPersistedSnapshot);
         }

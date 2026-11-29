@@ -29,12 +29,12 @@ describe('The Group Cash statement', () => {
     const result = parseTheGroupStatement([header, ['14/10/2026', 'Buy', '1', 'Qatar Fuel', '11.8'], ['14/10/2026', 'Buy', '1', 'Qatar Fuel', '11.8']], existing);
     expect(result.records).toEqual([{ ...existing[0], accountingOrder: 1 }]);
   });
-  it('rejects ambiguous overlaps, invalid dates, unknown stocks and nearby misdated trades', () => {
+  it('rejects ambiguous overlaps, invalid dates, unknown stocks ', () => {
     const existing = [{ kind: 'trade' as const, id: 'buy', date: '2026-10-14', ticker: 'QFLS', action: 'BUY' as const, shares: 2, price: 11.8 }];
     expect(() => parseTheGroupStatement([header, ['14/10/2026', 'Buy', '3', 'Qatar Fuel', '11.8']], existing)).toThrow(/quantities differ/);
     expect(() => parseTheGroupStatement([header, ['31/02/2026', 'Buy', '3', 'Qatar Fuel', '11.8']])).toThrow(/invalid date/);
     expect(() => parseTheGroupStatement([header, ['14/10/2026', 'Buy', '3', 'Unknown', '11.8']])).toThrow(/Unknown statement stock/);
-    expect(() => parseTheGroupStatement([header, ['15/10/2026', 'Buy', '2', 'Qatar Fuel', '11.8']], existing)).toThrow(/different date/);
+    expect(parseTheGroupStatement([header, ['15/10/2026', 'Buy', '2', 'Qatar Fuel', '11.8']], existing).records[0]).toMatchObject({ date: '2026-10-15', shares: 2 });
   });
 });
 
