@@ -54,7 +54,7 @@ internal fun AccountSignIn() {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Google account", style = MaterialTheme.typography.titleMedium)
-            Text("The cash ledger is shared by accounts on this test installation.")
+            Text("The offline cash ledger belongs to this device.")
             if (auth == null) {
                 Text("Google sign-in requires a configured test build.")
             } else {
@@ -117,6 +117,7 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
     ) {
         Text(if (signedIn) "Sign out" else "Sign in with Google")
     }
+    user?.uid?.let { uid -> CloudCashEntries(auth, uid) }
     val message = if (authRequestInFlight) "Working…" else status
     message?.let {
         Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
