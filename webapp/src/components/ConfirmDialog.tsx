@@ -44,7 +44,7 @@ function ConfirmContent({ message, title, resolve, options }: ConfirmState) {
   };
 
   return (
-    <Modal title={title} onClose={() => close(false)} zIndex={300}>
+    <Modal title={title} onClose={() => close(false)} zIndex={300} manageFocus={!!options?.choices?.length}>
       <p style={{ whiteSpace: 'pre-line' }}>{message}</p>
       {options?.choices?.map(({ key, label }) => <label key={key} className="row gap-sm">
         <input type="checkbox" checked={selected.includes(key)} onChange={event => setSelected(keys =>
