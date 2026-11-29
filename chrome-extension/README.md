@@ -386,3 +386,8 @@ All extension components use border-box sizing. Toasts fit between the viewport 
 ### 0.1.24
 - Top-bar Filters opens shared page filters and a searchable favourite-ticker checklist in a responsive modal. Favourite saves disable the checklist until completion and report failures.
 - Charts use header icons, a visual legend, larger labels and one latest reported range per day. Account and activity panels are flatter, settings are more compact, and record actions are grouped by purpose.
+
+
+### QSE price validation
+
+Configurations → Market page sets the accepted QAR price range. The default is 0–30 QAR and zero is treated as no quote. The collector reads the named last-price field from AG Grid or a table with explicit Symbol/Ticker and Last Price/LTP headers. A temporary layout without a recognized last-price field yields no quote. Neighboring values such as volume are ineligible even if they fit the price range or are within 10% of a previous price. Rejected rows are retained in the local scrape audit without publishing their prices. Reload the extension and market tab after updating.
