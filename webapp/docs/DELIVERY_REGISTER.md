@@ -17,3 +17,7 @@ Prioritize web fixes alongside native Android. Address sign-in recovery and brok
 | QSE statement import data integrity | [`qse-import-data-integrity`](qse-import-data-integrity.md) has verified snapshots and partial recovery evidence. Reward protection is merged. Broader implementation still requires explicit approval. |
 
 Publish the PR under the listed claim ID so the central workflow and platform registers point to the same work.
+
+## Google sign-in diagnostics
+
+Web Agent 1, 2026-11-29 (Qatar). This slice checks the deployed web authentication setup, records evidence and identifies what an approved test session must verify.
