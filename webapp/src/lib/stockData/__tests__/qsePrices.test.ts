@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combinedQsePrices, qatarDay } from '../qsePrices';
+import { combinedQsePrices, normalizeQseLivePrices, qatarDay, selectQseLivePriceTickers } from '../qsePrices';
 describe('Shared QSE and manual observations', () => {
   it('retains both sources and reported bounds without mutating private history', () => {
     const manual=[{date:'2026-10-11',time:'2026-10-11T09:00:00Z',price:11}];
@@ -13,5 +13,27 @@ describe('Shared QSE and manual observations', () => {
     expect(qatarDay('2026-10-10T21:00:00Z')).toBe('2026-10-11');
     const rows=combinedQsePrices({key:{date:'2026-10-10',time:'2026-10-10T21:00:00Z',price:12}},[{date:'2026-10-10',price:5},{date:'2026-10-11',price:0}],'2026-10-11','2026-10-11');
     expect(rows).toHaveLength(1);expect(rows[0].date).toBe('2026-10-11');
+  });
+});
+
+describe('QSE live valuation feed inputs', () => {
+  it('selects unique safe ticker keys in a stable order', () => {
+    const buy = { ticker: 'QNBK', action: 'BUY', shares: 1, price: 10 } as const;
+    expect(selectQseLivePriceTickers({
+      transactions: [{ ...buy, date: '2026-11-01' }],
+      watchlist: [{ ticker: 'QNBK', target: 10 }, { ticker: '../bad', target: 10 }],
+      tradePlans: [{ id: 'plan', name: 'Plan', createdAt: '2026-11-01', defaultTicker: 'QIBK', legs: [{ ...buy, ticker: 'GWCS' }] }],
+      priceHistory: { QFLS: [], qnbk: [] },
+    })).toEqual(['GWCS', 'QFLS', 'QIBK', 'QNBK']);
+  });
+
+  it('uses Qatar calendar dates and skips malformed snapshots', () => {
+    expect(normalizeQseLivePrices({
+      first: { date: '2026-10-10', time: '2026-10-10T21:00:00Z', price: 12 },
+      badTime: { time: 'invalid', price: 12 },
+      badPrice: { time: '2026-10-10T21:00:00Z', price: '12' },
+      empty: null,
+    })).toEqual([{ date: '2026-10-11', time: '2026-10-10T21:00:00Z', price: 12 }]);
+    expect(normalizeQseLivePrices(null)).toEqual([]);
   });
 });
