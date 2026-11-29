@@ -1,0 +1,3 @@
+# QSE trade-entry price and extension safeguards
+
+2026-11-29 · Agent 1. The QSE popup used an undated saved IQCD value while the rest of the app looked synchronized. Use a timestamped quote or the last executed ledger trade for the popup, disclose source and age, allow Save anyway and per-ticker suppression. Scope the warning fix to QSE trade entry. The extension can mistake nearby values for prices when the page changes. Require an identified last-price column and add a configurable QAR 0–30 default range. Verify both paths with fixtures, without modifying ledger records or published quote history.
