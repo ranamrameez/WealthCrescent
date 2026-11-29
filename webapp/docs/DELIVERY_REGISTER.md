@@ -32,3 +32,7 @@ Web Agent 1, 2026-11-29 (Qatar). Verify the shared canvas in every selectable th
 
 - **Verified 2026-11-29 on `eb82ffe`.** Headless Chromium 158 ran the signed-out app with saved appearance preferences and external requests blocked. All 72 route/theme/mode/viewport checks passed on the app landing route and Settings across nine themes, light and dark mode, and 1440 × 900 and 390 × 844 viewports. Both radial layers resolved without repetition and the mode tint resolved to 8% in light mode and 12% in dark mode. All 36 forced-colors checks removed the gradients on Settings.
 - All 42 theme and appearance preference tests passed. This audit exercised Chromium computed styles and did not cover other browser engines or signed-in pages.
+
+## Cash balance read extraction
+
+Web Agent 1, 2026-11-29 (Qatar). Extract the Cash overview's cleared and pending balance read into a portable application query. Use the existing calculation engine and prove native-currency parity with synthetic data. This slice prepares the Cash read contract independently of the dashboard account-summary work in #142. API exposure and client cutover follow backend implementation.
