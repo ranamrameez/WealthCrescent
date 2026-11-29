@@ -6,7 +6,15 @@ Use the [common claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md
 
 Deliver an independently deployable backend application with a versioned API for web, Android, and extension market-data ingestion. Firebase Auth may remain the identity provider. The backend verifies credentials, derives account ownership from the verified identity, and is the only application component with database access after cutover. Firebase Realtime Database can remain the server-side datastore behind an adapter. Existing scheduled Functions can call backend services during migration.
 
-Start with a staged, read-only account summary for both apps. Then migrate ledger reads and commands, preferences, imports, backup and restore, and shared quote reads and ingestion in scoped releases. Verify owner isolation, contract and calculation parity, retries, sync behavior and rollback. Switch production clients and verify supported upgrade paths before denying direct database reads and writes, including legacy extension writes. Give the backend an independent build, deployment, health check, and operational logs that exclude private data.
+## Start extraction from the working web app
+
+Decision recorded November 29, 2026 (Qatar). Extract the existing web application's business logic and data workflows into the dedicated backend in independently testable slices. Build real native Android workflows in parallel using the same Firebase Auth identity, Realtime Database paths, and access rules as the web app during migration. Keep Firebase access behind client repository interfaces so each workflow can switch to the shared API as it becomes ready.
+
+1. **First claim `backend-migration-account-summary`.** Trace the web dashboard's account and balance inputs, calculation services, and Firebase reads. Reuse the existing calculation logic where portable and capture web outputs as parity fixtures. Expose a versioned, authenticated read-only API through a server-side Firebase adapter. Verify balances by currency, empty accounts, and ownership with two test accounts.
+2. **Stage both clients.** Compare API results against the existing web workflow and use the same response contract in Android. Keep existing Firebase reads available during rollout and rollback.
+3. **Extract Cash and Bank next.** Claim reads and transaction commands in scoped PRs. Carry over validation, identifiers, amounts, dates, and calculation behavior. Verify add/edit round trips across web and Android, offline and retry behavior, and that concurrent writes preserve records. Use one authoritative write path per operation.
+
+ Then migrate ledger reads and commands, preferences, imports, backup and restore, and shared quote reads and ingestion in scoped releases. Verify owner isolation, contract and calculation parity, retries, sync behavior and rollback. Switch production clients and verify supported upgrade paths before denying direct database reads and writes, including legacy extension writes. Give the backend an independent build, deployment, health check, and operational logs that exclude private data.
 
 | Claim | Delivery focus |
 | --- | --- |
