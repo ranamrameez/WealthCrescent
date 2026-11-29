@@ -24,7 +24,7 @@ project-specific constraints and when to use each skill.
 | Component | What it is | Status |
 | --- | --- | --- |
 | [`webapp/`](webapp/README.md) | The main product — a React + TypeScript web app | Live, actively developed |
-| [`android/`](android/README.md) | Native Android app — a WebView shell around the live web app, plus bank-SMS auto-logging via Android's Notification Listener | Built, CI-published (see below) |
+| [`android/`](android/README.md) | Native Android app — a WebView shell around the live web app, plus bank-SMS auto-logging via Android's Notification Listener | Legacy app and separate native Compose preview, both built by CI |
 | [`chrome-extension/`](chrome-extension/README.md) | Browser extension that feeds live QSE prices into the web app's shared Firebase data | Working, optional |
 | [`sample/`](sample/) | Real QSE/PSX data snapshots and a crystallized PSX broker statement, used as test fixtures and reference data | Reference data, not a running component |
 | `functions/` | A Firebase Cloud Function scaffold (scheduled FX-rate fetch) shared by the project's Firebase backend | Scaffolded, not currently deployed |
@@ -41,19 +41,15 @@ Scan the QR code below to open the live web app:
 
 ## Android app
 
-Native Kotlin + Jetpack Compose — see [`android/README.md`](android/README.md) for the full
-architecture. Built and published automatically by GitHub Actions (see below); no manual
-release step is needed for a debug build. A real release-signed build (a much better story
-for Google Play Protect's install-time warning than the debug build) is available once
-release-signing secrets are configured — see
-[`android/README.md`'s "Release signing" section](android/README.md#release-signing).
+The [legacy Android app](android/README.md) hosts the live web app. The [native Compose preview](android/native-app/README.md) uses fixture data and installs alongside the legacy app under its own application ID.
 
 ### Download Android builds
 
 Open [Build Android APK](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml), select a successful run for the desired commit, and download the ZIP from **Artifacts** while signed into GitHub. Extract the APK before installing. Debug builds are intended for testing.
 
-- `WealthCrescent-debug-apk` contains the debug APK.
-- `WealthCrescent-release-apk` and `WealthCrescent-release-aab` are available on eligible builds with release signing configured. Use the AAB for Play Console.
+- `WealthCrescent-debug-apk` contains the legacy debug APK.
+- `WealthCrescent-native-preview-apk` contains the separately installable native Compose preview APK for fixture testing.
+- `WealthCrescent-release-apk` and `WealthCrescent-release-aab` contain signed legacy builds on eligible runs with release signing configured. Use the AAB for Play Console.
 
 Android and workflow changes trigger a debug build on pull requests. Pushes to `main` or `master` and manual runs can also build signed outputs when signing secrets are configured. The workflow run records the source revision and signing fingerprint when available. Artifacts expire according to the repository's retention settings.
 
@@ -70,6 +66,4 @@ Latest delivery update (2026-11-04): the central stock calculation engine from [
 
 The web app (`webapp/`) is the primary platform under active development. Its own
 `webapp/README.md` is the real, continuously-updated Done/Pending backlog — this file
-does not duplicate it. The Android app (`android/`) is a thin WebView shell around that same
-web app plus one native-only feature (bank-SMS auto-logging), so it tracks the web app's
-functionality automatically rather than needing its own parallel backlog.
+does not duplicate it. The [Android delivery register](android/DELIVERY_REGISTER.md) tracks native replacement and release acceptance.
