@@ -37,8 +37,13 @@ import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+
+// Firebase Auth is shared by the process, including across Accounts tab and activity recreation.
+private var authRequestInFlight by mutableStateOf(false)
 
 @Composable
 internal fun AccountSignIn() {
@@ -64,7 +69,6 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
     val manager = remember(context) { CredentialManager.create(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var user by remember(auth) { mutableStateOf(auth.currentUser) }
-    var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(auth) {
@@ -76,15 +80,18 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
     val signedIn = user != null
     Text(if (signedIn) "Signed in as ${user?.email ?: "a Google account"}" else "Use your WealthCrescent Google account.")
     Button(
-        enabled = !busy,
+        enabled = !authRequestInFlight,
         onClick = {
-            busy = true
-            status = null
             scope.launch {
+                if (authRequestInFlight) return@launch
+                authRequestInFlight = true
+                status = null
                 try {
-                    status = if (signedIn) {
-                        auth.signOut()
-                        manager.clearCredentialState(ClearCredentialStateRequest())
+                    status = if (auth.currentUser != null) {
+                        withContext(NonCancellable) {
+                            auth.signOut()
+                            manager.clearCredentialState(ClearCredentialStateRequest())
+                        }
                         "Signed out."
                     } else {
                         signIn(context, manager, auth, webClientId)
@@ -101,14 +108,15 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
                 } catch (_: ClearCredentialException) {
                     status = "Signed out. Your device may still suggest the previous Google account."
                 } finally {
-                    busy = false
+                    user = auth.currentUser
+                    authRequestInFlight = false
                 }
             }
         },
     ) {
         Text(if (signedIn) "Sign out" else "Sign in with Google")
     }
-    val message = if (busy) "Working…" else status
+    val message = if (authRequestInFlight) "Working…" else status
     message?.let {
         Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
@@ -128,7 +136,11 @@ private suspend fun signIn(
         throw GoogleIdTokenParsingException(IllegalArgumentException("Unexpected credential type"))
     }
     val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-    auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+    // The Firebase task can still update the session after its coroutine is cancelled.
+    // Retain the request guard until that task finishes.
+    withContext(NonCancellable) {
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+    }
 }
 
 private fun previewFirebaseAuth(context: Context, webClientId: String): FirebaseAuth? {
