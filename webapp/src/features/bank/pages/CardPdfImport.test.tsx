@@ -43,15 +43,16 @@ it('lets the user map an unrecognized card amount column before classifying a TS
   const close = vi.fn();
   render(<CardPdfImport card={card} onClose={close} />);
   fireEvent.change(screen.getByLabelText('Credit card statement'), { target: {
-    files: [new File(['Memo\tPosting Date\tCard total\nGroceries\t2026-11-26\t-33.70'], 'card.tsv')],
+    files: [new File(['Memo\tPosting Date\tCard total\nGroceries\t11/26/2026\t(QAR 1,033.70)'], 'card.tsv')],
   } });
   const amount = await screen.findByRole('combobox', { name: 'Amount column' });
   expect(screen.queryByRole('combobox', { name: 'Import type for row 1' })).toBeNull();
   fireEvent.change(amount, { target: { value: 'Card total' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Source date format' }), { target: { value: 'MM/DD/YYYY' } });
   fireEvent.change(screen.getByRole('combobox', { name: 'Import type for row 1' }), { target: { value: 'charge' } });
   fireEvent.click(screen.getByRole('button', { name: 'Import selected (1)' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(useCreditCardWorkbookStore.getState().workbook.transactions).toMatchObject([
-    { cardId: card.id, date: '2026-11-26', description: 'Groceries', amount: 33.70, kind: 'charge' },
+    { cardId: card.id, date: '2026-11-26', description: 'Groceries', amount: 1033.70, kind: 'charge' },
   ]);
 });

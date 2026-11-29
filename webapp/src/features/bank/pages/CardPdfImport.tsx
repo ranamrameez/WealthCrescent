@@ -1,6 +1,6 @@
 import { parseDateInput } from '../../../lib/format';
 import { readStatementImportFile, STATEMENT_FILE_ACCEPT, suggestStatementColumn } from '../../../lib/statementImportFile';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
 import { StandardButton } from '../../../components/standard/Button';
@@ -17,16 +17,31 @@ const kinds: [CreditCardTransactionKind, string][] = [
   ['charge', 'Charge'], ['payment', 'Payment'], ['fee', 'Fee'], ['markup', 'Interest or markup'], ['cashAdvance', 'Cash advance'],
 ];
 
+const sourceDateFormats = ['DD/MM/YYYY', 'MM/DD/YYYY', 'DD-MM-YYYY', 'MM-DD-YYYY', 'DD-MMM-YYYY', 'YYYY-MMM-DD'] as const;
+
+function statementAmount(raw: string | undefined, currency: string) {
+  const text = raw?.trim().replaceAll('−', '-').replace(/^\((.*)\)$/, '-$1');
+  if (!text) return NaN;
+  const sign = text.startsWith('-') ? -1 : 1;
+  const value = text.replace(/^[+-]/, '').trim().split(/\s+/);
+  if (value[0]?.toUpperCase() === currency) value.shift();
+  if (value.at(-1)?.toUpperCase() === currency) value.pop();
+  const amount = value.join(' ').replace(/^[\p{Sc}]\s*/u, '');
+  return /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount) ? sign * Number(amount.replaceAll(',', '')) : NaN;
+}
+
 export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: () => void }) {
   const ensureSignedIn = useEnsureSignedIn();
   const transactions = useCreditCardWorkbookStore(state => state.workbook.transactions);
+  const version = useRef(0);
+  const [dateFormat, setDateFormat] = useState<(typeof sourceDateFormats)[number]>('DD/MM/YYYY');
   const [table, setTable] = useState<string[][]>([]);
   const [mapping, setMapping] = useState({ date: '', description: '', amount: '' });
   const [columns = [], ...body] = table;
   const rows: Entry[] = body.map(row => ({
-    date: row[columns.indexOf(mapping.date)]?.trim() ?? '',
+    date: parseDateInput(row[columns.indexOf(mapping.date)] ?? '', dateFormat) ?? '',
     description: row[columns.indexOf(mapping.description)]?.trim() ?? '',
-    amount: Number(row[columns.indexOf(mapping.amount)] ?? 0),
+    amount: statementAmount(row[columns.indexOf(mapping.amount)], card.currencyCode),
   }));
   const [choices, setChoices] = useState<Record<number, CreditCardTransactionKind | ''>>({});
   const [owner, setOwner] = useState<string>();
@@ -37,7 +52,7 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
   const seen = new Set<string>();
   const report = rows.map((row, index) => {
     const identity = key(row);
-    const invalid = !/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !parseDateInput(row.date, 'DD-MMM-YYYY') ||
+    const invalid = !row.date ||
       !row.description || !Number.isFinite(row.amount) || row.amount === 0;
     const disabled = invalid || recorded.has(identity) || seen.has(identity);
     if (!invalid) seen.add(identity);
@@ -47,6 +62,7 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
   const page = useTablePagination(report);
 
   async function read(file: File) {
+    const reading = ++version.current;
     setBusy(true);
     setError('');
     setTable([]);
@@ -54,6 +70,7 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
     const currentOwner = getCurrentUser()?.uid;
     try {
       const table = await readStatementImportFile(file);
+      if (reading !== version.current) return;
       setMapping({
         date: suggestStatementColumn(table[0], 'date'),
         description: suggestStatementColumn(table[0], 'description'),
@@ -63,9 +80,9 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
       setFilename(file.name);
       setOwner(currentOwner);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not read the card statement.');
+      if (reading === version.current) setError(cause instanceof Error ? cause.message : 'Could not read the card statement.');
     } finally {
-      setBusy(false);
+      if (reading === version.current) setBusy(false);
     }
   }
 
@@ -103,6 +120,12 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
       {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
       {rows.length > 0 && <>
         <div className="row">
+          <Field label="Source date format"><Select value={dateFormat} disabled={busy} onChange={event => {
+            const format = sourceDateFormats.find(item => item === event.target.value);
+            if (format) { setDateFormat(format); setChoices({}); }
+          }}>
+            {sourceDateFormats.map(format => <option key={format}>{format}</option>)}
+          </Select></Field>
           {(['date', 'description', 'amount'] as const).map(field => <Field key={field} label={field[0].toUpperCase() + field.slice(1) + ' column'}>
             <Select value={mapping[field]} disabled={busy} onChange={event => {
               const column = event.target.value;

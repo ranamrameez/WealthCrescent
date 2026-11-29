@@ -41,8 +41,20 @@ interface StatementConflict { existing: StatementRecord[]; message: string; }
 interface StatementOptions { tickerNames?: Record<string, string>; reviewTrades?: boolean; }
 export function readStatementXlsx(bytes: Uint8Array): string[][] {
   const workbook = readTabularXlsx(bytes);
-  if (workbook.dateSystem !== '1900') throw new Error('Unsupported statement date system.');
-  return workbook.sheets[0]?.rows ?? [];
+  const rows = workbook.sheets[0]?.rows ?? [];
+  const header = rows.findIndex(row => row[0]?.trim().toLowerCase() === 'date' && row[1]?.trim().toLowerCase() === 'type' && row[2]?.trim().toLowerCase() === 'count');
+  if (header < 0) return rows;
+  return rows.map((row, index) => {
+    if (index <= header || !/^\d+(?:\.\d+)?$/.test(row[0]?.trim() ?? '')) return row;
+    const serial = Math.floor(Number(row[0]));
+    const modern = workbook.dateSystem === '1904';
+    if (serial < (modern ? 0 : 1) || serial > 2_957_000 || (!modern && serial === 60)) {
+      throw new Error(`Statement row ${index + 1}: invalid workbook date.`);
+    }
+    const epoch = modern ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
+    const [year, month, day] = new Date(epoch + serial * 86_400_000).toISOString().slice(0, 10).split('-');
+    return [`${day}/${month}/${year}`, ...row.slice(1)];
+  });
 }
 export function parseTheGroupStatement(table: string[][], existing: StatementRecord[] = [], options: StatementOptions = {}) {
   const resolveStock = stockResolver(options.tickerNames ?? {});
