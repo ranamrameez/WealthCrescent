@@ -1,0 +1,117 @@
+{
+  "asOf": "2026-01-31T12:00:00Z",
+  "fromDate": "2026-01-01",
+  "toDate": "2026-01-31",
+  "accounts": [
+    {
+      "id": "qar-main",
+      "name": "Main",
+      "currencyCode": "QAR",
+      "openingBalance": 100
+    },
+    {
+      "id": "qar-savings",
+      "name": "Savings",
+      "currencyCode": "QAR",
+      "openingBalance": 25
+    },
+    {
+      "id": "pkr-main",
+      "name": "Pakistan",
+      "currencyCode": "PKR",
+      "openingBalance": 500
+    },
+    {
+      "id": "old-card",
+      "name": "Old card",
+      "currencyCode": "QAR",
+      "openingBalance": -900,
+      "migratedToCreditCardId": "card"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "prior",
+      "accountId": "qar-main",
+      "date": "2025-12-31",
+      "amount": 30,
+      "description": "Prior deposit",
+      "isDeposit": true
+    },
+    {
+      "id": "income",
+      "accountId": "qar-main",
+      "date": "2026-01-01",
+      "amount": 40,
+      "description": "Deposit",
+      "isDeposit": true
+    },
+    {
+      "id": "debit-a",
+      "accountId": "qar-main",
+      "date": "2026-01-31",
+      "amount": -10,
+      "description": "ATM",
+      "isDeposit": false
+    },
+    {
+      "id": "debit-b",
+      "accountId": "qar-main",
+      "date": "2026-01-31",
+      "amount": -10,
+      "description": "ATM",
+      "isDeposit": false
+    },
+    {
+      "id": "pending",
+      "accountId": "qar-main",
+      "date": "2026-01-31",
+      "amount": -7,
+      "description": "Pending bill",
+      "isDeposit": false,
+      "isPending": true
+    },
+    {
+      "id": "future",
+      "accountId": "qar-main",
+      "date": "2026-02-01",
+      "amount": 500,
+      "description": "Future deposit",
+      "isDeposit": true
+    },
+    {
+      "id": "pkr-debit",
+      "accountId": "pkr-main",
+      "date": "2026-01-15",
+      "amount": -25,
+      "description": "Withdrawal",
+      "isDeposit": false
+    },
+    {
+      "id": "orphan",
+      "accountId": "missing",
+      "date": "2026-01-15",
+      "amount": 600,
+      "description": "Unlinked deposit",
+      "isDeposit": true
+    }
+  ],
+  "expected": [
+    {
+      "currency": "PKR",
+      "start": 500,
+      "actual": 475,
+      "inflow": 0,
+      "outflow": -25,
+      "pendingOutflow": 0
+    },
+    {
+      "currency": "QAR",
+      "start": 155,
+      "actual": 175,
+      "inflow": 40,
+      "outflow": -20,
+      "pendingOutflow": -7
+    }
+  ]
+}
