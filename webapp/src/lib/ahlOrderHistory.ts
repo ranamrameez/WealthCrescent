@@ -18,9 +18,16 @@ export function parseAhlOrderHistory(tables: string[][][], dateSystem?: '1900' |
     const headerIndex = table.findIndex(row => required.every(key => row.map(header).includes(key)));
     if (headerIndex === -1) continue;
     const columns = table[headerIndex].map(header);
-    const rows = table.slice(headerIndex + 1).filter(row => {
-      const ticker = row[columns.indexOf('scrip')]?.trim();
-      return ticker && !/^(?:grand total|totals?|scrip)$/i.test(ticker);
+    const rows = table.slice(headerIndex + 1).filter((row, index) => {
+      const get = (key: string) => row[columns.indexOf(key)]?.trim() ?? '';
+      const ticker = get('scrip');
+      if (ticker) return !/^(?:grand total|totals?|scrip)$/i.test(ticker);
+      const hasSide = /^(buy|sell)$/i.test(get('type'));
+      const hasExecution = get('execution date') && (get('quantity') || get('gross rate'));
+      if (hasSide || hasExecution) {
+        throw new Error(`AHL order table row ${headerIndex + index + 2} is missing a Scrip. Check the export before importing.`);
+      }
+      return false;
     });
     const order = inferDateOrder(rows.flatMap(row => ['execution date', 'clearing date'].map(key => row[columns.indexOf(key)]?.trim() ?? ''))) ?? 'day-first';
     for (const row of rows) {

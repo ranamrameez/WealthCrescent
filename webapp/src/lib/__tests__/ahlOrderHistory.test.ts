@@ -30,6 +30,16 @@ describe('AHL order history', () => {
     expect(classifyAhlFills(rows, [{ ...rows[0], id: 'manual' }], 'AHL').map(row => row.status)).toEqual(['existing', 'overlap', 'overlap', 'new']);
   });
 
+  it('rejects a missing scrip even when other fills are valid', () => {
+    const missingScrip = ['', ...fill.slice(1)];
+    expect(() => parseAhlOrderHistory([[headers, fill, missingScrip]])).toThrow(/row 3 is missing a Scrip/);
+  });
+
+  it('skips blank lines and totals without execution dates or sides', () => {
+    const rows = parseAhlOrderHistory([[headers, fill, [], ['', '1,000', '', '312,700'], ['Grand Total']]]);
+    expect(rows).toHaveLength(1);
+  });
+
   it('rejects account statements and invalid fills', () => {
     expect(() => parseAhlOrderHistory([[['Date', 'Description', 'Debit', 'Credit']]])).toThrow('No AHL fills found');
     expect(() => parseAhlOrderHistory([[headers, ['OGDC', '10.5', '312.70', '', 'BUY', 'Nov 13, 2026']]])).toThrow('Invalid AHL order');
