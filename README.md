@@ -24,7 +24,7 @@ project-specific constraints and when to use each skill.
 | Component | What it is | Status |
 | --- | --- | --- |
 | [`webapp/`](webapp/README.md) | The main product — a React + TypeScript web app | Live, actively developed |
-| [`android/`](android/README.md) | Native Android app — a WebView shell around the live web app, plus bank-SMS auto-logging via Android's Notification Listener | Legacy app and separate native Compose preview, both built by CI |
+| [`android/`](android/README.md) | Native Kotlin and Jetpack Compose app | Installable preview with fixture data |
 | [`chrome-extension/`](chrome-extension/README.md) | Browser extension that feeds live QSE prices into the web app's shared Firebase data | Working, optional |
 | [`sample/`](sample/) | Real QSE/PSX data snapshots and a crystallized PSX broker statement, used as test fixtures and reference data | Reference data, not a running component |
 | `functions/` | A Firebase Cloud Function scaffold (scheduled FX-rate fetch) shared by the project's Firebase backend | Scaffolded, not currently deployed |
@@ -41,17 +41,11 @@ Scan the QR code below to open the live web app:
 
 ## Android app
 
-The [legacy Android app](android/README.md) hosts the live web app. The [native Compose preview](android/native-app/README.md) uses fixture data and installs alongside the legacy app under its own application ID.
-
 ### Download Android builds
 
-Open [Build Android APK](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml), select a successful run for the desired commit, and download the ZIP from **Artifacts** while signed into GitHub. Extract the APK before installing. Debug builds are intended for testing.
+**[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
 
-- `WealthCrescent-debug-apk` contains the legacy debug APK.
-- `WealthCrescent-native-preview-apk` contains the separately installable native Compose preview APK for fixture testing.
-- `WealthCrescent-release-apk` and `WealthCrescent-release-aab` contain signed legacy builds on eligible runs with release signing configured. Use the AAB for Play Console.
-
-Android and workflow changes trigger a debug build on pull requests. Pushes to `main` or `master` and manual runs can also build signed outputs when signing secrets are configured. The workflow run records the source revision and signing fingerprint when available. Artifacts expire according to the repository's retention settings.
+The APK installs on Android 8.0 or later. This debug preview uses sample data. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.
 
 ## For AI coding sessions
 

@@ -8,8 +8,8 @@ Prioritize the native Compose replacement and targeted web fixes. Native order i
 
 | ID | Work | Acceptance and dependency |
 | --- | --- | --- |
-| android-release-safety | Investigate the reported Android warning and define the native release baseline. | Capture exact warning text, Android version, distribution source, signer and build/version. Inspect release manifest, dependencies and Play Console findings. Remove WebView, JavaScript bridge, notification listener and any SMS access from the native release artifact. Verify clean install and signed internal-track upgrade with Play Protect enabled. No release until applicable findings are resolved. The reported cause is unverified. |
-| android-native-foundation | Set up a Compose navigation shell, native app states, platform-appropriate theme, accessibility and Android CI. | Build and run fixture screens on emulator. Verify navigation, back behavior, configuration changes and keyboard/touch access. Keep any parallel legacy artifact outside the native release. |
+| android-release-safety | Investigate the reported Android warning and define the native release baseline. | Capture exact warning text, Android version, distribution source, signer and build/version. Inspect release manifest, dependencies and Play Console findings. Remove WebView, JavaScript bridge, notification listener and any SMS access from the native release artifact. Verify a clean install and signed internal-track testing with Play Protect enabled. No release until applicable findings are resolved. The reported cause is unverified. |
+| android-native-foundation | Set up a Compose navigation shell, native app states, platform-appropriate theme, accessibility and Android CI. | Build and run fixture screens on emulator. Verify navigation, back behavior, configuration changes and keyboard/touch access. Build only the native app and verify that the documented download serves its APK. |
 | android-native-auth | Implement native Google sign-in using Credential Manager with existing Firebase identity. | Use test accounts to verify existing account continuity, sign-in, cancellation, reload, account switch and logout. Configure OAuth clients for test/release signing and verify account mismatch paths. Can proceed independently of web redirect recovery. |
 | android-native-data | Connect native repositories to authenticated backend contracts. | Use server-derived account ownership, versioned responses and shared calculation results. Verify scoped local cache, sign-out cleanup, retries, offline behavior and two-account isolation with fixtures. Production data integration depends on the matching backend endpoints. |
 | android-native-ledgers | Deliver dashboard, cash and banking, then cards, transfers and suggested links/categories as separate slices. | Verify read/add/edit flows, period and account filtering, and totals against shared web/backend fixtures. Use user-selected files and manual transaction entry where helpful. |
@@ -19,8 +19,14 @@ Prioritize the native Compose replacement and targeted web fixes. Native order i
 
 Use the [shared design reference guidance](../docs/PAGE_TEMPLATE_GUIDE.md). Map each screen to a prototype or current web reference, and use native Compose navigation, system controls and accessibility conventions. For references see [Android Credential Manager](https://developer.android.com/identity/sign-in/credential-manager), [Android app architecture](https://developer.android.com/topic/architecture), and [Play Protect](https://support.google.com/googleplay/answer/2812853).
 
-The native release omits background reading of bank notifications. Preserve server-backed records and verify existing-device upgrade before replacing the legacy app. Retain any needed legacy draft recovery only through an approved, user-initiated migration path.
+The WebView wrapper is retired. The native app uses user-selected imports and manual entry. Verify clean native installation and preserve server-backed account records before production rollout.
 
 ## Active slice
 
 - 2026-11-29, Android Agent 1, `android-native-foundation`: retain independent tab scroll positions on navigation and recreation, and give each navigation item one accessible label. Scope is the native preview shell. Verify the Android PR build and packaged manifest, then check navigation, back behavior and rotation on a device or emulator.
+
+- 2026-11-29, Android Agent 1, `android-retire-wrapper-download`: retire the legacy wrapper and publish a directly downloadable native preview APK linked from the docs. Verify the native build and packaged manifest in PR CI, then verify the direct link after merge.
+
+## Native Google sign-in
+
+[PR #135](https://github.com/ranamrameez/WealthCrescent/pull/135) adds an opt-in test build with an Accounts sign-in and sign-out flow. Follow the [test setup and acceptance checks](native-app/GOOGLE_SIGN_IN.md) for Firebase UID continuity, cancellation, restart, and account switching. Live acceptance requires the test APK signing certificate to be registered and an approved test account.
