@@ -4,17 +4,16 @@ The selected account, cash currency, loan, or property owns the import. Open its
 
 | Import | Coverage |
 | --- | --- |
-| Bank accounts, Cash, Personal Loans, Rentals | CSV, TSV, delimited TXT, one populated XLSX or XLSM worksheet, one flat HTML table, JSON arrays of transaction objects, and supported text PDF tables |
-| QSE, PSX, EMI, Funds, Credit Cards | Existing module-specific statement import flows and supported layouts |
+| Bank accounts, Cash, Personal Loans, Rentals, Credit Cards | CSV, TSV, delimited TXT, one populated XLSX or XLSM worksheet, one flat HTML table, JSON arrays of transaction objects, and supported text PDF tables |
+| QSE, PSX, EMI, Funds | Same file extensions through module-specific statement layouts and review flows. AHL also reads exported nested HTML, and EMI retains worksheet selection. |
 | Scanned PDFs and arbitrary document layouts | Pending OCR and layout review |
 | Multiple tables or worksheets with data, legacy XLS, ODS, and additional modules | Pending table selection, readers, and module adapters |
 
-Files are read in the browser. Use a source with column headers. Excel numeric dates are converted for a uniquely recognized date header using the workbook's date system. For other date columns, export dates as YYYY-MM-DD text. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
+Files are read in the browser. Credit-card imports require an explicit transaction type per row. Use a source with column headers. Excel numeric dates are converted for a uniquely recognized date header using the workbook's date system. For other date columns, export dates as YYYY-MM-DD text. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
 
 In Transfers, choose an active bank account. If its history has a repeated eligible bank-to-bank route, the form offers a repeat-transfer button. The suggestion ranks by use count and breaks ties by last transaction date. Choosing it fills the counterpart, direction, available category, and FX source label from the route's latest transaction. Accounts, categories, and source remain editable. Enter current amounts before saving. For example, a previously saved QIB-to-UBL route can suggest Doha Exchange if that was the prior FX source. Suggestions are computed from existing transfers in the browser.
 
 General action suggestions for modules and ordinary recurring categories such as Grocery, configurable automatic opening, and native Android parity are follow-up work.
-
 
 ## 2026-11-29 — Broker statement authority and reconciliation review
 
@@ -30,4 +29,4 @@ Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consec
 
 ## 2026-11-29 — Checkbox and action button distinction
 
-Requested app-wide across every web theme and supported light/dark mode. Product changes and verification are pending. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
+[PR #126](https://github.com/ranamrameez/WealthCrescent/pull/126) shipped the shared ToggleChip indicator and checkbox semantics. Individually implemented controls still require app-wide verification. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
