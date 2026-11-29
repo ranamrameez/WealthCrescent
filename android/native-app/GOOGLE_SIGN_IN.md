@@ -25,3 +25,7 @@ The standard APK includes the offline cash ledger. Build the opt-in variant to t
 - Build without `-PwcGoogleAuth=true` and verify that it retains the standard package ID and passes the packaged preview manifest check.
 
 [Firebase Android Google sign-in](https://firebase.google.com/docs/auth/android/google-signin)
+
+## Signed-in Cash
+
+Android Agent 1, November 29, 2026. Read the existing web Cash ledger from the signed-in owner's Firebase path in the test APK. Verify that entries match the web app and that signing out or switching accounts clears the previous view. Offline cash remains stored on the device.
