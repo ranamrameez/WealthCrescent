@@ -15,5 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "WealthCrescent"
-include(":app")
 include(":native-app")

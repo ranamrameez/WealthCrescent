@@ -6,8 +6,8 @@ The [Android build on main](https://github.com/ranamrameez/WealthCrescent/action
 
 | Checked source | Observation | Native replacement acceptance |
 | --- | --- | --- |
-| [Manifest](app/src/main/AndroidManifest.xml) | Requests internet, network state and notification posting. Declares a notification listener protected by `BIND_NOTIFICATION_LISTENER_SERVICE`. The launcher is exported and app backup is disabled. The source manifest has no SMS-read or SMS-receive permission. | Inspect the final merged release manifest. Verify the notification listener and SMS permissions are absent, justify every remaining permission and exported component, and test backup behavior with fixture data. |
-| [Gradle app configuration](app/build.gradle.kts) | Includes AndroidX WebKit and supports optional release signing. Debug uses an application ID suffix. | Verify the native release runtime dependencies omit WebKit and that release artifacts contain no WebView host or JavaScript bridge. Compare package name, version code and certificate against the distributed build before testing upgrades. |
+| Legacy manifest at `cb4e115` | Requests internet, network state and notification posting. Declares a notification listener protected by `BIND_NOTIFICATION_LISTENER_SERVICE`. The launcher is exported and app backup is disabled. The source manifest has no SMS-read or SMS-receive permission. | Inspect the final merged release manifest. Verify the notification listener and SMS permissions are absent, justify every remaining permission and exported component, and test backup behavior with fixture data. |
+| Legacy Gradle configuration at `cb4e115` | Includes AndroidX WebKit and supports optional release signing. Debug uses an application ID suffix. | Verify the native release runtime dependencies omit WebKit and that release artifacts contain no WebView host or JavaScript bridge. Compare package name, version code and certificate against the distributed build before testing upgrades. |
 
 ## Device warning and release checks
 
@@ -17,4 +17,4 @@ Use a clean test device and an upgrade fixture. Keep Play Protect enabled. Insta
 
 ## Distribution documentation
 
-The [download guide](../README.md#download-android-builds) identifies the legacy debug APK (`com.WealthCrescent.app.debug`), the independently installable native preview (`com.WealthCrescent.nativepreview`), and signed legacy outputs (`com.WealthCrescent.app`). The [Android workflow](../.github/workflows/android-build.yml) verifies the packaged preview manifest before publishing the preview APK. Use the signed legacy package as the upgrade baseline and the native preview for fixture testing.
+[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk). The [Android workflow](../.github/workflows/android-build.yml) verifies the packaged manifest before publishing the APK. Use this preview for fixture testing.

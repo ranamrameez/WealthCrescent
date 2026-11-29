@@ -1,6 +1,8 @@
 # Native Android foundation
 
-This module is a development preview for the Compose replacement. It uses its own application ID so it can be installed alongside the existing Android app. The preview contains fixture screens and needs no device permissions or account credentials.
+**[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
+
+This Compose development preview contains fixture screens and needs no device permissions or account credentials.
 
 Build with `./gradlew :native-app:assembleDebug` from `android/`. The Android workflow publishes its APK as the `WealthCrescent-native-preview-apk` artifact.
 
