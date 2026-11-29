@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "webapp/**"
+      - "chrome-extension/**"
       - ".github/workflows/webapp-checks.yml"
   workflow_dispatch:
 
@@ -30,6 +31,8 @@ jobs:
         run: npm ci
       - name: Run broker-profile and PSX-fee regression tests
         run: npx vitest run src/store/__tests__/createWorkbookStore.test.ts src/store/__tests__/resetAllSettings.test.ts src/lib/calc/__tests__/psxFees.test.ts
+      - name: Run extension regression tests
+        run: node --test ../chrome-extension/*.test.cjs
       - name: Run full test suite
         run: npm test
 
