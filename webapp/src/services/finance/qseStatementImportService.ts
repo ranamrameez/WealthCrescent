@@ -1,8 +1,11 @@
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
 import { getAccountingEventRefs, syncAccountingEventCollections } from '../../lib/seq';
 import { parseTheGroupStatement, type StatementRecord } from '../../lib/theGroupStatement';
-import { useWorkbookStore } from '../../store/workbookStore';
+import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
+import { QSE_WORKBOOK_STORAGE_KEY, useWorkbookStore } from '../../store/workbookStore';
 import { useInterEntityTransfersStore } from '../../store/interEntityTransfersStore';
+import { validateTransactionEdit } from '../../lib/calc/tradeValidation';
+import { reviewCoveredTrades, saveBrokerReconciliationBackup, type StatementCoverage } from './brokerStatementCoverage';
 import type { Workbook } from '../../types/workbook';
 
 export async function prepareQseStatementTradeReview(
@@ -26,26 +29,34 @@ function ledgerSnapshot(workbook: Workbook) {
   return JSON.stringify({ transactions, transfers, adjustments, dividends });
 }
 
-export function previewQseStatementTrades(table: string[][], fileName: string, tickerNames: Record<string, string>, workbook: Workbook, owner?: string) {
+export function previewQseStatementTrades(table: string[][], fileName: string, tickerNames: Record<string, string>, workbook: Workbook, owner?: string, coverage?: StatementCoverage) {
   const existing: StatementRecord[] = [
     ...workbook.transactions.map(row => ({ ...row, kind: 'trade' as const })),
     ...workbook.transfers.map(row => ({ ...row, kind: 'transfer' as const })),
     ...workbook.adjustments.map(row => ({ ...row, kind: 'adjustment' as const })),
   ];
   const existingById = new Map(existing.filter(row => row.id).map(row => [recordKey(row), row]));
-  const result = parseTheGroupStatement(table, existing, { tickerNames, reviewTrades: true });
+  const result = parseTheGroupStatement(table, existing, { tickerNames, reviewTrades: true, exactTradeRows: !!coverage });
   const rows = result.records.map((row, index) => {
     const incoming = result.incomingValues[index] ?? row;
     const match = row.id ? existingById.get(recordKey(row)) : undefined;
     const conflict = result.conflicts[index];
-    const protectedReward = match?.kind === 'adjustment' && incoming.kind === 'adjustment';
+    const protectedReward = match?.kind === 'adjustment' && incoming.kind === 'adjustment' &&
+      (!coverage || qseAmountAgrees(match.amount, incoming.amount));
     const mismatched = protectedReward ? match.amount !== incoming.amount : !!match && Boolean(statementChanges(match, incoming));
     const blocked = match?.kind === 'transfer' && incoming.kind === 'transfer' &&
       !qseAmountAgrees(match.gross, incoming.gross) && isLinkedTransfer(match.id);
     return { index, incoming, match, conflict, mismatched, blocked, protectedReward };
   });
+  if (coverage) flushLocalStorageWrites();
+  const persisted = coverage ? localStorage.getItem(QSE_WORKBOOK_STORAGE_KEY) : undefined;
+  if (persisted != null && persisted !== JSON.stringify(workbook)) {
+    throw new Error('The saved workbook differs from this tab. Reload and try again.');
+  }
+  const removals = coverage ? reviewCoveredTrades(coverage, rows.map(row => row.incoming.date),
+    workbook.transactions, new Set(rows.flatMap(row => row.match?.kind === 'trade' && row.match.id ? [row.match.id] : []))) : [];
   return {
-    rows, fileName, owner, snapshot: ledgerSnapshot(workbook), brokerId: workbook.activeBrokerId,
+    rows, removals, coverage, persisted, table, tickerNames, fileName, owner, snapshot: ledgerSnapshot(workbook), brokerId: workbook.activeBrokerId,
     brokerName: workbook.brokerProfiles.find(broker => broker.id === workbook.activeBrokerId)?.name ?? 'Active QSE broker',
     currency: workbook.settings.currency,
   };
@@ -75,12 +86,21 @@ function statementChanges(match: StatementRecord, incoming: StatementRecord): St
     const fee = qseAmountAgrees(match.fee, incoming.fee) ? match.fee : incoming.fee;
     if (gross !== match.gross || fee !== match.fee) return { ...match, gross, fee };
   }
-  // The Group reports rounded rewards. Keep the stored value until a user edits it in Modify.
+  if (match.kind === 'adjustment' && incoming.kind === 'adjustment' && !qseAmountAgrees(match.amount, incoming.amount)) {
+    return { ...match, amount: incoming.amount };
+  }
   return undefined;
 }
 
 export type QseStatementTradePreview = ReturnType<typeof previewQseStatementTrades>;
 export type QseStatementTradeReviewRow = QseStatementTradePreview['rows'][number];
+
+export function reviewQseStatementCoverage(preview: QseStatementTradePreview, coverage: StatementCoverage) {
+  const workbook = useWorkbookStore.getState().workbook;
+  if (getCurrentUser()?.uid !== preview.owner || workbook.activeBrokerId !== preview.brokerId ||
+    ledgerSnapshot(workbook) !== preview.snapshot) throw new Error('The broker or its ledger changed. Open the statement again.');
+  return previewQseStatementTrades(preview.table, preview.fileName, preview.tickerNames, workbook, preview.owner, coverage);
+}
 
 export function applyQseStatementTrades(preview: QseStatementTradePreview, selected: ReadonlySet<number>) {
   const user = getCurrentUser();
@@ -90,8 +110,13 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
   if (workbook.activeBrokerId !== preview.brokerId || workbook.settings.currency !== preview.currency || ledgerSnapshot(workbook) !== preview.snapshot) {
     throw new Error('The broker or its ledger changed. Open the statement again.');
   }
-  const chosen = preview.rows.filter(row => selected.has(row.index));
-  if (!chosen.length || chosen.length !== selected.size || chosen.some(row => row.conflict || row.blocked)) {
+  if (preview.coverage && preview.rows.some(row => row.conflict || row.blocked)) {
+    throw new Error('Resolve the flagged statement records before applying the complete range.');
+  }
+  const chosen = preview.rows.filter(row => preview.coverage
+    ? !row.conflict && !row.blocked && !row.protectedReward
+    : selected.has(row.index));
+  if ((!chosen.length && !preview.removals.length) || (!preview.coverage && chosen.length !== selected.size) || chosen.some(row => row.conflict || row.blocked)) {
     throw new Error('Select at least one available statement record.');
   }
   const updates = new Map<string, StatementRecord>();
@@ -102,7 +127,7 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
       additions.set(index, record.kind === 'trade' ? { ...record, timestamp: new Date().toISOString() } : record);
       continue;
     }
-    const changed = statementChanges(match, incoming);
+    const changed = match.kind === 'adjustment' && !preview.coverage ? undefined : statementChanges(match, incoming);
     if (!changed) continue;
     if (changed.kind === 'transfer' && match.kind === 'transfer' && changed.gross !== match.gross && isLinkedTransfer(match.id)) {
       throw new Error('Use Modify to change the gross amount of a linked transfer.');
@@ -110,7 +135,7 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
     updates.set(recordKey(changed), changed);
   }
 
-  if (!updates.size && !additions.size) return { added: 0, updated: 0 };
+  if (!updates.size && !additions.size && !preview.removals.length) return { added: 0, updated: 0, removed: 0 };
 
   // Keep existing accounting order. Insert new trades beside statement matches,
   // while preserving the relative order of all previously recorded events.
@@ -166,12 +191,19 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
     });
     return [...existing, ...[...additions.values()].filter(isKind).map(stripKind)].map(row => withOrder(row, kind));
   };
+  const removedIds = new Set(preview.removals.map(trade => trade.id));
+  const transactions = reconcile(workbook.transactions.filter(trade => !removedIds.has(trade.id)), 'trade');
+  if (preview.coverage) {
+    const invalid = validateTransactionEdit(workbook.transactions, transactions);
+    if (invalid) throw new Error(`Reconciliation creates ${invalid.additionalUnmatchedShares} unmatched ${invalid.ticker} sell shares.`);
+    saveBrokerReconciliationBackup('qse', user.uid, preview.brokerId, JSON.stringify(workbook));
+  }
   store.setWorkbook({
     ...workbook,
-    transactions: reconcile(workbook.transactions, 'trade'),
+    transactions,
     transfers: reconcile(workbook.transfers, 'transfer'),
     adjustments: reconcile(workbook.adjustments, 'adjustment'),
     dividends: workbook.dividends.map(row => withOrder(row, 'dividend')),
-  });
-  return { added: additions.size, updated: updates.size };
+  }, { expectedPersistedSnapshot: preview.persisted, replaceActivePortfolio: !!preview.coverage });
+  return { added: additions.size, updated: updates.size, removed: preview.removals.length };
 }

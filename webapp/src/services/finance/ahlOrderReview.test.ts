@@ -49,6 +49,25 @@ describe('AHL order-history review and persistence', () => {
     expect(preview().rows.map(row => row.status)).toEqual(['existing', 'existing', 'new']);
   });
 
+  it('reconciles executions inclusively and preserves uncovered and pending trades', () => {
+    const add = (id: string, date: string, price: number, isPending = false) => store().addTransaction({
+      id, date, price, isPending, ticker: 'OGDC', action: 'BUY', shares: 2,
+    });
+    add('older', '2026-10-31', 312.73);
+    add('extra', '2026-11-01', 312.74);
+    add('pending', '2026-11-29', 312.74, true);
+    add('later', '2026-11-30', 312.73);
+    const range = { from: '2026-11-01', to: '2026-11-29' };
+    const review = () => prepareAhlOrderReview(fills, ahl, auth.uid, range);
+    expect(review().removals.map(row => row.id)).toEqual(['extra']);
+    expect(applyAhlOrderReview(review(), new Set())).toBe(3);
+    expect(store().workbook.transactions.map(row => row.id)).toEqual(expect.arrayContaining(['older', 'pending', 'later']));
+    expect(store().workbook.transactions).toHaveLength(6);
+    expect(review().removals).toEqual([]);
+    expect(applyAhlOrderReview(review(), new Set())).toBe(0);
+    expect(() => prepareAhlOrderReview(fills, ahl, auth.uid, { ...range, to: '2026-11-15' })).toThrow(/complete statement date range/);
+  });
+
   it('rejects stale reviews after broker or account changes', () => {
     const review = preview();
     store().setActiveBroker(other);

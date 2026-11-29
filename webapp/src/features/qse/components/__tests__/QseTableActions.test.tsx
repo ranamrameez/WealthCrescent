@@ -211,7 +211,7 @@ it('reviews ledger mismatches, imports new cash events, and keeps precise matche
   expect(review.queryByRole('button', { name: 'Use statement for all matches' })).toBeNull();
   expect(reward.getByRole('checkbox')).not.toBeChecked();
   fireEvent.click(review.getByRole('button', { name: 'Clear selection' }));
-  expect(reward.getByText(/Keeping existing values/)).toBeVisible();
+  expect(reward.getByText(/Existing reward is protected/)).toBeVisible();
   fireEvent.click(within(review.getByRole('region', { name: /MARK 2026-11-01 SELL/ })).getByRole('checkbox'));
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (3)' }));
@@ -240,7 +240,6 @@ it('lets the user compare and select matched and new trades, retaining existing 
   const buy = within(review.getByRole('region', { name: /QNBK 2026-10-01/ }));
   expect(buy.getByText('Existing')).toBeVisible();
   expect(buy.getByText('Statement')).toBeVisible();
-  fireEvent.click(review.getByRole('button', { name: 'Keep all existing matches' }));
   fireEvent.click(buy.getByRole('checkbox', { name: 'Use statement values for this match' }));
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   const skip = within(review.getByRole('region', { name: /GWCS 2026-10-03/ }));
@@ -316,4 +315,34 @@ it('keeps finer transfer gross when applying a conflicting statement fee', async
   fireEvent.click(review.getByRole('checkbox', { name: 'Use statement values for this match' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (1)' }));
   expect(useWorkbookStore.getState().workbook.transfers).toMatchObject([{ id: 'transfer', gross: 5100.42, fee: 10 }]);
+});
+
+it('reconciles only a confirmed complete range and preserves consecutive identical trades', async () => {
+  const store = useWorkbookStore.getState();
+  store.addTransaction({ id: 'first', date: '2026-11-11', ticker: 'QIBK', action: 'BUY', shares: 20, price: 21.75 });
+  store.addTransaction({ id: 'wrong', date: '2026-11-12', ticker: 'QIBK', action: 'BUY', shares: 10, price: 22 });
+  store.addTransaction({ id: 'extra', date: '2026-11-29', ticker: 'QNBK', action: 'BUY', shares: 1, price: 12 });
+  store.addTransaction({ id: 'later', date: '2026-11-30', ticker: 'QIBK', action: 'BUY', shares: 20, price: 21.75 });
+  const file = new File([], 'review.csv');
+  Object.defineProperty(file, 'text', { value: async () => toCSV([
+    ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount'],
+    ['11/11/2026', 'Buy', 20, 'QIB', 21.75, -437],
+    ['12/11/2026', 'Buy', 20, 'QIB', 21.75, -437],
+  ]) });
+  const { container } = show();
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  fireEvent.change(review.getByLabelText('Statement start'), { target: { value: '2026-11-01' } });
+  fireEvent.change(review.getByLabelText('Statement end'), { target: { value: '2026-11-29' } });
+  fireEvent.click(review.getByRole('button', { name: 'Review complete range' }));
+  expect(review.getByText(/App-only trades to remove \(1\)/)).toBeVisible();
+  expect(review.getByText('2026-11-29 · QNBK · BUY 1 @ 12')).toBeVisible();
+  expect(review.getAllByText('Differs').length).toBeGreaterThan(0);
+  fireEvent.click(review.getByRole('button', { name: 'Apply statement reconciliation' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const trades = useWorkbookStore.getState().workbook.transactions;
+  expect(trades.map(trade => trade.id)).toEqual(['buy', 'sell', 'first', 'wrong', 'later']);
+  expect(trades.find(trade => trade.id === 'wrong')).toMatchObject({ date: '2026-11-12', shares: 20, price: 21.75 });
+  const backup = Object.keys(localStorage).find(key => key.startsWith('wc:statement-reconciliation:qse:test:'));
+  expect(JSON.parse(localStorage.getItem(backup!)!).transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
 });

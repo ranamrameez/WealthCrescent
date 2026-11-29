@@ -17,13 +17,13 @@ General action suggestions for modules and ordinary recurring categories such as
 
 ## 2026-11-29 — Broker statement authority and reconciliation review
 
-Requested for QSE and PSX. Product changes and verification are pending.
+The Group and AHL execution reviews support confirmed complete ranges in [PR #129](https://github.com/ranamrameez/WealthCrescent/pull/129). Use **Review complete range** with the dates from a complete, unfiltered broker export. Partial imports remain selective.
 
 - Import every supported broker row and preserve the broker-reported figures. Flag unrecognized rows in the preview so an incomplete parse cannot remove local records.
 - Use the confirmed inclusive statement period and selected broker account. Keep trades before the start and after the end. Within complete coverage, keep every broker-backed trade, add missing broker rows, replace conflicting app values with broker values and show app-only manual rows as proposed removals. Show the original and proposed values and let the user confirm or cancel the reconciliation. Keep is available for uncovered rows only.
 - Apply the date basis of each source. A cash settlement statement cannot establish complete execution coverage, especially for PSX trades pending settlement at the boundary. Match executions one to one within the trade date and preserve repeated fills. Reimporting the same file must produce no duplicates.
 - Preserve the documented QSE exact-precision protection when whole-riyal rewards represent the same underlying event. Retain the raw statement value alongside the precise amount. Surface substantive differences in review.
-- Require a pre-write snapshot and record each applied correction or removal in auditable history with restore. Keep real statements and account data outside the repository.
+- The complete-range flow stores a timestamped browser-local workbook backup before applying changes. App-wide audit history and a managed restore view are separate follow-up requirements. Keep broker exports and account data outside the repository.
 
 Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consecutive-day fills, same-day TREET duplicate-looking fills, a late-settling PSX execution, a rounded QSE reward and a partial or filtered statement.
 
@@ -31,4 +31,4 @@ Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consec
 
 [PR #126](https://github.com/ranamrameez/WealthCrescent/pull/126) shipped the shared ToggleChip indicator and checkbox semantics. Individually implemented controls still require app-wide verification. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
 
-The confirmed-range implementation is the `trading-acceptance` follow-up to PR #122, claimed by Codex on 2026-11-29.
+Native checkbox inputs also use the active theme accent and a visible keyboard focus outline.
