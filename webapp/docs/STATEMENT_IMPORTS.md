@@ -32,3 +32,7 @@ Acceptance cases include the November 1–29, 2026 inclusive window, QIBK consec
 [PR #126](https://github.com/ranamrameez/WealthCrescent/pull/126) shipped the shared ToggleChip indicator and checkbox semantics. Individually implemented controls still require app-wide verification. Use shared controls with visible checkbox indicators for selections and button styling for actions. Verify unchecked, checked, mixed, focused and disabled states where applicable. Verify keyboard interaction and readable contrast on desktop and mobile, including import dialogs and bulk-selection controls.
 
 Native checkbox inputs also use the active theme accent and a visible keyboard focus outline.
+
+The shared checkbox styles were checked in Chromium at 390 px and 1,280 px across
+all nine themes in light and dark mode, including keyboard selection, focus,
+disabled appearance, and the native mixed state.

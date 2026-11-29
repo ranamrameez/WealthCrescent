@@ -2909,13 +2909,14 @@ html[data-density="console"] .summary-overview .current-position-primary strong 
 }
 
 input[type="checkbox"] {
+	min-inline-size: 1rem;
 	inline-size: 1rem;
 	block-size: 1rem;
 	accent-color: var(--accent);
 	vertical-align: middle;
 }
 
-input[type="checkbox"]:focus-visible {
+html[data-color][data-theme] input[type="checkbox"]:focus-visible {
 	outline: 2px solid var(--text);
 	outline-offset: 2px;
 }
