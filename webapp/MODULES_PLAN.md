@@ -783,12 +783,28 @@ same off-by-one fix as `rentalPlanning.ts`).
 spend (landing-view stat cards), upcoming renewals in the next 30 days (table), spend by
 category (Doughnut), spend by paying account (Bar, joined with Bank account names).
 
-## 13. Import pipeline: CSV/JSON now, PDF/image via a Python backend (locked 2026-08-23)
+## 13. Import pipeline: structured files and selectable-text PDFs
 
 User request: modules should be able to import data from CSV, JSON, PDF, and images ("use
 free services/APIs if needed, or suggest a Python-based backend for processing").
 
-**Decision made with the user**: PDF and (especially) image parsing (photos of receipts/
+**Current status (2026-11-29):** Supported selectable-text PDFs are extracted locally and
+reviewed through existing module import flows. This shipped for Banking in
+[#113](https://github.com/ranamrameez/WealthCrescent/pull/113), with amount and running-balance
+support in [#115](https://github.com/ranamrameez/WealthCrescent/pull/115). Cash, Personal Loans,
+Rentals, QSE, PSX, EMI and Funds followed in
+[#116](https://github.com/ranamrameez/WealthCrescent/pull/116), and Credit Cards in
+[#117](https://github.com/ranamrameez/WealthCrescent/pull/117).
+
+**Remaining:** Scanned/image-only PDFs and image files need OCR. Selectable-text support
+covers recognized layouts and currently enabled import flows. The target is one shared
+import flow for PDF, CSV, Excel, text and other supported formats across modules and
+submodules. Keep extraction separate from destination mapping. Suggest fields against the
+selected destination, let the user correct them in preview, and keep existing validation,
+ownership, duplicate handling and confirmation at the save boundary. Test unfamiliar
+layouts, ambiguous fields and wrong-account selections before enabling additional flows.
+
+**Original OCR backend decision (2026-08-23):** PDF and (especially) image parsing (photos of receipts/
 statements) realistically needs either a paid OCR API or a real backend service — not
 something the browser app can do alone for free. **Chosen path: a Python backend service**
 (e.g. FastAPI), hosted somewhere the user chooses (a free tier like Render or Fly.io was
@@ -811,9 +827,8 @@ service on the user's behalf without their account access.
   actions: `createEntryStore.ts`'s generic `addEntries()` (used by Cash), plus hand-written
   `addEntries()`/`addRepayments()` on `rentalsWorkbookStore.ts`/`personalLoansWorkbookStore.ts`
   (neither uses `createEntryStore`, so each needed its own). **This closes out README item
-  25's browser-only CSV/JSON half entirely** — only PDF/image import remains, blocked on the
-  Python backend decision below.
-- **PDF/image import, needs the Python backend**: the backend receives an uploaded PDF/image,
+  25's browser-only CSV/JSON half entirely** — see current status above for subsequent PDF work.
+- **Scanned PDF/image OCR backend proposal**: the backend receives an uploaded PDF/image,
   runs OCR + parsing (e.g. `pdfplumber`/`PyMuPDF` for text-based PDFs, `pytesseract` or a
   hosted OCR API for images and scanned PDFs), and returns structured transaction-like rows
   in the same shape the browser already expects (matching the "a transaction doesn't care
