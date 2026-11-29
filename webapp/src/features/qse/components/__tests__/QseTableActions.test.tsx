@@ -346,3 +346,21 @@ it('reconciles only a confirmed complete range and preserves consecutive identic
   const backup = Object.keys(localStorage).find(key => key.startsWith('wc:statement-reconciliation:qse:test:'));
   expect(JSON.parse(localStorage.getItem(backup!)!).transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
 });
+
+it('flags malformed statement dates before allowing any complete-range removals', async () => {
+  const before = useWorkbookStore.getState().workbook.transactions;
+  const file = new File([], 'partial.csv');
+  Object.defineProperty(file, 'text', { value: async () => toCSV([
+    ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount'],
+    ['11/11/2026', 'Buy', 20, 'QIB', 21.75, -437],
+    ['2026-11-12', 'Buy', 20, 'QIB', 21.75, -437],
+    ['Total'],
+  ]) });
+  const { container } = show();
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  expect(review.getByText(/Check statement rows 3\./)).toBeVisible();
+  expect(review.queryByRole('button', { name: 'Review complete range' })).toBeNull();
+  expect(review.getByRole('button', { name: 'Import selected records (0)' })).toBeVisible();
+  expect(useWorkbookStore.getState().workbook.transactions).toEqual(before);
+});

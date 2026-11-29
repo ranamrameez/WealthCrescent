@@ -61,12 +61,17 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
   const header = table.findIndex(row => row[0]?.trim().toLowerCase() === 'date' && row[1]?.trim().toLowerCase() === 'type' && row[2]?.trim().toLowerCase() === 'count');
   if (header < 0) throw new Error('Expected The Group Cash statement columns: Date, Type, Count, Unit, Price, Amount.');
   const records: StatementRecord[] = [];
+  const unreadableDateRows: number[] = [];
 
   const numeric = (value: string | undefined) => value?.trim() ? Number(value.replace(/,/g, '')) : NaN;
   for (const [index, row] of table.slice(header + 1).entries()) {
-    if (!row[0]?.trim() || row[0] === 'ⓘ') continue;
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(row[0].trim());
-    if (!match) continue; // footer, not an event
+    const dateCell = row[0]?.trim();
+    if (!dateCell || dateCell === 'ⓘ') continue;
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateCell);
+    if (!match) {
+      if (row[1]?.trim() || /^\d{1,4}[-/.]\d/.test(dateCell)) unreadableDateRows.push(header + index + 2);
+      continue;
+    }
     const date = `${match[3]}-${match[2]}-${match[1]}`;
     const parsedDate = new Date(date);
     if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error(`Statement row ${header + index + 2}: invalid date.`);
@@ -257,6 +262,6 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
     counters.set(row.date, accountingOrder);
     return { ...row, accountingOrder };
   });
-  return { records: reconciled, incomingValues, conflicts: pendingConflicts, warning: `Statement order is retained. ${priceCorrections.length} uniquely matched trade prices corrected. Cash amounts and commissions may be rounded. Existing cash values are retained when matched, and unmatched cash events use statement values.` };
+  return { records: reconciled, incomingValues, unreadableDateRows, conflicts: pendingConflicts, warning: `Statement order is retained. ${priceCorrections.length} uniquely matched trade prices corrected. Cash amounts and commissions may be rounded. Existing cash values are retained when matched, and unmatched cash events use statement values.` };
 }
 export const parseTheGroupCsv = (text: string, existing?: StatementRecord[]) => parseTheGroupStatement(parseCSV(text), existing);
