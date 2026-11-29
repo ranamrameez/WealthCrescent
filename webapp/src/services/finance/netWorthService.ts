@@ -1,4 +1,3 @@
-import type { BrokerProfile, BrokerPortfolioData, QSESettings } from '../../types/workbook';
 import { CalculationEngine } from '../../lib/calc/CalculationEngine';
 import type { NetWorthValuationInputs } from '../../lib/calc/netWorthValuation';
 import { useCashWorkbookStore } from '../../store/cashWorkbookStore';
@@ -11,8 +10,7 @@ import { useWorkbookStore } from '../../store/workbookStore';
 import { usePSXWorkbookStore } from '../../store/psxWorkbookStore';
 import { useQseFeed } from '../../features/qse/hooks/useLiveQseWorkbook';
 import { usePsxFeed } from '../../features/psx/hooks/useLivePsxWorkbook';
-import { applyLiveQse } from '../../lib/stockData/liveQse';
-import { applyLivePsx } from '../../lib/stockData/livePsx';
+import { buildNetWorthInputs } from './netWorthInputs';
 
 const listeners = new Set<() => void>();
 const cache = new Map<string, ReturnType<typeof CalculationEngine.valuation.calculateNetWorth>>();
@@ -21,43 +19,21 @@ const scopedInputs = new Map<string, NetWorthValuationInputs>();
 function invalidate() { inputSnapshot = undefined; scopedInputs.clear(); cache.clear(); listeners.forEach(listener => listener()); }
 for (const source of [useCashWorkbookStore, useBankWorkbookStore, useCreditCardWorkbookStore, usePersonalLoansWorkbookStore, useEMIWorkbookStore, useFundsWorkbookStore, useWorkbookStore, usePSXWorkbookStore, useQseFeed, usePsxFeed]) source.subscribe(invalidate);
 
-function brokerLedgers<T extends QSESettings>(workbook: { settings: T; brokerProfiles?: BrokerProfile<T>[]; activeBrokerId?: string; transactions: BrokerPortfolioData['transactions']; transfers: BrokerPortfolioData['transfers']; adjustments: BrokerPortfolioData['adjustments']; dividends?: BrokerPortfolioData['dividends'] }) {
-  if (!workbook.brokerProfiles?.length) return undefined;
-  return workbook.brokerProfiles.map(profile => {
-    const active = profile.id === workbook.activeBrokerId;
-    const data = active ? workbook : profile.data;
-    return { settings: active ? workbook.settings : profile.settings,
-      transactions: data?.transactions ?? [], transfers: data?.transfers ?? [], adjustments: data?.adjustments ?? [], dividends: data?.dividends ?? [] };
-  });
-}
-
-/** Gather native ledgers once. Feed overlays retain the exchange's existing quote policy. */
 export function getNetWorthInputs(): NetWorthValuationInputs {
   if (inputSnapshot) return inputSnapshot;
-  const cash = useCashWorkbookStore.getState().workbook;
-  const bank = useBankWorkbookStore.getState().workbook;
-  const cards = useCreditCardWorkbookStore.getState().workbook;
-  const personal = usePersonalLoansWorkbookStore.getState().workbook;
-  const funds = useFundsWorkbookStore.getState().workbook;
-  const qse = applyLiveQse(useWorkbookStore.getState().workbook, useQseFeed.getState().points);
-  const psx = applyLivePsx(usePSXWorkbookStore.getState().workbook, usePsxFeed.getState().points);
-  inputSnapshot = {
-    qseBrokers: brokerLedgers(qse), psxBrokers: brokerLedgers(psx),
-    cashEntries: cash.entries, cashSettings: cash.settings,
-    bankAccounts: bank.settings.accounts, bankTransactions: bank.transactions,
-    creditCards: cards.cards, creditCardTransactions: cards.transactions,
-    personalLoans: personal.loans, personalLoanRepayments: personal.repayments,
-    emiLoans: useEMIWorkbookStore.getState().workbook.entries,
-    emiRepayments: useEMIWorkbookStore.getState().workbook.repayments,
-    fundsFunds: funds.funds, fundsTransactions: funds.transactions, fundsTransfers: funds.transfers,
-    fundsDefaultCurrency: funds.settings.legacyTransferCurrency ?? funds.settings.defaultCurrency,
-    fundsIncludeCashInNetWorth: funds.settings.includeCashInNetWorth === true,
-    fundsMarketPrices: funds.marketPrices, fundsPriceHistory: funds.priceHistory,
-    qseTransactions: qse.transactions, qseTransfers: qse.transfers, qseAdjustments: qse.adjustments,
-    qseDividends: qse.dividends, qseSettings: qse.settings, qsePriceHistory: qse.priceHistory, qseMarketPrices: qse.marketPrices,
-    psxTransactions: psx.transactions, psxTransfers: psx.transfers, psxAdjustments: psx.adjustments,
-    psxDividends: psx.dividends, psxSettings: psx.settings, psxPriceHistory: psx.priceHistory, psxMarketPrices: psx.marketPrices,
-  };
+  inputSnapshot = buildNetWorthInputs({
+    cash: useCashWorkbookStore.getState().workbook,
+    bank: useBankWorkbookStore.getState().workbook,
+    creditCards: useCreditCardWorkbookStore.getState().workbook,
+    personalLoans: usePersonalLoansWorkbookStore.getState().workbook,
+    emiLoans: useEMIWorkbookStore.getState().workbook,
+    funds: useFundsWorkbookStore.getState().workbook,
+    qse: useWorkbookStore.getState().workbook,
+    psx: usePSXWorkbookStore.getState().workbook,
+  }, {
+    qse: useQseFeed.getState().points,
+    psx: usePsxFeed.getState().points,
+  });
   return inputSnapshot;
 }
 
