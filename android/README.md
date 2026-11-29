@@ -2,7 +2,7 @@
 
 **[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
 
-The Kotlin and Jetpack Compose preview installs on Android 8.0 or later. It contains sample data and requires no sign-in. The former WebView wrapper has been retired.
+The Kotlin and Jetpack Compose preview installs on Android 8.0 or later. It supports an offline cash ledger without sign-in. The former WebView wrapper has been retired.
 
 ## Build locally
 
