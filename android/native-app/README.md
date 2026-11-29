@@ -2,7 +2,7 @@
 
 **[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
 
-This Compose development preview contains fixture screens and needs no device permissions or account credentials.
+This Compose development build includes an [offline cash ledger](LOCAL_CASH.md) and needs no device permissions or account credentials for local entry.
 
 Build with `./gradlew :native-app:assembleDebug` from `android/`. The Android workflow publishes its APK as the `WealthCrescent-native-preview-apk` artifact.
 

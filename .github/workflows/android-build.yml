@@ -40,7 +40,7 @@ jobs:
 
       - name: Build native preview APK
         working-directory: android
-        run: bash ./gradlew :native-app:assembleDebug --no-daemon
+        run: bash ./gradlew :native-app:testDebugUnitTest :native-app:assembleDebug --no-daemon
 
       - name: Verify packaged native preview manifest
         run: |
@@ -81,7 +81,7 @@ jobs:
         run: |
           tag=android-preview
           apk=WealthCrescent-native-preview.apk
-          notes="Debug build with sample data. Built from $GITHUB_SHA."
+          notes="Development APK with an offline cash ledger. Built from $GITHUB_SHA."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
             gh release edit "$tag" --notes "$notes"

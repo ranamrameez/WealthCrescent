@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Public distribution stays a fixture-only build. Auth is compiled for registered test builds.
+// Compile Google sign-in only for registered test builds.
 val googleAuthEnabled = providers.gradleProperty("wcGoogleAuth").orNull == "true"
 
 fun publicAuthValue(property: String, pattern: Regex): String {
@@ -41,12 +41,13 @@ android {
         resValues = googleAuthEnabled
     }
     sourceSets.named("main") {
-        val authSource = if (googleAuthEnabled) "googleAuth" else "fixtureOnly"
+        val authSource = if (googleAuthEnabled) "googleAuth" else "localOnly"
         java.srcDir("src/$authSource/kotlin")
     }
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")

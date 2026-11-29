@@ -1,6 +1,6 @@
 # Native Google sign-in
 
-The standard APK opens the Compose preview with sample data. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. Balances remain sample data.
+The standard APK includes the offline cash ledger. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. The cash ledger belongs to the test installation and is shared when switching Google accounts. Use synthetic cash entries for these checks.
 
 ## Prepare a test build
 
@@ -21,6 +21,7 @@ The standard APK opens the Compose preview with sample data. Build the opt-in va
 - In Accounts, sign in with an existing WealthCrescent test account. Confirm the displayed account and confirm its Firebase UID matches the web app in the Firebase Authentication console.
 - Restart the app and confirm the account persists. Sign out and restart again to confirm the session is cleared.
 - Cancel the Google picker and confirm the app still shows a sign-in button. Sign in with a second approved test account and confirm the account displayed changes. Check the behavior with networking disabled and after reconnecting.
+- Leave Accounts or rotate the device during sign-in, then return. Confirm another sign-in cannot start while the Firebase request is pending.
 - Build without `-PwcGoogleAuth=true` and verify that it retains the standard package ID and passes the packaged preview manifest check.
 
 [Firebase Android Google sign-in](https://firebase.google.com/docs/auth/android/google-signin)

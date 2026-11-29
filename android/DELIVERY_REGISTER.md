@@ -21,6 +21,10 @@ Use the [shared design reference guidance](../docs/PAGE_TEMPLATE_GUIDE.md). Map 
 
 The WebView wrapper is retired. The native app uses user-selected imports and manual entry. Verify clean native installation and preserve server-backed account records before production rollout.
 
+## Functional release acceptance
+
+The native app must support real user data and verified workflows across all ledger, planning, and investing modules before it is described as feature complete. Verify persistent writes, offline recovery, account isolation, import review, and calculation parity using shared fixtures. The [local cash ledger](native-app/LOCAL_CASH.md) is the first functional slice. Sync and authenticated account data require the dedicated API.
+
 ## Active slice
 
 - 2026-11-29, Android Agent 1, `android-native-foundation`: retain independent tab scroll positions on navigation and recreation, and give each navigation item one accessible label. Scope is the native preview shell. Verify the Android PR build and packaged manifest, then check navigation, back behavior and rotation on a device or emulator.
