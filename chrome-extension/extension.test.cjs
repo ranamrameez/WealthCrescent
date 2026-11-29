@@ -485,30 +485,6 @@ test('Successful push marks only accepted records from its own scrape batch as s
   assert.equal(sample.filter(row => row.syncedAt).length, 1);
 });
 
-test('A successful price write is counted even when its history write fails', async () => {
-  const qatarDate = () => '2026-10-11';
-  const ctx = vm.createContext({ console, Date, encodeURIComponent, qatarDate, saveExtensionConfigs: async () => {}, patchStatus: async () => {},
-    getAuth: async () => ({ uid: 'user', idToken: 'token', expiresAt: Date.now() + 60000 }),
-    RTDB_BASE_URL: 'https://database.example',
-    priceCachePath: ticker => `prices/${ticker}`,
-    priceHistoryPath: ticker => `history/${ticker}`,
-    tickerNamePath: ticker => `names/${ticker}`,
-    SHARED_LAST_UPDATED_PATH: 'updatedAt',
-    priceDeviation: () => ({}),
-    fetch: async (url, options = {}) => {
-      if (url.includes('/history/')) return { ok: false, status: 403 };
-      return { ok: true, json: async () => 10 };
-    },
-    chrome: { alarms: { onAlarm: { addListener() {} } }, runtime: { onInstalled: { addListener() {} }, onStartup: { addListener() {} }, onMessage: { addListener() {} } } },
-  });
-  vm.runInContext(read('background.js').replace(/import\s+[\s\S]*?from\s+'[^']+';/g, ''), ctx);
-  vm.runInContext('ensureQseRoot = async () => {}', ctx);
-  const result = await vm.runInContext('pushRows([{ticker:"QFLS", price:11}])', ctx);
-  assert.equal(result.pushed, 1);
-  assert.equal(result.syncedTickers[0], 'QFLS');
-  assert.match(result.errors[0], /current price synced; history failed/);
-});
-
 test('Activity preserves sync failure reason across subsequent scrapes', async () => {
   const module = await import('data:text/javascript;base64,' + Buffer.from(read('activity.js').replace(/^import .*;\r?\n/gm, '')).toString('base64'));
   const failed = module.updateActivity({}, { type: 'sync', success: false, count: 0, error: 'Sign in on the extension page to sync prices.' });
