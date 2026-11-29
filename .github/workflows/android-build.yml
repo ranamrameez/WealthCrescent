@@ -166,3 +166,8 @@ jobs:
             2>/dev/null | grep 'SHA256:' | head -n1 | sed 's/^[[:space:]]*//')
           echo "sha256=$fp" >> "$GITHUB_OUTPUT"
           echo "Release signing certificate: $fp" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile opt-in native Google sign-in
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: ./gradlew :native-app:compileDebugKotlin -PwcGoogleAuth=true --no-daemon

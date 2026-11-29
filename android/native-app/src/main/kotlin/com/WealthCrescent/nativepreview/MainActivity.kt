@@ -100,6 +100,7 @@ private fun PreviewApp() {
                         BalanceCard("Cash on hand", "QAR 400.00")
                     }
                     PreviewPage.Accounts -> {
+                        AccountSignIn()
                         BalanceCard("Current account", "QAR 8,000.00")
                         BalanceCard("Cash wallet", "QAR 400.00")
                     }

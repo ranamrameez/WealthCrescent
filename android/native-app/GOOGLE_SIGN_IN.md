@@ -1,3 +1,26 @@
 # Native Google sign-in
 
-Android Agent 2 claimed this slice on 2026-11-29. Add an opt-in Google sign-in flow to the native Compose preview using Android Credential Manager and the existing Firebase Auth project. Keep the downloadable preview usable without account configuration. Verify sign-out, exact-head CI and the packaged manifest. Live account continuity requires a registered Android OAuth client and a test account.
+The standard APK opens the Compose preview with sample data. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. Balances remain sample data.
+
+## Prepare a test build
+
+1. Register `com.WealthCrescent.nativepreview.auth` in the existing `qse-app` Firebase project. Register the SHA-1 and SHA-256 fingerprints for the certificate that signs the APK. Run `./gradlew :native-app:signingReport -PwcGoogleAuth=true` from `android/` to get the debug fingerprints.
+2. Enable the Google provider in Firebase Authentication and download the Android Firebase configuration for the registered app. Use the Android app ID and API key from that configuration, and the **web** OAuth client ID for the same Firebase project. Confirm any API key restrictions allow the registered test app and the Firebase Auth APIs.
+3. Add these public client configuration values to local Gradle properties. Keep this file outside the repository.
+
+   ```properties
+   wcFirebaseAppId=<Android Firebase app ID>
+   wcFirebaseApiKey=<Firebase API key for the registered Android app>
+   wcGoogleWebClientId=<web OAuth client ID>
+   ```
+
+4. Run `./gradlew :native-app:assembleDebug -PwcGoogleAuth=true` from `android/` and install `native-app/build/outputs/apk/debug/native-app-debug.apk` on a device or emulator with Google Play services.
+
+## Verify with test accounts
+
+- In Accounts, sign in with an existing WealthCrescent test account. Confirm the displayed account and confirm its Firebase UID matches the web app in the Firebase Authentication console.
+- Restart the app and confirm the account persists. Sign out and restart again to confirm the session is cleared.
+- Cancel the Google picker and confirm the app still shows a sign-in button. Sign in with a second approved test account and confirm the account displayed changes. Check the behavior with networking disabled and after reconnecting.
+- Build without `-PwcGoogleAuth=true` and verify that it retains the standard package ID and passes the packaged preview manifest check.
+
+[Firebase Android Google sign-in](https://firebase.google.com/docs/auth/android/google-signin)
