@@ -105,6 +105,10 @@ export async function createPendingPayment(expectedUid: string, input: PendingPa
         const accountId = reviewed.plan.accountId;
         reviewedRecord(bankEntries, execution, reviewed.plan.amount, record => record.accountId === accountId);
       }
+      if (existing.date !== (execution.settledOn ?? occurrenceDate) ||
+          Boolean(existing.isPending) !== !execution.settledOn) {
+        throw new Error('The ledger status or date disagrees with payment execution history. Review it before retrying.');
+      }
       return value;
     }
     if (existing) throw new Error('This occurrence already has a ledger record.');

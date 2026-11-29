@@ -306,3 +306,26 @@ it('rejects creation replay when a voided Cash occurrence has a reappearing ledg
   await expect(createPendingPayment('owner', cash, date, now)).rejects.toThrow('execution history');
   expect(reread()).toEqual(changed);
 });
+
+it.each([{ date: '2028-02-28' }, { isPending: false }])(
+  'rejects creation replay when the pending record has conflicting fields %j',
+  async change => {
+    const read = transactionFor(fixture());
+    await createPendingPayment('owner', cash, date, now);
+    const cloud = read() as { cash: { entries: object[] } };
+    const changed = { ...cloud, cash: { ...cloud.cash, entries: [{ ...cloud.cash.entries[0], ...change }] } };
+    const reread = transactionFor(changed);
+    await expect(createPendingPayment('owner', cash, date, now)).rejects.toThrow('disagrees with payment execution history');
+    expect(reread()).toEqual(changed);
+  },
+);
+
+it('acknowledges creation replay for a settled occurrence without recreating the pending record', async () => {
+  const read = transactionFor(fixture());
+  const created = await createPendingPayment('owner', cash, date, now);
+  await settlePendingPayment('owner', cash, date, '2028-02-28', now);
+  const settled = read();
+
+  await expect(createPendingPayment('owner', cash, date, now)).resolves.toEqual(created);
+  expect(read()).toEqual(settled);
+});
