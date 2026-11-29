@@ -86,3 +86,7 @@ unrelated settings. PSX favourites are unchanged.
 
 Standard cards use a shared 16px bottom spacing token. Containers that already
 own section spacing suppress card margins to avoid doubling the gap.
+
+## 2026-11-29 — Extension publication reliability
+
+Requested: restore scraped QSE price updates in WealthCrescent. Claim: audit-reliability-performance, scoped to publication. The publisher currently marks a scrape synced after writing the scalar cache, even when the timestamped observation consumed by the web app fails. Publish both together and verify that an interrupted write never reports the row synced. Live account verification is pending.
