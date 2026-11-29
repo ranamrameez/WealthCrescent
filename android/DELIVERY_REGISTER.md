@@ -20,3 +20,7 @@ Prioritize the native Compose replacement and targeted web fixes. Native order i
 Use the [shared design reference guidance](../docs/PAGE_TEMPLATE_GUIDE.md). Map each screen to a prototype or current web reference, and use native Compose navigation, system controls and accessibility conventions. For references see [Android Credential Manager](https://developer.android.com/identity/sign-in/credential-manager), [Android app architecture](https://developer.android.com/topic/architecture), and [Play Protect](https://support.google.com/googleplay/answer/2812853).
 
 The native release omits background reading of bank notifications. Preserve server-backed records and verify existing-device upgrade before replacing the legacy app. Retain any needed legacy draft recovery only through an approved, user-initiated migration path.
+
+## Active slice
+
+- 2026-11-29, Android Agent 1, `android-native-foundation`: retain independent tab scroll positions on navigation and recreation, and give each navigation item one accessible label. Scope is the native preview shell. Verify the Android PR build and packaged manifest, then check navigation, back behavior and rotation on a device or emulator.

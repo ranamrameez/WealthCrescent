@@ -26,11 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ private enum class PreviewPage(val label: String, val initial: String) {
 @Composable
 private fun PreviewApp() {
     var page by rememberSaveable { mutableStateOf(PreviewPage.Overview) }
+    val tabState = rememberSaveableStateHolder()
     BackHandler(enabled = page != PreviewPage.Overview) { page = PreviewPage.Overview }
 
     val colors = MaterialTheme.colorScheme
@@ -67,37 +70,39 @@ private fun PreviewApp() {
                     NavigationBarItem(
                         selected = page == destination,
                         onClick = { page = destination },
-                        icon = { Text(destination.initial) },
+                        icon = { Text(destination.initial, Modifier.clearAndSetSemantics {}) },
                         label = { Text(destination.label) },
                     )
                 }
             }
         },
     ) { insets ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(colors.primary.copy(alpha = ambientTint), Color.Transparent),
-                        endY = with(LocalDensity.current) { 320.dp.toPx() },
-                    ),
-                )
-                .padding(insets)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(page.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-            Text("Preview with sample data", style = MaterialTheme.typography.bodyMedium)
-            when (page) {
-                PreviewPage.Overview -> {
-                    BalanceCard("Total balance", "QAR 8,400.00")
-                    BalanceCard("Cash on hand", "QAR 400.00")
-                }
-                PreviewPage.Accounts -> {
-                    BalanceCard("Current account", "QAR 8,000.00")
-                    BalanceCard("Cash wallet", "QAR 400.00")
+        tabState.SaveableStateProvider(page.name) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(colors.primary.copy(alpha = ambientTint), Color.Transparent),
+                            endY = with(LocalDensity.current) { 320.dp.toPx() },
+                        ),
+                    )
+                    .padding(insets)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(page.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                Text("Preview with sample data", style = MaterialTheme.typography.bodyMedium)
+                when (page) {
+                    PreviewPage.Overview -> {
+                        BalanceCard("Total balance", "QAR 8,400.00")
+                        BalanceCard("Cash on hand", "QAR 400.00")
+                    }
+                    PreviewPage.Accounts -> {
+                        BalanceCard("Current account", "QAR 8,000.00")
+                        BalanceCard("Cash wallet", "QAR 400.00")
+                    }
                 }
             }
         }
