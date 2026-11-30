@@ -10,4 +10,6 @@ Select an active Bank account and tap **Add Bank transaction**. Enter a descript
 
 On the approved test account, verify a deposit and withdrawal appear on the web with the same date, sign, balance and sequence. Open the Android form, save a web edit, and check that the Android save reports a conflict.
 
-Android Agent 2 claimed inclusive Bank history date filters on 2026-11-30.
+## Filter Bank history
+
+Choose **History dates** for the selected account. Start and end dates are inclusive and either can be blank. Applying a new filter returns history to the first page. Account balances and pending activity cover all dates.
