@@ -13,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,6 +127,9 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                     selectedCurrency != null -> "No Cash entries in $selectedCurrency."
                     else -> "No Cash entries to display."
                 })
+            }
+            key(uid) {
+                CloudCashExport(auth, uid, history, complete = unreadable == 0)
             }
             if (history.size > visibleCount) Text("Showing $visibleCount of ${history.size} entries.")
             history.take(visibleCount).forEach { entry ->
