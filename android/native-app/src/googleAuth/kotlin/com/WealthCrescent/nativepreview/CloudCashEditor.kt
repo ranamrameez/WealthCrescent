@@ -144,6 +144,50 @@ internal fun CloudCashEditor(
     )
 }
 
+@Composable
+internal fun CloudCashDeleteDialog(
+    auth: FirebaseAuth,
+    uid: String,
+    workbook: DatabaseReference,
+    edit: CloudCashEdit,
+    onClose: () -> Unit,
+) {
+    val entry = requireNotNull(edit.previous)
+    var saving by remember(edit) { mutableStateOf(false) }
+    var outcome by remember(edit) { mutableStateOf<CashSaveResult?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!saving) onClose() },
+        title = { Text("Delete shared Cash entry?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${entry.date} · ${entry.title.ifBlank { "Cash entry" }} · ${entry.amount} ${entry.currency}")
+                Text("This removes the entry from your WealthCrescent account, including the web ledger.")
+                when {
+                    saving -> Text("Waiting for Firebase to confirm deletion…")
+                    outcome == CashSaveResult.Conflict -> Text("Cash changed on another device. Close this dialog and select the latest entry.")
+                    outcome == CashSaveResult.Failed -> Text("Could not delete the entry. Try again.")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !saving && outcome != CashSaveResult.Conflict,
+                onClick = {
+                    saving = true
+                    outcome = null
+                    scope.launch {
+                        outcome = saveCloudCash(auth, uid, workbook, edit, entry.currency, emptyMap(), delete = true)
+                        saving = false
+                        if (outcome == CashSaveResult.Saved) onClose()
+                    }
+                },
+            ) { Text("Delete") }
+        },
+        dismissButton = { TextButton(onClick = onClose, enabled = !saving) { Text("Cancel") } },
+    )
+}
+
 private enum class CashSaveResult { Saved, Conflict, Failed }
 
 private suspend fun saveCloudCash(
@@ -153,6 +197,7 @@ private suspend fun saveCloudCash(
     edit: CloudCashEdit,
     currency: String,
     fields: Map<String, Any?>,
+    delete: Boolean = false,
 ): CashSaveResult = suspendCancellableCoroutine { continuation ->
     val expected = edit.baseline.value
     val timestamp = Instant.now().toString()
@@ -169,6 +214,7 @@ private suspend fun saveCloudCash(
             val entries = current.child("entries")
             val previous = edit.previous
             if (previous == null) {
+                if (delete) return Transaction.abort()
                 val index = (entries.children.mapNotNull { it.key?.toIntOrNull() }.maxOrNull() ?: -1) + 1
                 val serial = (entries.children.filter { it.child("currencyCode").value == currency }
                     .mapNotNull { (it.child("serialNumber").value as? Number)?.toLong() }.maxOrNull() ?: 0L) + 1
@@ -184,7 +230,12 @@ private suspend fun saveCloudCash(
             } else {
                 val entry = entries.child(previous.key)
                 if (entry.child("id").value != previous.id || entry.child("isLinked").value == true) return Transaction.abort()
-                fields.forEach { (name, value) -> entry.child(name).value = value }
+                if (delete) {
+                    // Web Cash stores entries as a dense array. Reindex after removing the row.
+                    entries.value = entries.children.filter { it.key != previous.key }.map { it.value }
+                } else {
+                    fields.forEach { (name, value) -> entry.child(name).value = value }
+                }
             }
             current.child("_updated").value = timestamp
             return Transaction.success(current)
