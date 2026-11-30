@@ -12,4 +12,11 @@ The standalone server accepts an account-summary service when constructed. When 
 | 405 | The route requires `GET` |
 | 503 | The service could not produce a summary |
 
-The HTTP tests use synthetic accounts and verify that errors omit private details. Production wiring requires shared workbook normalization and valuation with the quote inputs from #148 and #149. The production entry point starts with the route unconfigured.
+Pass `createAccountSummaryService({ auth, database, valuation })` as the server's
+`getAccountSummary` callback. It hydrates the verified owner's saved workbooks,
+reads the shared market quotes, and returns the dashboard's native-currency
+valuation for the current UTC date. It skips PSX quote reads for accounts with
+no PSX trades. Storage failures return 503 and omit private details. The HTTP
+integration tests use two synthetic Firebase identities and the built Node
+valuation module. The production entry point starts with the route unconfigured
+until Firebase Admin and hosting are configured.

@@ -41,6 +41,8 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     var visibleCount by remember(workbook) { mutableIntStateOf(RECENT_ENTRY_LIMIT) }
     var selectedCurrency by remember(workbook) { mutableStateOf<String?>(null) }
     var currencyMenuOpen by remember(workbook) { mutableStateOf(false) }
+    var depositFilter by remember(workbook) { mutableStateOf<Boolean?>(null) }
+    var pendingFilter by remember(workbook) { mutableStateOf<Boolean?>(null) }
     var historyPeriod by remember(workbook) { mutableStateOf(CashHistoryPeriod()) }
     var periodEditorOpen by remember(workbook) { mutableStateOf(false) }
     var editor by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
@@ -120,12 +122,25 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
             OutlinedButton(onClick = { periodEditorOpen = true }) {
                 Text("History dates: ${historyPeriod.label()}")
             }
-            val history = remember(scopedEntries, historyPeriod) {
-                scopedEntries.filter { historyPeriod.includes(it.date) }
+            CashHistoryFilter("Direction", depositFilter, "Money in", "Money out") {
+                depositFilter = it
+                visibleCount = RECENT_ENTRY_LIMIT
+            }
+            CashHistoryFilter("Status", pendingFilter, "Pending", "Cleared") {
+                pendingFilter = it
+                visibleCount = RECENT_ENTRY_LIMIT
+            }
+            val history = remember(scopedEntries, historyPeriod, depositFilter, pendingFilter) {
+                scopedEntries.filter { entry ->
+                    historyPeriod.includes(entry.date) &&
+                        (depositFilter == null || entry.deposit == depositFilter) &&
+                        (pendingFilter == null || entry.pending == pendingFilter)
+                }
             }
             if (history.isEmpty()) {
                 Text(when {
-                    historyPeriod != CashHistoryPeriod() -> "No Cash entries match these filters."
+                    historyPeriod != CashHistoryPeriod() || depositFilter != null || pendingFilter != null ->
+                        "No Cash entries match these filters."
                     selectedCurrency != null -> "No Cash entries in $selectedCurrency."
                     else -> "No Cash entries to display."
                 })
@@ -168,6 +183,35 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     }
     editor?.let { edit ->
         CloudCashEditor(auth, uid, workbook, edit, onClose = { editor = null })
+    }
+}
+
+@Composable
+private fun CashHistoryFilter(
+    label: String,
+    selection: Boolean?,
+    trueLabel: String,
+    falseLabel: String,
+    onSelect: (Boolean?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(null to "All", true to trueLabel, false to falseLabel)
+
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text("$label: ${options.first { it.first == selection }.second}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (value, text) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        onSelect(value)
+                        expanded = false
+                    },
+                )
+            }
+        }
     }
 }
 

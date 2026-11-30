@@ -35,3 +35,6 @@ export function calculateAccountSummaryValuation(
 ) {
   return CalculationEngine.valuation.calculateNetWorth(buildNetWorthInputs(workbooks, quotes), { date });
 }
+
+export { readQseQuotePoints } from '../../lib/stockData/qsePrices';
+export { readPsxQuotePoints } from '../../../../functions/psxQuoteInputs.mjs';

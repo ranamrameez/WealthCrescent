@@ -22,13 +22,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci
       - run: npm run build
       - run: npm test
       - name: Build container and verify its liveness
         run: |
           docker build --tag wealthcrescent-backend --file Dockerfile ..
           container=$(docker run --detach --rm --read-only \
-            --env PORT=8081 --publish 127.0.0.1:8081:8081 wealthcrescent-backend)
+            --env PORT=8081 --env ACCOUNT_SUMMARY_ENABLED=true \
+            --env FIREBASE_PROJECT_ID=wealthcrescent-fixture \
+            --env FIREBASE_DATABASE_URL=https://wealthcrescent-fixture.firebaseio.com \
+            --publish 127.0.0.1:8081:8081 wealthcrescent-backend)
           trap 'docker logs "$container"; docker stop "$container" >/dev/null' EXIT
           docker exec "$container" node --input-type=module -e '
             import { calculateAccountSummaryValuation } from "./dist/account-summary-valuation.mjs";
@@ -37,3 +41,7 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
             --retry 5 --retry-connrefused http://127.0.0.1:8081/api/v1/health \
             | jq -e '. == {"status":"ok"}'
+          curl --silent --show-error --connect-timeout 2 --max-time 5 \
+            --output account-summary-response.json --write-out '%{http_code}' \
+            http://127.0.0.1:8081/api/v1/account-summary | grep -qx 401
+          jq -e '. == {"error":{"code":"unauthenticated"}}' account-summary-response.json

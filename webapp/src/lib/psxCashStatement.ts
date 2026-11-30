@@ -16,7 +16,7 @@ export type CashTransferSource = Pick<Transfer, 'date' | 'type' | 'gross' | 'des
 
 const normalizeHeader = (value: string) => value.trim().toLowerCase().replace(/^\uFEFF/, '');
 const numericDate = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/;
-type DateOrder = 'day-first' | 'month-first';
+export type DateOrder = 'day-first' | 'month-first';
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 export function statementDate(value: string, dateSystem?: '1900' | '1904', order?: DateOrder) {
