@@ -26,7 +26,7 @@ describe('portable investment workbook hydration', () => {
       },
       funds: {
         settings: { defaultCurrency: 'QAR', includeCashInNetWorth: true },
-        transfers: [{ date, type: 'DEPOSIT', gross: 200, fee: 0 }],
+        transfers: [{ id: 'legacy-funds-deposit', date, type: 'DEPOSIT', gross: 200, fee: 0 }],
       },
     });
 
