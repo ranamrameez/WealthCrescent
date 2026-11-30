@@ -34,3 +34,9 @@ The native app must support real user data and verified workflows across all led
 ## Native Google sign-in
 
 [PR #135](https://github.com/ranamrameez/WealthCrescent/pull/135) adds an opt-in test build with an Accounts sign-in and sign-out flow. Follow the [test setup and acceptance checks](native-app/GOOGLE_SIGN_IN.md) for Firebase UID continuity, cancellation, restart, and account switching. Live acceptance requires the test APK signing certificate to be registered and an approved test account.
+
+## November 30 implementation directive
+
+Port the working React workflows to native Kotlin and Compose. Use the web forms, validation, workbook schema, calculations, and Firebase sync behavior as the reference. Prioritize complete, usable reads and writes over preview work. Continue against the existing Firebase contract while the compatible backend is extracted.
+
+- Android Agent 1, `android-native-ledgers-cloud-cash-write`: port signed-in Cash add and edit, keeping workbook conflict detection and record metadata. Verify Android CI and document the live two-client checks.

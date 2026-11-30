@@ -3,7 +3,7 @@ package com.WealthCrescent.nativepreview
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,73 +11,100 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.tasks.await
+import com.google.firebase.database.ValueEventListener
 
 private const val DATABASE_URL = "https://qse-app-default-rtdb.asia-southeast1.firebasedatabase.app"
 private const val RECENT_ENTRY_LIMIT = 20
 
 @Composable
 internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
-    var revision by remember(uid) { mutableIntStateOf(0) }
-    var entries by remember(uid, revision) { mutableStateOf<List<CloudCashEntry>?>(null) }
-    var failed by remember(uid, revision) { mutableStateOf(false) }
+    val workbook = remember(auth, uid) {
+        FirebaseDatabase.getInstance(auth.app, DATABASE_URL)
+            .getReference("users").child(uid).child("cash")
+    }
+    var revision by remember(workbook) { mutableIntStateOf(0) }
+    var snapshot by remember(workbook, revision) { mutableStateOf<DataSnapshot?>(null) }
+    var failed by remember(workbook, revision) { mutableStateOf(false) }
+    var editor by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
 
-    LaunchedEffect(auth, uid, revision) {
-        try {
-            val snapshot = FirebaseDatabase.getInstance(auth.app, DATABASE_URL)
-                .getReference("users").child(uid).child("cash").child("entries")
-                .get().await()
-            if (auth.currentUser?.uid == uid) {
-                entries = snapshot.children.map { it.toCloudCashEntry() }.sortedByDescending { it.date }
+    DisposableEffect(workbook, revision) {
+        val listener = object : ValueEventListener {
+            override fun onDataChange(value: DataSnapshot) {
+                if (auth.currentUser?.uid == uid) snapshot = value
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            if (auth.currentUser?.uid == uid) failed = true
+
+            override fun onCancelled(error: DatabaseError) {
+                if (auth.currentUser?.uid == uid) failed = true
+            }
         }
+        workbook.addValueEventListener(listener)
+        onDispose { workbook.removeEventListener(listener) }
     }
 
     Text("Cash from your WealthCrescent account")
-    val loaded = entries
+    val loaded = snapshot
     when {
-        failed -> Text("Could not load your Cash entries.")
+        failed -> {
+            Text("Could not load your Cash entries.")
+            TextButton(onClick = { revision++ }) { Text("Retry") }
+        }
         loaded == null -> Text("Loading Cash entries…")
-        loaded.isEmpty() -> Text("Your account has no Cash entries.")
         else -> {
-            if (loaded.size > RECENT_ENTRY_LIMIT) Text("Showing the latest $RECENT_ENTRY_LIMIT of ${loaded.size} entries.")
-            loaded.take(RECENT_ENTRY_LIMIT).forEach { entry ->
+            val entries = remember(loaded) {
+                loaded.child("entries").children.mapNotNull { it.toCloudCashEntry() }
+                    .sortedWith(compareByDescending<CloudCashEntry> { it.date }.thenByDescending { it.time })
+            }
+            TextButton(onClick = { editor = CloudCashEdit(loaded) }) { Text("Add shared Cash entry") }
+            if (entries.isEmpty()) Text("No Cash entries to display.")
+            if (entries.size > RECENT_ENTRY_LIMIT) Text("Showing the latest $RECENT_ENTRY_LIMIT of ${entries.size} entries.")
+            entries.take(RECENT_ENTRY_LIMIT).forEach { entry ->
                 val sign = if (entry.deposit) "+" else "−"
-                Text("${entry.date} · ${entry.title} · $sign${entry.amount} ${entry.currency}")
+                val status = if (entry.pending) " · Pending" else ""
+                Text("${entry.date} · ${entry.title.ifBlank { "Cash entry" }} · $sign${entry.amount} ${entry.currency}$status")
+                if (!entry.linked) {
+                    TextButton(onClick = { editor = CloudCashEdit(loaded, entry) }) { Text("Edit shared entry") }
+                }
             }
         }
     }
-    if (failed || loaded != null) {
-        TextButton(onClick = { revision++ }) { Text(if (failed) "Retry" else "Refresh Cash entries") }
+
+    editor?.let { edit ->
+        CloudCashEditor(auth, uid, workbook, edit, onClose = { editor = null })
     }
 }
 
-private data class CloudCashEntry(
+internal data class CloudCashEntry(
+    val key: String,
+    val id: String,
     val date: String,
+    val time: String,
     val title: String,
     val amount: String,
     val currency: String,
     val deposit: Boolean,
+    val pending: Boolean,
+    val linked: Boolean,
 )
 
-private fun DataSnapshot.toCloudCashEntry(): CloudCashEntry {
-    val amount = requireNotNull(child("amount").value as? Number)
+private fun DataSnapshot.toCloudCashEntry(): CloudCashEntry? {
+    val amount = (child("amount").value as? Number)?.toString()?.toBigDecimalOrNull() ?: return null
     val deposit = child("isDeposit").value as? Boolean ?: when (child("type").value) {
         "IN" -> true
         "OUT" -> false
-        else -> error("Missing cash direction")
+        else -> return null
     }
     return CloudCashEntry(
-        date = requireNotNull(child("date").value as? String),
-        title = (child("title").value as? String).orEmpty().ifBlank { "Cash entry" },
-        amount = amount.toString().toBigDecimal().stripTrailingZeros().toPlainString(),
-        currency = requireNotNull(child("currencyCode").value as? String),
+        key = key ?: return null,
+        id = child("id").value as? String ?: return null,
+        date = child("date").value as? String ?: return null,
+        time = (child("time").value as? String).orEmpty(),
+        title = (child("title").value as? String).orEmpty(),
+        amount = amount.stripTrailingZeros().toPlainString(),
+        currency = child("currencyCode").value as? String ?: return null,
         deposit = deposit,
+        pending = child("isPending").value == true,
+        linked = child("isLinked").value == true,
     )
 }

@@ -28,4 +28,8 @@ The standard APK includes the offline cash ledger. Build the opt-in variant to t
 
 ## Signed-in Cash
 
-Android Agent 1, November 29, 2026. The test APK reads `users/{uid}/cash/entries` using the signed-in Firebase identity. Compare dated entries, amount, direction and currency against web Cash, including existing records with the `IN`/`OUT` direction field. Refresh after a web edit. Sign out during a read, sign in with a second account, and verify that neither its empty state nor its transaction list exposes the previous account's entries. Verify denied access and retry. The cloud section is read-only during this slice.
+Android Agent 1, November 29, 2026. The test APK reads `users/{uid}/cash/entries` using the signed-in Firebase identity. Compare dated entries, amount, direction and currency against web Cash, including existing records with the `IN`/`OUT` direction field. Refresh after a web edit. Sign out during a read, sign in with a second account, and verify that neither its empty state nor its transaction list exposes the previous account's entries. Verify denied access and retry.
+
+### Add and edit shared Cash
+
+In a configured test APK, sign in, open Accounts, and choose **Add shared Cash entry**. Save a synthetic entry and check its amount, currency, date, direction, pending status and serial number in web Cash. Edit it on Android and confirm the existing ID and metadata are retained. The editor supports unlinked records and retains their currency on edit. Change the same workbook in web while the Android editor is open, then confirm Android rejects the stale save. Repeat with a denied write, slow connection, sign-out and account switch. Live acceptance is pending a configured test APK and approved test accounts.
