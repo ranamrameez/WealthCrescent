@@ -13,7 +13,23 @@ export function qatarDay(time = new Date().toISOString()): string {
 }
 export const QSE_LIVE_PRICE_LIMIT = 1000;
 
-export function selectQseLivePriceTickers(workbook: Pick<Workbook, 'transactions' | 'watchlist' | 'tradePlans' | 'priceHistory'>): string[] {
+export function qseLivePricePath(ticker: string): string {
+  return `QSE/tickers/${ticker}/allPrices`;
+}
+
+type QseQuoteWorkbook = Pick<Workbook, 'transactions' | 'watchlist' | 'tradePlans' | 'priceHistory'>;
+
+interface QseQuoteDatabase {
+  ref(path: string): {
+    orderByChild(field: string): {
+      limitToLast(count: number): {
+        get(): Promise<{ val(): unknown }>;
+      };
+    };
+  };
+}
+
+export function selectQseLivePriceTickers(workbook: QseQuoteWorkbook): string[] {
   const tickers = new Set([
     ...workbook.transactions.map(trade => trade.ticker),
     ...workbook.watchlist.map(item => item.ticker),
@@ -30,6 +46,21 @@ export function normalizeQseLivePrices(snapshot: unknown): PricePoint[] {
       !!point && typeof point === 'object' && Number.isFinite(point.price) &&
       typeof point.time === 'string' && Number.isFinite(Date.parse(point.time)))
     .map(point => ({ ...point, date: qatarDay(point.time) }));
+}
+
+/** Read the same bounded shared quotes used by the dashboard's QSE feed. */
+export async function readQseQuotePoints(
+  database: QseQuoteDatabase,
+  workbook: QseQuoteWorkbook,
+): Promise<Record<string, PricePoint[]>> {
+  const quotes = await Promise.all(selectQseLivePriceTickers(workbook).map(async ticker => {
+    const snapshot = await database.ref(qseLivePricePath(ticker))
+      .orderByChild('time')
+      .limitToLast(QSE_LIVE_PRICE_LIMIT)
+      .get();
+    return [ticker, normalizeQseLivePrices(snapshot.val())] as const;
+  }));
+  return Object.fromEntries(quotes);
 }
 
 export function combinedQsePrices(shared: Record<string, PricePoint & {dayHigh?: number; dayLow?: number; priceKey?: string}> | null, manual: PricePoint[], from: string, to: string): MarketObservation[] {

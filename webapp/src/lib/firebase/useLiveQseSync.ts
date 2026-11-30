@@ -3,7 +3,7 @@ import { limitToLast, onValue, orderByChild, query, ref } from 'firebase/databas
 import { db } from './client';
 import { useWorkbookStore } from '../../store/workbookStore';
 import { useQseFeed } from '../../features/qse/hooks/useLiveQseWorkbook';
-import { normalizeQseLivePrices, QSE_LIVE_PRICE_LIMIT, selectQseLivePriceTickers } from '../stockData/qsePrices';
+import { normalizeQseLivePrices, qseLivePricePath, QSE_LIVE_PRICE_LIMIT, selectQseLivePriceTickers } from '../stockData/qsePrices';
 
 export function useLiveQseSync(uid?: string) {
   const workbook = useWorkbookStore(s => s.workbook);
@@ -11,7 +11,7 @@ export function useLiveQseSync(uid?: string) {
   useEffect(()=>{
     useQseFeed.setState({points:{},error:''});
     if (!db || !uid || !key) return;
-    const stops = key.split('|').map(ticker => onValue(query(ref(db!,'QSE/tickers/'+ticker+'/allPrices'),orderByChild('time'),limitToLast(QSE_LIVE_PRICE_LIMIT)),snap=>{
+    const stops = key.split('|').map(ticker => onValue(query(ref(db!,qseLivePricePath(ticker)),orderByChild('time'),limitToLast(QSE_LIVE_PRICE_LIMIT)),snap=>{
       const points = normalizeQseLivePrices(snap.val());
       useQseFeed.setState(state=>({points:{...state.points,[ticker]:points},error:''}));
     },error=>useQseFeed.setState(state=>({points:{...state.points,[ticker]:[]},error:error.message}))));
