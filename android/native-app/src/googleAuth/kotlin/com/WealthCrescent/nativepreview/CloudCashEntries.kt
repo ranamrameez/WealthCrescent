@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     var selectedCurrency by remember(workbook) { mutableStateOf<String?>(null) }
     var currencyMenuOpen by remember(workbook) { mutableStateOf(false) }
     var editor by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
+    var deleting by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
 
     DisposableEffect(workbook, revision) {
         val listener = object : ValueEventListener {
@@ -115,7 +117,10 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                 val status = if (entry.pending) " · Pending" else ""
                 Text("${entry.date} · ${entry.title.ifBlank { "Cash entry" }} · $sign${entry.amount} ${entry.currency}$status")
                 if (!entry.linked) {
-                    TextButton(onClick = { editor = CloudCashEdit(loaded, entry) }) { Text("Edit shared entry") }
+                    Row {
+                        TextButton(onClick = { editor = CloudCashEdit(loaded, entry) }) { Text("Edit") }
+                        TextButton(onClick = { deleting = CloudCashEdit(loaded, entry) }) { Text("Delete") }
+                    }
                 }
             }
             if (scopedEntries.size > visibleCount) {
@@ -124,6 +129,9 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
         }
     }
 
+    deleting?.let { edit ->
+        CloudCashDeleteDialog(auth, uid, workbook, edit, onClose = { deleting = null })
+    }
     editor?.let { edit ->
         CloudCashEditor(auth, uid, workbook, edit, onClose = { editor = null })
     }
