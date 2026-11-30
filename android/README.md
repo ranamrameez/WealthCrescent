@@ -1,6 +1,6 @@
 # WealthCrescent for Android
 
-**[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
 
 The Kotlin and Jetpack Compose preview installs on Android 8.0 or later. It supports an offline cash ledger without sign-in. The former WebView wrapper has been retired.
 

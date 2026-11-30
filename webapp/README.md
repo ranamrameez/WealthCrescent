@@ -2,8 +2,7 @@ Current implementation and remaining work: [delivery status](docs/CURRENT_DELIVE
 
 # WealthCrescent — Web App
 
-FinanceManager live link:
-<https://ranamrameez.github.io/WealthCrescent/>
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
 
 > **This is the web app's own detailed status/backlog doc** — moved here from the repo
 > root on 2026-09-08 as part of a repo-wide cleanup (see the root `README.md` for the

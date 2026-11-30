@@ -17,4 +17,6 @@ Use a clean test device and an upgrade fixture. Keep Play Protect enabled. Insta
 
 ## Distribution documentation
 
-[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk). The [Android workflow](../.github/workflows/android-build.yml) verifies the packaged manifest before publishing the APK. Use this preview for fixture testing.
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
+
+The [Android workflow](../.github/workflows/android-build.yml) verifies the packaged manifest before publishing the APK. Use this preview for fixture testing.

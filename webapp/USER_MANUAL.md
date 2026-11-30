@@ -1,6 +1,6 @@
 # WealthCrescent — User Manual
 
-Live app: <https://ranamrameez.github.io/WealthCrescent/>
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
 
 This is the end-user guide — how to actually use the app. For project status/backlog see
 `README.md`; for developer/AI-continuity notes see the repo root's `CLAUDE.md`; for the
