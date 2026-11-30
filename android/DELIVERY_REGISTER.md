@@ -40,3 +40,5 @@ The native app must support real user data and verified workflows across all led
 Port the working React workflows to native Kotlin and Compose. Use the web forms, validation, workbook schema, calculations, and Firebase sync behavior as the reference. Prioritize complete, usable reads and writes over preview work. Continue against the existing Firebase contract while the compatible backend is extracted.
 
 - Android Agent 1, `android-native-ledgers-cloud-cash-write`: port signed-in Cash add and edit, keeping workbook conflict detection and record metadata. Verify Android CI and document the live two-client checks.
+
+- 2026-11-30, Android Agent 1, `android-native-ledgers-shared-cash-balances`: port cleared and pending totals by currency and give the signed-in user access to older Cash entries. Verify numeric parity and Android CI.
