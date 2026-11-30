@@ -1,27 +1,11 @@
 import { removeCardPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
 import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
-import { toInstantMs } from '../lib/datetime';
-import { assignSeqForEntities, backfillSeq, nextSeqForEntity } from '../lib/seq';
-import { createEmptyCreditCardWorkbook } from './defaultCreditCardWorkbook';
+import { assignSeqForEntities, nextSeqForEntity } from '../lib/seq';
+import { createEmptyCreditCardWorkbook, hydrateCreditCardWorkbook, withCreditCardTransactionTimestamp } from './defaultCreditCardWorkbook';
 import type { CreditCard, CreditCardTransaction, CreditCardWorkbook } from '../types/creditCard';
 
 const STORAGE_KEY = 'WealthCrescent_credit_card_workbook_v1';
-
-function withDerivedFields(tx: CreditCardTransaction): CreditCardTransaction {
-  return { ...tx, timestamp: tx.timestamp ?? new Date().toISOString() };
-}
-
-/** Backfills `seq` per-card (see `lib/seq.ts`'s own doc comment on why
- * "per entity" matters, not a global counter) on every path data enters
- * the store — same pattern as `bankWorkbookStore.ts`'s `normalize()`. */
-function normalize(wb: CreditCardWorkbook): CreditCardWorkbook {
-  const withFields = wb.transactions.map(withDerivedFields);
-  const chronological = [...withFields].sort(
-    (a, b) => toInstantMs(a.date, a.time, a.timezone) - toInstantMs(b.date, b.time, b.timezone),
-  );
-  return { ...wb, cards: wb.cards ?? [], transactions: backfillSeq(withFields, chronological) };
-}
 
 interface CreditCardStoreState {
   workbook: CreditCardWorkbook;
@@ -37,7 +21,7 @@ interface CreditCardStoreState {
 function loadFromLocalStorage(): CreditCardWorkbook {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyCreditCardWorkbook(), ...JSON.parse(raw) });
+    if (raw) return hydrateCreditCardWorkbook(JSON.parse(raw));
   } catch (e) {
     console.warn('Failed to load credit card workbook from localStorage', e);
   }
@@ -61,7 +45,7 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
     workbook: loadFromLocalStorage(),
 
     setWorkbook: (wb, opts) => {
-      const next = normalize(wb);
+      const next = hydrateCreditCardWorkbook(wb);
       set({ workbook: next });
       if (!opts?.skipPersist) persist(next);
     },
@@ -82,7 +66,7 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
 
     addTransaction: (tx) =>
       mutate((wb) => {
-        const withFields = withDerivedFields(tx);
+        const withFields = withCreditCardTransactionTimestamp(tx);
         const withSeq = withFields.seq !== undefined ? withFields : { ...withFields, seq: nextSeqForEntity(wb.transactions, (t) => t.cardId, withFields.cardId) };
         return { ...wb, transactions: [...wb.transactions, withSeq] };
       }),
@@ -90,7 +74,7 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
     updateTransaction: (id, patch) =>
       mutate((wb) => ({
         ...wb,
-        transactions: wb.transactions.map((t) => (t.id === id ? withDerivedFields({ ...t, ...patch }) : t)),
+        transactions: wb.transactions.map((t) => (t.id === id ? withCreditCardTransactionTimestamp({ ...t, ...patch }) : t)),
       })),
 
     deleteTransaction: (id) => mutate((wb) => ({ ...wb, transactions: wb.transactions.filter((t) => t.id !== id) })),
@@ -102,7 +86,7 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
  * import needs `assignSeqForEntities`, not the single-record path above. */
 export function addCreditCardTransactions(txs: CreditCardTransaction[]) {
   const state = useCreditCardWorkbookStore.getState();
-  const withFields = txs.map(withDerivedFields);
+  const withFields = txs.map(withCreditCardTransactionTimestamp);
   const withSeq = assignSeqForEntities(state.workbook.transactions, withFields, (t) => t.cardId);
   state.setWorkbook({ ...state.workbook, transactions: [...state.workbook.transactions, ...withSeq] });
 }
