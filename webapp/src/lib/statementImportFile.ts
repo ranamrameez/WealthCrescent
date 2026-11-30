@@ -26,11 +26,12 @@ export function statementColumnLabel(header: string, index: number, rows: string
 function readDelimited(text: string, extension: string): string[][] {
   if (extension === 'tsv') return parseCSV(text, '\t');
   const choices = [',', '\t', ';', '|'].map(delimiter => parseCSV(text, delimiter));
-  const consistent = choices.filter(rows => {
-    const width = rows[0]?.length ?? 0;
-    return width > 1 && rows.length > 1 && rows.slice(1, 20).every(row => row.length === width);
-  });
+  const tabular = choices.filter(rows => (rows[0]?.length ?? 0) > 1 && rows.length > 1);
+  const consistent = tabular.filter(rows => rows.slice(1, 20).every(row => row.length === rows[0].length));
   if (consistent.length === 1) return consistent[0];
+  if (tabular.length === 1 && tabular[0].slice(1).every(row => row.length <= tabular[0][0].length)) {
+    return tabular[0];
+  }
   if (extension === 'csv') return choices[0];
   throw new Error('Could not identify the text columns. Use a header and a consistent delimiter, or save the file as CSV.');
 }

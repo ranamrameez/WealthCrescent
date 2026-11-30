@@ -54,3 +54,11 @@ it('decodes a serial date only from the chosen workbook column', async () => {
   expect(mappedStatementDate(row, headers.indexOf('Booked'))).toBe('1900-01-02');
   expect(row).toEqual(['2', '60']);
 });
+
+it.each(['csv', 'txt'])('keeps semicolon columns when a %s row omits its trailing memo', async extension => {
+  const [headers, ...rows] = await readStatementImportFile(new File([
+    'Booked;Movement;Narrative\n2026-11-26;12,35\n2026-11-27;5,00;Food',
+  ], `statement.${extension}`));
+  expect(headers).toEqual(['Booked', 'Movement', 'Narrative']);
+  expect(rows).toEqual([['2026-11-26', '12,35'], ['2026-11-27', '5,00', 'Food']]);
+});
