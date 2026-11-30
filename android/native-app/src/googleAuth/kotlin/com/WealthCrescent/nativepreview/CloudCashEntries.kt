@@ -129,7 +129,7 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                 })
             }
             key(uid) {
-                CloudCashExport(auth, uid, history, complete = unreadable == 0)
+                CloudCashExport(auth, uid, history, complete = unreadable == 0L)
             }
             if (history.size > visibleCount) Text("Showing $visibleCount of ${history.size} entries.")
             history.take(visibleCount).forEach { entry ->
