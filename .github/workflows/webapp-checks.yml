@@ -6,6 +6,8 @@ on:
     paths:
       - "webapp/**"
       - "chrome-extension/**"
+      - "backend/server.mjs"
+      - "backend/src/account-summary-*.mjs"
       - ".github/workflows/webapp-checks.yml"
   workflow_dispatch:
 
@@ -56,3 +58,5 @@ jobs:
         run: npm run build
       - name: Build and verify standalone Node valuation
         run: npm run build:account-summary
+      - name: Verify the authenticated account-summary HTTP service
+        run: node --test scripts/check-account-summary-http.mjs
