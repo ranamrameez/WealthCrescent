@@ -4,7 +4,7 @@ import java.math.BigDecimal
 
 internal data class SharedBankEntry(
     val date: String,
-    val time: String,
+    val serialNumber: Long,
     val description: String,
     val amount: BigDecimal,
     val pending: Boolean,
@@ -23,3 +23,6 @@ internal fun sharedBankBalances(
     }
     return SharedBankBalances(cleared, pending)
 }
+
+internal fun newestBankEntries(entries: List<SharedBankEntry>): List<SharedBankEntry> =
+    entries.sortedWith(compareByDescending<SharedBankEntry> { it.date }.thenByDescending { it.serialNumber })

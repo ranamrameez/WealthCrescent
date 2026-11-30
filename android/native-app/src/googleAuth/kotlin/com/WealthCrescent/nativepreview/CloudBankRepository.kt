@@ -60,7 +60,7 @@ private fun DataSnapshot.toBankWorkbook(): BankWorkbook {
         }
     }
     val ordered = entries.mapValues { (_, rows) ->
-        rows.sortedWith(compareByDescending<SharedBankEntry> { it.date }.thenByDescending { it.time })
+        newestBankEntries(rows)
     }
     return BankWorkbook(accounts, ordered, incompleteAccounts, incompleteHistory)
 }
@@ -78,7 +78,7 @@ private fun DataSnapshot.toBankAccount(): BankAccount? {
 private fun DataSnapshot.toBankEntry(): SharedBankEntry? {
     return SharedBankEntry(
         date = text("date") ?: return null,
-        time = text("time").orEmpty(),
+        serialNumber = (child("serialNumber").value as? Number)?.toLong() ?: 0L,
         description = text("description") ?: "Bank transaction",
         amount = number("amount") ?: return null,
         pending = child("isPending").value == true,

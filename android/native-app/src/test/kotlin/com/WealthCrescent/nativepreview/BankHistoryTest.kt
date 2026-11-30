@@ -19,6 +19,14 @@ class BankHistoryTest {
         assertEquals(SharedBankBalances(opening, "0".toBigDecimal()), sharedBankBalances(opening, emptyList()))
     }
 
+    @Test
+    fun newestEntriesFollowWebDateAndSerialOrder() {
+        val earlier = entry("1").copy(date = "2026-11-29", serialNumber = 9)
+        val first = entry("2").copy(serialNumber = 2)
+        val second = entry("2").copy(serialNumber = 3)
+        assertEquals(listOf(second, first, earlier), newestBankEntries(listOf(earlier, first, second)))
+    }
+
     private fun entry(amount: String, pending: Boolean = false) =
-        SharedBankEntry("2026-11-30", "", "Fixture", amount.toBigDecimal(), pending)
+        SharedBankEntry("2026-11-30", 0, "Fixture", amount.toBigDecimal(), pending)
 }
