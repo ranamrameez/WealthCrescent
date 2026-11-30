@@ -10,4 +10,8 @@ Claimed first slice: offline QAR cash entry, editing, deletion and balance, pers
 
 ## Shared Cash history period
 
-Android Agent 3, 30 November 2026. Add inclusive date bounds to signed-in Cash history. Combine them with currency scope and retain lifetime balances by currency.
+[PR #166](https://github.com/ranamrameez/WealthCrescent/pull/166) delivered inclusive Cash history dates with lifetime balance labels. Date tests and Android CI passed.
+
+## Shared Cash CSV export
+
+Android Agent 3, 30 November 2026. Export the full filtered signed-in Cash history to a user-selected CSV file, preserving currency, date, direction and pending status.
