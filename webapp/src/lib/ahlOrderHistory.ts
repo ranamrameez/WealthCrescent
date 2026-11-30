@@ -1,4 +1,4 @@
-import { inferDateOrder, statementDate } from './psxCashStatement';
+import { inferDateOrder, statementDate, type DateOrder } from './psxCashStatement';
 import type { Transaction } from '../types/workbook';
 
 export type AhlFill = Pick<Transaction, 'date' | 'ticker' | 'action' | 'shares' | 'price'> & {
@@ -10,7 +10,7 @@ const required = ['scrip', 'quantity', 'gross rate', 'type', 'execution date'];
 export const ahlFillKey = (fill: Pick<AhlFill, 'date' | 'ticker' | 'action' | 'shares' | 'price'>) =>
   [fill.date, fill.ticker.trim().toUpperCase(), fill.action, fill.shares, fill.price].join(':');
 
-export function parseAhlOrderHistory(tables: string[][][], dateSystem?: '1900' | '1904'): AhlFill[] {
+export function parseAhlOrderHistory(tables: string[][][], dateSystem?: '1900' | '1904', dateOrder?: DateOrder): AhlFill[] {
   const fills: AhlFill[] = [];
   const counts = new Map<string, number>();
   const header = (cell: string) => cell.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -29,7 +29,7 @@ export function parseAhlOrderHistory(tables: string[][][], dateSystem?: '1900' |
       }
       return false;
     });
-    const order = inferDateOrder(rows.flatMap(row => ['execution date', 'clearing date'].map(key => row[columns.indexOf(key)]?.trim() ?? ''))) ?? 'day-first';
+    const order = dateOrder ?? inferDateOrder(rows.flatMap(row => ['execution date', 'clearing date'].map(key => row[columns.indexOf(key)]?.trim() ?? ''))) ?? 'day-first';
     for (const row of rows) {
       const get = (key: string) => row[columns.indexOf(key)]?.trim() ?? '';
       const ticker = get('scrip').toUpperCase();

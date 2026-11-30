@@ -11,7 +11,7 @@ import { useTablePagination } from '../../../hooks/useTablePagination';
 import { parseAhlOrderHistory } from '../../../lib/ahlOrderHistory';
 import { getCurrentUser } from '../../../lib/firebase/useAuthState';
 import { useEnsureSignedIn } from '../../../lib/firebase/useEnsureSignedIn';
-import { readPsxBrokerTables } from '../../../lib/psxCashStatement';
+import { readPsxBrokerTables, type DateOrder } from '../../../lib/psxCashStatement';
 import { applyAhlOrderReview, prepareAhlOrderReview } from '../../../services/finance/ahlOrderReview';
 import { isAhlBroker } from '../../../services/finance/psxCashTransferReview';
 import { usePSXWorkbookStore } from '../../../store/psxWorkbookStore';
@@ -85,11 +85,12 @@ const executionColumns = ['Scrip', 'Quantity', 'Gross Rate', 'Type', 'Execution 
 function AhlOrderMapping({ tables, busy, onReview }: {
   tables: string[][][];
   busy: boolean;
-  onReview: (table: string[][]) => void;
+  onReview: (table: string[][], dateOrder?: DateOrder) => void;
 }) {
   const [tableIndex, setTableIndex] = useState(0);
   const [headerIndex, setHeaderIndex] = useState(0);
   const [columns, setColumns] = useState<number[]>([]);
+  const [dateOrder, setDateOrder] = useState<DateOrder | ''>('');
   const table = tables[tableIndex];
   const rows = table.slice(headerIndex + 1);
   const width = table.slice(headerIndex).reduce((max, row) => Math.max(max, row.length), 0);
@@ -123,8 +124,15 @@ function AhlOrderMapping({ tables, busy, onReview }: {
         </option>)}
       </Select>
     </Field>)}
+    <Field label="Numeric date order">
+      <Select value={dateOrder} onChange={event => setDateOrder(event.target.value as DateOrder | '')}>
+        <option value="">Automatic (day first if unclear)</option>
+        <option value="day-first">Day / Month / Year</option>
+        <option value="month-first">Month / Day / Year</option>
+      </Select>
+    </Field>
     <StandardButton type="button" disabled={!valid} onClick={() => {
-      onReview([executionColumns, ...rows.map(row => executionColumns.map((_, index) => row[columns[index]] ?? ''))]);
+      onReview([executionColumns, ...rows.map(row => executionColumns.map((_, index) => row[columns[index]] ?? ''))], dateOrder || undefined);
     }}>Review mapped executions</StandardButton>
   </fieldset>;
 }
@@ -167,12 +175,12 @@ function AhlOrderImportDialog({ brokerId, close }: { brokerId: string; close: ()
     }
   };
 
-  const reviewMapped = async (table: string[][]) => {
+  const reviewMapped = async (table: string[][], dateOrder?: DateOrder) => {
     if (!mapping) return;
     setBusy(true);
     setError('');
     try {
-      await review(parseAhlOrderHistory([table], mapping.dateSystem), mapping.owner);
+      await review(parseAhlOrderHistory([table], mapping.dateSystem, dateOrder), mapping.owner);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to read mapped executions.');
     } finally {
@@ -197,7 +205,7 @@ function AhlOrderImportDialog({ brokerId, close }: { brokerId: string; close: ()
         </Field>
         {busy && <p role="status">Preparing order history review…</p>}
         {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
-        {mapping && <AhlOrderMapping tables={mapping.tables} busy={busy} onReview={table => void reviewMapped(table)} />}
+        {mapping && <AhlOrderMapping tables={mapping.tables} busy={busy} onReview={(table, dateOrder) => void reviewMapped(table, dateOrder)} />}
       </div>
     </div>
   </Modal>;
