@@ -26,3 +26,9 @@ internal fun sharedBankBalances(
 
 internal fun newestBankEntries(entries: List<SharedBankEntry>): List<SharedBankEntry> =
     entries.sortedWith(compareByDescending<SharedBankEntry> { it.date }.thenByDescending { it.serialNumber })
+
+internal fun bankSignedAmount(input: String, deposit: Boolean): Double? {
+    val value = input.trim().toBigDecimalOrNull()?.toDouble()?.takeIf { it.isFinite() && it > 0 }
+        ?: return null
+    return if (deposit) value else -value
+}
