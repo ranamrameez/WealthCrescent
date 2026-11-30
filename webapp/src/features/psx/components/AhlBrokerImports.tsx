@@ -181,19 +181,25 @@ function AhlOrderImportDialog({ brokerId, close }: { brokerId: string; close: ()
   };
 
   return <Modal title={preview ? 'Review AHL order history' : 'Import AHL order history'} onClose={close} widthClass={preview ? '60' : undefined} manageFocus>
-    {preview ? <OrderReview preview={preview} close={close} allowCoverage={!mapping} /> : <div className="stack-md">
-      <p>Choose an AHL order-history export containing executed buy and sell fills.</p>
-      <Field label="AHL order history (.html, .txt, .csv, .xlsx or .pdf)">
-        <TextInput type="file" accept={STATEMENT_FILE_ACCEPT} disabled={busy} onChange={event => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (file) void read(file);
-        }} />
-      </Field>
-      {busy && <p role="status">Preparing order history review…</p>}
-      {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
-      {mapping && <AhlOrderMapping tables={mapping.tables} busy={busy} onReview={table => void reviewMapped(table)} />}
+    {preview && <div className="stack-md">
+      {mapping && <StandardButton type="button" tone="secondary" onClick={() => setPreview(undefined)}>Edit column mapping</StandardButton>}
+      <OrderReview preview={preview} close={close} allowCoverage={!mapping} />
     </div>}
+    <div hidden={!!preview}>
+      <div className="stack-md">
+        <p>Choose an AHL order-history export containing executed buy and sell fills.</p>
+        <Field label="AHL order history (.html, .txt, .csv, .xlsx or .pdf)">
+          <TextInput type="file" accept={STATEMENT_FILE_ACCEPT} disabled={busy} onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void read(file);
+          }} />
+        </Field>
+        {busy && <p role="status">Preparing order history review…</p>}
+        {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
+        {mapping && <AhlOrderMapping tables={mapping.tables} busy={busy} onReview={table => void reviewMapped(table)} />}
+      </div>
+    </div>
   </Modal>;
 }
 
