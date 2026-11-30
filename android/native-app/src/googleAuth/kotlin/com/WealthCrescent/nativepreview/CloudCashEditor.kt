@@ -29,6 +29,8 @@ import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -51,6 +53,9 @@ internal fun CloudCashEditor(
     var amount by remember(edit) { mutableStateOf(previous?.amount.orEmpty()) }
     var currency by remember(edit) { mutableStateOf(previous?.currency ?: defaultCurrency) }
     var date by remember(edit) { mutableStateOf(previous?.date ?: LocalDate.now().toString()) }
+    var note by remember(edit) { mutableStateOf(previous?.note.orEmpty()) }
+    var time by remember(edit) { mutableStateOf(previous?.time.orEmpty()) }
+    var timezone by remember(edit) { mutableStateOf(previous?.timezone.orEmpty()) }
     var deposit by remember(edit) { mutableStateOf(previous?.deposit ?: true) }
     var pending by remember(edit) { mutableStateOf(previous?.pending ?: false) }
     var saving by remember(edit) { mutableStateOf(false) }
@@ -60,6 +65,8 @@ internal fun CloudCashEditor(
     val validDate = date.length == 10 && runCatching { LocalDate.parse(date) }.isSuccess
     val normalizedCurrency = currency.trim().uppercase(Locale.ROOT)
     val validCurrency = normalizedCurrency.matches(Regex("[A-Z]{3}"))
+    val validTime = time.isBlank() || runCatching { LocalTime.parse(time.trim()) }.isSuccess
+    val validTimezone = timezone.isBlank() || timezone == previous?.timezone || timezone.trim() in ZoneId.getAvailableZoneIds()
     val editable = !saving && outcome != CashSaveResult.Conflict
 
     AlertDialog(
@@ -85,6 +92,17 @@ internal fun CloudCashEditor(
                     date, { date = it }, enabled = editable, label = { Text("Date (YYYY-MM-DD)") },
                     isError = !validDate, singleLine = true,
                 )
+                OutlinedTextField(note, { note = it }, enabled = editable, label = { Text("Note (optional)") })
+                OutlinedTextField(
+                    time, { time = it }, enabled = editable, label = { Text("Time (HH:MM, optional)") },
+                    isError = !validTime, singleLine = true,
+                )
+                OutlinedTextField(
+                    timezone, { timezone = it }, enabled = editable,
+                    label = { Text("Timezone (optional)") },
+                    supportingText = { Text("Use a timezone such as Asia/Qatar.") },
+                    isError = !validTimezone, singleLine = true,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = deposit, onClick = { deposit = true }, enabled = editable, label = { Text("Money in") })
                     FilterChip(selected = !deposit, onClick = { deposit = false }, enabled = editable, label = { Text("Money out") })
@@ -99,7 +117,7 @@ internal fun CloudCashEditor(
         },
         confirmButton = {
             Button(
-                enabled = editable && value != null && validDate && validCurrency,
+                enabled = editable && value != null && validDate && validCurrency && validTime && validTimezone,
                 onClick = {
                     val parsedAmount = value ?: return@Button
                     saving = true
@@ -110,6 +128,9 @@ internal fun CloudCashEditor(
                         "date" to date,
                         "isDeposit" to deposit,
                         "isPending" to pending,
+                        "note" to note.takeUnless { it.isBlank() },
+                        "time" to time.trim().ifEmpty { null },
+                        "timezone" to timezone.trim().ifEmpty { null },
                     )
                     scope.launch {
                         outcome = saveCloudCash(auth, uid, workbook, edit, normalizedCurrency, fields)
@@ -131,7 +152,7 @@ private suspend fun saveCloudCash(
     workbook: DatabaseReference,
     edit: CloudCashEdit,
     currency: String,
-    fields: Map<String, Any>,
+    fields: Map<String, Any?>,
 ): CashSaveResult = suspendCancellableCoroutine { continuation ->
     val expected = edit.baseline.value
     val timestamp = Instant.now().toString()
@@ -151,7 +172,7 @@ private suspend fun saveCloudCash(
                 val index = (entries.children.mapNotNull { it.key?.toIntOrNull() }.maxOrNull() ?: -1) + 1
                 val serial = (entries.children.filter { it.child("currencyCode").value == currency }
                     .mapNotNull { (it.child("serialNumber").value as? Number)?.toLong() }.maxOrNull() ?: 0L) + 1
-                entries.child(index.toString()).value = fields + mapOf(
+                entries.child(index.toString()).value = fields.filterValues { it != null } + mapOf(
                     "id" to newId,
                     "currencyCode" to currency,
                     "categoryID" to "cat_uncategorized",
