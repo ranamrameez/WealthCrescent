@@ -42,41 +42,9 @@ is what actually fills in the app's ticker coverage, not a one-off manual edit.
   a "Test scrape" tool that runs against whatever's currently in the fields (even unsaved)
   so you can iterate against the real page without needing anyone else to see it.
 
-## ⚠️ Required one-time setup: a Firebase Realtime Database rule change
+## Firebase access
 
-This extension writes to `QSE/...`. That path's current security rules (set up
-for WealthCrescent itself) most likely don't allow writes from just any authenticated
-user — only the project owner can check/change this, since it needs Firebase console
-access this repo's own AI sessions don't have. Open **Firebase Console → Realtime
-Database → Rules** for the `qse-app` project and make sure `stockData` allows a write from
-any signed-in user, e.g.:
-
-```json
-{
-  "rules": {
-    "QSE": {
-      ".read": "auth != null",
-      ".write": "auth != null"
-    },
-    "...": { "...": "leave every other existing rule (users/**, etc.) exactly as it is" }
-  }
-}
-```
-
-Don't replace your whole rules tree with just this snippet — merge it into whatever rules
-already exist for `users/{uid}/...` etc. If you're not sure how those are currently
-structured, export the current rules first (Rules tab → the JSON is right there) before
-editing.
-
-**Note:** the web app itself does not yet read `QSE/prices` or
-`.../priceHistory` to resolve a stock's "current price" — today it only reads
-`tickerNames`/`fundamentals` from this node. Wiring the app's own price resolution to
-prefer this shared feed is a separate, follow-up change to the live app (real blast
-radius: every QSE holding's displayed price, break-even, and P/L) and hasn't been made
-here — ask for that as its own next step once you've confirmed real data is landing in
-Firebase correctly. **`tickerNames` IS already read and merged in** (`webapp/src/lib/stockData/reader.ts`)
-— any ticker/name you push here shows up in the app immediately, merged with (and
-overriding on overlap) the bundled seed, with no extra wiring needed.
+See the [extension access inventory](RTDB_ACCESS_INVENTORY.md) for the current reads, writes and cutover gates. Verify owner-scoped settings access and restrict shared QSE writes to designated publishing and maintenance identities in the effective rules before enabling cloud sync.
 
 ## Load the extension
 
@@ -88,12 +56,7 @@ overriding on overlap) the bundled seed, with no extra wiring needed.
 
 ## Signing in
 
-Firebase RTDB rules need *some* authenticated user, but — since prices land in the shared
-`QSE` node, not any one person's own workbook — it does **not** need to be your
-main WealthCrescent login. The popup's sign-in form has a **"Create a new account
-instead"** checkbox that registers a brand-new, dedicated email/password account for this
-purpose alone via Firebase's `accounts:signUp` endpoint, so your main password never has to
-sit in this extension's local storage. Either works.
+The popup supports Firebase email/password sign-in and can register a separate account. Verify that the account has the intended database permissions for its role before using cloud sync.
 
 **Security note:** the popup stores a Firebase refresh token in `chrome.storage.local`
 (this machine/profile only, never synced or sent anywhere but Firebase) so it doesn't ask
@@ -264,18 +227,7 @@ Activity is the first page card with Local scrape and DB sync panels. Pinned cha
 have independent 1d, 7d, 1M, 3M, 6M, 1Y and All time selections; these do not
 change table dates.
 
-Merge the following permissions/indexes into your existing Firebase rules if not
-already covered by parent rules (do not replace the existing rules tree):
-
-```json
-{
-  "users": { "$uid": { "extensionConfigs": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } } },
-  "QSE": { ".read": "auth != null", ".write": "auth != null", "tickers": { "$ticker": { "allPrices": { ".indexOn": ["time", "date"] } } } }
-}
-```
-
-The existing authenticated QSE write permission must also cover `tickers`. Rules
-are documented here, not deployed by the extension.
+Live chart queries use the `time` and `date` indexes under `QSE/tickers/{ticker}/allPrices`. See the [access inventory](RTDB_ACCESS_INVENTORY.md) for settings ownership and publisher authorization.
 
 ### Live collection controls
 
