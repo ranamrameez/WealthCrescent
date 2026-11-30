@@ -165,3 +165,15 @@ it('reads opening and closing balances, itemized commissions and dated transfer 
     { kind: 'trade', ticker: 'GWCS', shares: 4, feeOverride: 1.25 },
   ]);
 });
+
+it('flags undated trade and reward events while allowing repeated trade details', () => {
+  const result = parseTheGroupStatement([header,
+    ['17/11/2026', 'Buy', '4', 'GWC', '8', '-32'],
+    ['', 'Buy', '4', 'GWC', '8', '-32'],
+    ['', 'Commission', '', '', '', '-1'],
+    ['', 'Buy', '8', 'GWC', '8', '-64'],
+    ['', 'Trading Reward', '', '', '', '1'],
+  ]);
+  expect(result.records).toHaveLength(1);
+  expect(result.unreadableDateRows).toEqual([5, 6]);
+});

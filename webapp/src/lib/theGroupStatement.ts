@@ -106,7 +106,21 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
   for (const [index, row] of table.slice(header + 1).entries()) {
     if (attachedFeeRows.has(index)) continue;
     const dateCell = row[0]?.trim();
-    if (!dateCell || dateCell === 'ⓘ') continue;
+    const type = row[1]?.trim().toLowerCase();
+    if (!dateCell) {
+      if (type === 'buy' || type === 'sell') {
+        // Older exports repeat a dated trade as an undated detail row.
+        const prior = table[header + index];
+        const repeatsTrade = /^(\d{2})\/(\d{2})\/(\d{4})$/.test(prior?.[0]?.trim() ?? '') &&
+          prior[1]?.trim().toLowerCase() === type &&
+          [2, 3, 4, 5].every(column => (prior[column]?.trim() ?? '') === (row[column]?.trim() ?? ''));
+        if (!repeatsTrade) unreadableDateRows.push(header + index + 2);
+      } else if (type === 'trading reward') {
+        unreadableDateRows.push(header + index + 2);
+      }
+      continue;
+    }
+    if (dateCell === 'ⓘ') continue;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateCell);
     if (!match) {
       if (row[1]?.trim() || /^\d{1,4}[-/.]\d/.test(dateCell)) unreadableDateRows.push(header + index + 2);
@@ -115,7 +129,6 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
     const date = `${match[3]}-${match[2]}-${match[1]}`;
     const parsedDate = new Date(date);
     if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error(`Statement row ${header + index + 2}: invalid date.`);
-    const type = row[1]?.trim().toLowerCase();
     if (type === 'open balance' || type === 'close balance') continue;
     if (type === 'commission') {
       const prior = table[header + index];
