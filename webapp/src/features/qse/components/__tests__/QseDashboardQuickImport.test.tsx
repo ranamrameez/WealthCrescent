@@ -34,3 +34,24 @@ it('reviews from the dashboard, saves selected trades, and restores focus', asyn
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(document.activeElement).toBe(shortcut);
 });
+
+it('maps a reordered broker export with no known headings before selective review', async () => {
+  useWorkbookStore.getState().setWorkbook(createEmptyWorkbook());
+  render(<QseDashboardQuickImport />);
+  fireEvent.click(screen.getByRole('button', { name: 'Import QSE statement' }));
+  const file = new File(['Report for QSE\nCash movement,Security,Event,Booked,Rate,Quantity\n-32,GWC,Buy,2026-11-17,8,4'], 'changed.csv');
+  fireEvent.change(screen.getByLabelText('The Group statement'), { target: { files: [file] } });
+  const heading = await screen.findByRole('combobox', { name: 'Header row' });
+  fireEvent.change(heading, { target: { value: '1' } });
+  for (const [field, index] of Object.entries({ Date: 3, Type: 2, Count: 5, Unit: 1, Price: 4, Amount: 0 })) {
+    fireEvent.change(screen.getByRole('combobox', { name: field + ' column' }), { target: { value: String(index) } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Review mapped statement' }));
+  const review = await screen.findByRole('dialog', { name: 'Review The Group statement' });
+  expect(within(review).getByText('GWCS')).toBeTruthy();
+  expect(within(review).queryByRole('button', { name: 'Review complete range' })).toBeNull();
+  expect(useWorkbookStore.getState().workbook.transactions).toEqual([]);
+  fireEvent.click(within(review).getByRole('button', { name: 'Select all new records' }));
+  fireEvent.click(within(review).getByRole('button', { name: 'Import selected records (1)' }));
+  expect(useWorkbookStore.getState().workbook.transactions).toMatchObject([{ ticker: 'GWCS', shares: 4, price: 8 }]);
+});

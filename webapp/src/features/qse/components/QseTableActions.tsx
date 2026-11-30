@@ -1,3 +1,4 @@
+import { QuickImportDialog } from './QseDashboardQuickImport';
 import { readStatementImportFile, STATEMENT_FILE_ACCEPT } from '../../../lib/statementImportFile';
 import { QseStatementTradeReview } from './QseStatementTradeReview';
 import { prepareQseStatementTradeReview, type QseStatementTradePreview } from '../../../services/finance/qseStatementImportService';
@@ -86,6 +87,7 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   const workbook = useWorkbookStore(s => s.workbook);
   const ensureSignedIn = useEnsureSignedIn();
   const inputId = useId();
+  const [brokerImportOpen, setBrokerImportOpen] = useState(false);
   const [statementReview, setStatementReview] = useState<QseStatementTradePreview | null>(null);
   const [storedEditing, setEditing] = useState<{ rows: Row[]; owner?: string; single?: boolean } | null>(null);
   const [dismissedRequest, setDismissedRequest] = useState<Row | null>(null);
@@ -212,7 +214,7 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   };
   const actions: StandardCardAction[] = [
     { label: 'Import CSV', onClick: () => (document.getElementById(inputId) as HTMLInputElement | null)?.click() },
-    ...(['ledger', 'transactions'].includes(kind) ? [{ label: 'Import The Group statement', onClick: () => (document.getElementById(inputId) as HTMLInputElement | null)?.click() }] : []),
+    ...(['ledger', 'transactions'].includes(kind) ? [{ label: 'Import The Group statement', onClick: () => setBrokerImportOpen(true) }] : []),
     { label: 'Export filtered', onClick: () => exportRows(rows, 'filtered'), disabled: !rows.length },
     { label: 'Export all', onClick: () => exportRows(allRows, 'all'), disabled: !allRows.length },
     { label: 'Batch edit', onClick: () => setEditing({ rows: structuredClone(rows) as Row[], owner: getCurrentUser()?.uid }) },
@@ -221,6 +223,7 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   const header = { actions, summary: <SummaryChip label="Filtered" value={rows.length} />, headerEnd: modifying ? <IconButton label="Hide modification options" icon={<XIcon size={13} />} align="right" onClick={onModify} /> : null };
   return <>{render ? render(header) : <div className="section-toolbar">{header.summary}<CardActionMenu actions={actions} /></div>}
   <input id={inputId} type="file" accept={STATEMENT_FILE_ACCEPT} hidden onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFile(file); }} />
+  {brokerImportOpen && <QuickImportDialog onClose={() => setBrokerImportOpen(false)} />}
   {statementReview && <QseStatementTradeReview preview={statementReview} onClose={() => setStatementReview(null)} />}
   {editing && transferEdit && <TransactionEntryModal editTransfer={{ module: 'qse', record: Object.fromEntries(Object.entries(editing.rows[0]).filter(([key]) => key !== 'kind')) as unknown as Transfer }} onClose={closeEditor} />}
   {editing && !transferEdit && <BatchEditGrid title={`${editing.single ? 'Edit' : 'Batch edit'} QSE ${kind}`} description="Use the row arrows in the transaction tables to change the shared same-day sequence. Dates remain unchanged. Linked transfers must be edited individually." rows={editing.rows} columns={columns} getRowId={row => row.id} getRowDate={row => row.date} createRow={editing.single ? undefined : createRow} validateRow={row => validateQseRow(kind, row)} rowReadOnly={editing.single ? undefined : locked} onClose={closeEditor} onSave={async (changes, mutations) => {

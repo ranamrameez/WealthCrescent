@@ -1,5 +1,7 @@
 import { readTabularXlsx } from './tabularXlsx';
 import { parseCSV } from './csv';
+import { parseDateInput, type DateFormat } from './format';
+import { mappedStatementDate, readStatementImportFile } from './statementImportFile';
 import type { Transaction, Transfer, Adjustment } from '../types/workbook';
 import { QSE_TICKER_NAMES } from './stockData/qseSeed';
 
@@ -39,6 +41,41 @@ function stockResolver(catalog: Record<string, string>) {
 type StatementTrade = Extract<StatementRecord, { kind: 'trade' }>;
 interface StatementConflict { existing: StatementRecord[]; message: string; }
 interface StatementOptions { tickerNames?: Record<string, string>; reviewTrades?: boolean; exactTradeRows?: boolean; }
+export const THE_GROUP_FIELDS = ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount'] as const;
+export type TheGroupField = typeof THE_GROUP_FIELDS[number];
+export const findTheGroupHeader = (table: string[][]) => table.findIndex(row =>
+  THE_GROUP_FIELDS.every((field, index) => row[index]?.trim().toLowerCase() === field.toLowerCase()));
+
+export async function readTheGroupImportTable(file: File): Promise<string[][]> {
+  if (/\.pdf$/i.test(file.name)) {
+    const { readPdfTextPages } = await import('./bankStatementPdf');
+    const { extractStatementPdfTable, extractMappablePdfTable } = await import('./statementPdfTable');
+    const pages = await readPdfTextPages(file);
+    try { return extractStatementPdfTable(pages, 'qse'); }
+    catch { return extractMappablePdfTable(pages); }
+  }
+  return readStatementImportFile(file, { preserveHeaders: true, deferWorkbookDates: true });
+}
+
+export function mapTheGroupColumns(table: string[][], headerIndex: number, columns: Partial<Record<TheGroupField, number>>, dateFormat: DateFormat): string[][] {
+  const assigned = Object.values(columns);
+  if (['Date', 'Type', 'Amount'].some(field => columns[field as TheGroupField] === undefined) || new Set(assigned).size !== assigned.length) {
+    throw new Error('Choose different columns for Date, Type and Amount, plus Count, Unit and Price for trades.');
+  }
+  return [
+    ...table.slice(0, headerIndex).map(() => []),
+    [...THE_GROUP_FIELDS],
+    ...table.slice(headerIndex + 1).map(row => THE_GROUP_FIELDS.map(field => {
+      const index = columns[field];
+      if (index === undefined) return '';
+      const original = row[index]?.trim() ?? '';
+      if (field !== 'Date' || !original) return original;
+      const iso = parseDateInput(mappedStatementDate(row, index), dateFormat);
+      return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : original === "ⓘ" ? original : `Unrecognized date: ${original}`;
+    })),
+  ];
+}
+
 export function readStatementXlsx(bytes: Uint8Array): string[][] {
   const workbook = readTabularXlsx(bytes);
   const rows = workbook.sheets[0]?.rows ?? [];
