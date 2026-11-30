@@ -15,7 +15,7 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 
-private const val DATABASE_URL = "https://qse-app-default-rtdb.asia-southeast1.firebasedatabase.app"
+internal const val DATABASE_URL = "https://qse-app-default-rtdb.asia-southeast1.firebasedatabase.app"
 private const val RECENT_ENTRY_LIMIT = 20
 
 @Composable
@@ -27,6 +27,7 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     var revision by remember(workbook) { mutableIntStateOf(0) }
     var snapshot by remember(workbook, revision) { mutableStateOf<DataSnapshot?>(null) }
     var failed by remember(workbook, revision) { mutableStateOf(false) }
+    var visibleCount by remember(workbook) { mutableIntStateOf(RECENT_ENTRY_LIMIT) }
     var editor by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
 
     DisposableEffect(workbook, revision) {
@@ -58,14 +59,31 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
             }
             TextButton(onClick = { editor = CloudCashEdit(loaded) }) { Text("Add shared Cash entry") }
             if (entries.isEmpty()) Text("No Cash entries to display.")
-            if (entries.size > RECENT_ENTRY_LIMIT) Text("Showing the latest $RECENT_ENTRY_LIMIT of ${entries.size} entries.")
-            entries.take(RECENT_ENTRY_LIMIT).forEach { entry ->
+            val unreadable = loaded.child("entries").childrenCount - entries.size
+            if (unreadable > 0) {
+                Text("$unreadable Cash entries could not be read. Balances are unavailable.")
+            } else {
+                val balances = remember(entries) {
+                    sharedCashBalances(entries.map {
+                        CashBalanceMovement(it.currency, it.amount.toBigDecimal(), it.deposit, it.pending)
+                    })
+                }
+                balances.forEach { (currency, balance) ->
+                    Text("$currency cleared: ${balance.cleared.stripTrailingZeros().toPlainString()}")
+                    Text("$currency pending: ${balance.pending.stripTrailingZeros().toPlainString()}")
+                }
+            }
+            if (entries.size > visibleCount) Text("Showing $visibleCount of ${entries.size} entries.")
+            entries.take(visibleCount).forEach { entry ->
                 val sign = if (entry.deposit) "+" else "−"
                 val status = if (entry.pending) " · Pending" else ""
                 Text("${entry.date} · ${entry.title.ifBlank { "Cash entry" }} · $sign${entry.amount} ${entry.currency}$status")
                 if (!entry.linked) {
                     TextButton(onClick = { editor = CloudCashEdit(loaded, entry) }) { Text("Edit shared entry") }
                 }
+            }
+            if (entries.size > visibleCount) {
+                TextButton(onClick = { visibleCount += RECENT_ENTRY_LIMIT }) { Text("Show older Cash entries") }
             }
         }
     }
