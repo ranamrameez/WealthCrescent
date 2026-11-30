@@ -14,4 +14,8 @@ Claimed first slice: offline QAR cash entry, editing, deletion and balance, pers
 
 ## Shared Cash CSV export
 
-Android Agent 3, 30 November 2026. Export the full filtered signed-in Cash history to a user-selected CSV file, preserving currency, date, direction and pending status.
+[PR #172](https://github.com/ranamrameez/WealthCrescent/pull/172) exports all matching shared Cash rows using the Android file picker. [Android CI passed](https://github.com/ranamrameez/WealthCrescent/actions/runs/46504957473). Authenticated picker verification is pending.
+
+## Shared Cash movement filters
+
+Android Agent 3, 30 November 2026. Port Money in and Money out history scopes and allow filtering by cleared or pending status. Combine filters with currency and dates and export the same scoped rows.
