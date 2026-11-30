@@ -13,7 +13,9 @@ FROM node:24-bookworm-slim
 
 WORKDIR /app
 ENV NODE_ENV=production
-COPY backend/package.json backend/server.mjs ./
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev
+COPY backend/server.mjs ./
 COPY backend/src/ ./src/
 COPY --from=valuation-build /build/backend/dist/account-summary-valuation.mjs ./dist/
 

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { AccountSummaryAuthenticationError } from './src/account-summary-workbooks.mjs';
+import { configureFirebaseAccountSummary } from './src/firebase-account-summary.mjs';
 
 const healthPath = '/api/v1/health';
 const accountSummaryPath = '/api/v1/account-summary';
@@ -136,7 +137,18 @@ if (import.meta.main) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
 
+  const getAccountSummary = await configureFirebaseAccountSummary({
+    env: process.env,
+    async createService(clients) {
+      const [{ createAccountSummaryService }, valuation] = await Promise.all([
+        import('./src/account-summary-service.mjs'),
+        import('./dist/account-summary-valuation.mjs'),
+      ]);
+      return createAccountSummaryService({ ...clients, valuation });
+    },
+  });
   const server = createBackendServer({
+    getAccountSummary,
     browserOrigins: process.env.BROWSER_ORIGINS,
     logRequest: (event) => console.info(JSON.stringify(event)),
   });
