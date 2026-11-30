@@ -87,3 +87,66 @@ test('account summary serves authenticated private responses', async (t) => {
   assert.deepEqual(await unavailable.json(), { error: { code: 'account_summary_unavailable' } });
   assert.deepEqual(tokens, ['alice-token', 'bob-token', 'revoked-token', 'unavailable']);
 });
+
+test('configured browser origin can preflight and read authenticated responses', async (t) => {
+  const origin = 'https://ranamrameez.github.io';
+  const tokens = [];
+  const server = createBackendServer({
+    browserOrigins: origin + ', http://localhost:5173',
+    async getAccountSummary(token) {
+      tokens.push(token);
+      return { totalsByCurrency: {} };
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/v1/account-summary';
+  const headers = {
+    origin,
+    'access-control-request-method': 'GET',
+    'access-control-request-headers': 'authorization',
+  };
+  const preflight = await fetch(url, { method: 'OPTIONS', headers });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+  assert.equal(preflight.headers.get('access-control-allow-headers'), 'Authorization');
+  assert.equal(preflight.headers.get('access-control-allow-methods'), 'GET');
+  assert.equal(preflight.headers.get('access-control-allow-credentials'), null);
+  assert.match(preflight.headers.get('vary'), /Access-Control-Request-Headers/);
+
+  for (const overrides of [
+    { origin: 'https://unrelated.example' },
+    { origin: 'null' },
+    { 'access-control-request-method': 'POST' },
+    { 'access-control-request-headers': 'authorization, x-other' },
+  ]) {
+    const denied = await fetch(url, { method: 'OPTIONS', headers: { ...headers, ...overrides } });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.headers.get('access-control-allow-origin'), null);
+    await denied.json();
+  }
+
+  const unauthenticated = await fetch(url, { headers: { origin } });
+  assert.equal(unauthenticated.status, 401);
+  assert.equal(unauthenticated.headers.get('access-control-allow-origin'), origin);
+  await unauthenticated.json();
+  assert.deepEqual(tokens, []);
+
+  for (const requestOrigin of [origin, 'https://unrelated.example', undefined]) {
+    const requestHeaders = { authorization: 'Bearer valid-token' };
+    if (requestOrigin) requestHeaders.origin = requestOrigin;
+    const response = await fetch(url, { headers: requestHeaders });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), requestOrigin === origin ? origin : null);
+    assert.equal(response.headers.get('vary'), 'Origin');
+    await response.json();
+  }
+  assert.deepEqual(tokens, ['valid-token', 'valid-token', 'valid-token']);
+});
+
+test('browser origin configuration rejects wildcards and non-origin URLs', () => {
+  for (const browserOrigins of ['*', 'null', 'https://example.com/app', 'file:///tmp']) {
+    assert.throws(() => createBackendServer({ browserOrigins }), /BROWSER_ORIGINS/);
+  }
+});
