@@ -6,13 +6,20 @@ import { CardPdfImport } from './CardPdfImport';
 
 vi.mock('../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'fixture-owner' }) }));
 vi.mock('../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => true }));
-vi.mock('../../../lib/bankStatementPdf', () => ({
-  readBankStatementPdf: async () => [
-    ['Date', 'Description', 'Amount'],
-    ['2026-11-01', 'Existing', '-15'],
-    ['2026-11-02', 'New purchase', '-20.25'],
-    ['2026-11-03', 'Unclassified credit', '40'],
-  ],
+vi.mock('../../../lib/bankStatementPdf', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../lib/bankStatementPdf')>(),
+  readPdfTextPages: async (file: File) => {
+    const rows = file.name === 'unfamiliar.pdf' ? [
+      ['Booked', 'Narrative', 'Movement'],
+      ['2026-11-04', 'Groceries', '-20.25'],
+    ] : [
+      ['Date', 'Description', 'Amount'],
+      ['2026-11-01', 'Existing', '-15'],
+      ['2026-11-02', 'New purchase', '-20.25'],
+      ['2026-11-03', 'Unclassified credit', '40'],
+    ];
+    return [rows.flatMap((row, index) => row.map((text, column) => ({ text, x: column * 100, y: 800 - index * 20 })))];
+  },
 }));
 
 afterEach(cleanup);
@@ -55,4 +62,21 @@ it('lets the user map an unrecognized card amount column before classifying a TS
   expect(useCreditCardWorkbookStore.getState().workbook.transactions).toMatchObject([
     { cardId: card.id, date: '2026-11-26', description: 'Groceries', amount: 1033.70, kind: 'charge' },
   ]);
+});
+
+
+it('opens manual mapping when none of the PDF headings match', async () => {
+  const card = { id: 'manual-pdf', name: 'Manual PDF', currencyCode: 'QAR' } as CreditCard;
+  useCreditCardWorkbookStore.getState().setWorkbook({ cards: [card], transactions: [] });
+  render(<CardPdfImport card={card} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Credit card statement'), {
+    target: { files: [new File([], 'unfamiliar.pdf')] },
+  });
+  const date = await screen.findByRole('combobox', { name: 'Date column' }) as HTMLSelectElement;
+  expect(date.value).toBe('');
+  expect(screen.getAllByRole('option', { name: 'Booked — 2026-11-04' })).toHaveLength(3);
+  fireEvent.change(date, { target: { value: 'Booked' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Description column' }), { target: { value: 'Narrative' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Amount column' }), { target: { value: 'Movement' } });
+  expect(screen.getByRole('combobox', { name: 'Import type for row 1' })).toBeDefined();
 });

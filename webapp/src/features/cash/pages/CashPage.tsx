@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { cashCurrencyLocation, listCashCurrencies } from '../../../lib/cashCurrencyNavigation';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { useTablePagination } from '../../../hooks/useTablePagination';
@@ -677,7 +677,7 @@ function ImportTab() {
   const mapRow = (r: string[]) => {
     const rawAmount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);
     return {
-      date: (r[colIndex(dateCol)] ?? '').trim(),
+      date: mappedStatementDate(r, colIndex(dateCol)),
       isDeposit: rawAmount >= 0,
       amount: Math.abs(rawAmount),
       // Free-text from the CSV, resolved to a real `categoryID` by the
@@ -747,19 +747,19 @@ function ImportTab() {
             <Field label="Date column" width={160}>
               <Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}>
                 <option value="">Select a column</option>
-                {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                {headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}
               </Select>
             </Field>
             <Field label="Amount column" width={160}>
               <Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}>
                 <option value="">Select a column</option>
-                {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                {headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}
               </Select>
             </Field>
             <Field label="Category column (optional)" width={160}>
               <Select value={categoryCol} onChange={(e) => setCategoryCol(e.target.value)}>
                 <option value="">None</option>
-                {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                {headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}
               </Select>
             </Field>
             <ToggleChip checked={flipSign} onChange={next => setFlipSign(next)}  label={<>Flip sign

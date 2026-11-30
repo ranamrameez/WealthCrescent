@@ -1,5 +1,5 @@
 import { parseDateInput } from '../../../lib/format';
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { useRef, useState } from 'react';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
@@ -39,7 +39,7 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
   const [mapping, setMapping] = useState({ date: '', description: '', amount: '' });
   const [columns = [], ...body] = table;
   const rows: Entry[] = body.map(row => ({
-    date: parseDateInput(row[columns.indexOf(mapping.date)] ?? '', dateFormat) ?? '',
+    date: parseDateInput(mappedStatementDate(row, columns.indexOf(mapping.date)), dateFormat) ?? '',
     description: row[columns.indexOf(mapping.description)]?.trim() ?? '',
     amount: statementAmount(row[columns.indexOf(mapping.amount)], card.currencyCode),
   }));
@@ -133,7 +133,7 @@ export function CardPdfImport({ card, onClose }: { card: CreditCard; onClose: ()
               setChoices({});
             }}>
               <option value="">Select a column</option>
-              {columns.map(column => <option key={column} value={column}>{column}</option>)}
+              {columns.map((column, index) => <option key={column} value={column}>{statementColumnLabel(column, index, table.slice(1))}</option>)}
             </Select>
           </Field>)}
         </div>

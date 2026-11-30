@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { saveLegacyBankBudget } from '../../../services/finance/bankService';
 import { bankTransactionMatchesFilters as transactionMatchesFilters } from '../../../services/finance/bankService';
@@ -1448,7 +1448,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   };
 
   const mappedRows = useMemo(() => rows.map((r, index) => {
-    const rawDate = (r[colIndex(dateCol)] ?? '').trim();
+    const rawDate = mappedStatementDate(r, colIndex(dateCol));
     const date = parseImportedDate(rawDate);
     const description = (r[colIndex(descCol)] ?? '').trim();
     const amount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);
@@ -1502,13 +1502,13 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
       {open && (
         <Modal title={`Import statement — ${fileName}`} onClose={reset} width="900px">
           <div className="row gap-sm">
-            <Field label="Date column" width={180}><Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}><option value="">Select a column</option>{headers.map((h) => <option key={h} value={h}>{h}</option>)}</Select></Field>
-            <Field label="Description column" width={220}><Select value={descCol} onChange={(e) => setDescCol(e.target.value)}><option value="">Select a column</option>{headers.map((h) => <option key={h} value={h}>{h}</option>)}</Select></Field>
-            <Field label="Amount column" width={180}><Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}><option value="">Select a column</option>{headers.map((h) => <option key={h} value={h}>{h}</option>)}</Select></Field>
+            <Field label="Date column" width={180}><Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Description column" width={220}><Select value={descCol} onChange={(e) => setDescCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Amount column" width={180}><Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
             <ToggleChip checked={flipSign} onChange={next => setFlipSign(next)}  label={<>Flip sign</>} />
           </div>
           <div className="grid-auto mt-md" style={gridAutoStyle(150, 8)}>
-            <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">CSV rows</div><strong>{rows.length}</strong></div>
+            <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Statement rows</div><strong>{rows.length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Valid rows</div><strong>{validRows.length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">New transactions</div><strong>{uniqueRows.filter((r) => !existingByFingerprint.has(fingerprint({ date: r.date, description: r.description, amount: r.amount }))).length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Existing duplicates</div><strong className={duplicateRows.length ? 'pill-negative' : 'pill-positive'}>{duplicateRows.length}</strong></div>
