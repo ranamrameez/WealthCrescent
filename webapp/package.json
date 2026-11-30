@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit --pretty false -p tsconfig.app.json && tsc --noEmit --pretty false -p tsconfig.node.json && vite build",
+    "build:account-summary": "node scripts/build-account-summary.mjs && node scripts/check-account-summary-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"

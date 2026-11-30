@@ -54,3 +54,5 @@ jobs:
         run: npm ci
       - name: Type-check and production build
         run: npm run build
+      - name: Build and verify standalone Node valuation
+        run: npm run build:account-summary
