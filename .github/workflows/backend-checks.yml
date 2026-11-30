@@ -39,8 +39,9 @@ jobs:
             if (process.getuid() === 0 || typeof calculateAccountSummaryValuation !== "function") process.exit(1);
           '
           curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
-            --retry 5 --retry-connrefused http://127.0.0.1:8081/api/v1/health \
-            | jq -e '. == {"status":"ok"}'
+            --retry 5 --retry-all-errors --output health-response.json \
+            http://127.0.0.1:8081/api/v1/health
+          jq -e '. == {"status":"ok"}' health-response.json
           curl --silent --show-error --connect-timeout 2 --max-time 5 \
             --output account-summary-response.json --write-out '%{http_code}' \
             http://127.0.0.1:8081/api/v1/account-summary | grep -qx 401
