@@ -19,7 +19,7 @@ it('maps renamed execution columns after a title row and imports the selected fi
   fireEvent.click(screen.getByRole('button', { name: 'Import AHL order history' }));
   const file = new File([], 'orders.csv');
   Object.defineProperty(file, 'text', {
-    value: async () => 'Executed orders\nTrading day,Movement,Code,Units,Quoted price,Unit price\n13/11/2026,BUY,OGDC,2,313.00,312.73',
+    value: async () => 'Executed orders\nTrading day,Movement,Code,Units,Quoted price,Unit price\n11/03/2026,BUY,OGDC,2,313.00,312.73',
   });
   fireEvent.change(screen.getByLabelText(/AHL order history \(/), { target: { files: [file] } });
 
@@ -35,6 +35,7 @@ it('maps renamed execution columns after a title row and imports the selected fi
   choose('Execution Date', 2);
   expect(button.disabled).toBe(true);
   choose('Execution Date', 0);
+  fireEvent.change(screen.getByLabelText('Numeric date order'), { target: { value: 'month-first' } });
   fireEvent.click(button);
 
   const firstReview = within(await screen.findByRole('dialog', { name: 'Review AHL order history' }));
@@ -42,16 +43,17 @@ it('maps renamed execution columns after a title row and imports the selected fi
   expect((screen.getByLabelText('Header row') as HTMLSelectElement).value).toBe('1');
   expect((screen.getByLabelText('Scrip') as HTMLSelectElement).value).toBe('2');
   expect((screen.getByLabelText('Gross Rate') as HTMLSelectElement).value).toBe('4');
+  expect((screen.getByLabelText('Numeric date order') as HTMLSelectElement).value).toBe('month-first');
   choose('Gross Rate', 5);
   fireEvent.click(button);
 
   const review = within(await screen.findByRole('dialog', { name: 'Review AHL order history' }));
-  expect(review.getByText('2026-11-13')).toBeTruthy();
+  expect(review.getByText('2026-11-03')).toBeTruthy();
   expect(review.queryByText(/complete range/i)).toBeNull();
   expect(store().workbook.transactions).toEqual([]);
   fireEvent.click(review.getByRole('button', { name: 'Select all new fills' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected (1)' }));
   expect(store().workbook.transactions).toMatchObject([
-    { date: '2026-11-13', ticker: 'OGDC', action: 'BUY', shares: 2, price: 312.73 },
+    { date: '2026-11-03', ticker: 'OGDC', action: 'BUY', shares: 2, price: 312.73 },
   ]);
 });
