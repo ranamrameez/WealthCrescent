@@ -27,6 +27,15 @@ class BankHistoryTest {
         assertEquals(listOf(second, first, earlier), newestBankEntries(listOf(earlier, first, second)))
     }
 
+    @Test
+    fun manualAmountUsesDirectionAndRejectsInvalidValues() {
+        assertEquals(12.34, bankSignedAmount(" 12.34 ", true))
+        assertEquals(-12.34, bankSignedAmount("12.34", false))
+        listOf("", "-1", "0", "NaN", "1e500", "1e-500").forEach {
+            assertEquals(null, bankSignedAmount(it, true))
+        }
+    }
+
     private fun entry(amount: String, pending: Boolean = false) =
         SharedBankEntry("2026-11-30", 0, "Fixture", amount.toBigDecimal(), pending)
 }
