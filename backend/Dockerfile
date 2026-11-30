@@ -6,6 +6,7 @@ RUN npm --prefix webapp ci
 COPY webapp/scripts/ ./webapp/scripts/
 COPY webapp/src/ ./webapp/src/
 COPY functions/psxQuoteInputs.mjs functions/psxDataModel.mjs ./functions/
+COPY backend/src/ ./backend/src/
 RUN npm --prefix webapp run build:account-summary
 
 FROM node:24-bookworm-slim
