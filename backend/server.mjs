@@ -1,18 +1,67 @@
 import { createServer } from 'node:http';
+import { AccountSummaryAuthenticationError } from './src/account-summary-workbooks.mjs';
 
 const healthPath = '/api/v1/health';
+const accountSummaryPath = '/api/v1/account-summary';
+const tokenRejectionCodes = new Set([
+  'auth/argument-error',
+  'auth/invalid-id-token',
+  'auth/id-token-expired',
+  'auth/id-token-revoked',
+  'auth/user-disabled',
+  'auth/user-not-found',
+]);
 
 function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
   });
-  response.end(JSON.stringify(payload));
+  response.end(body);
 }
 
-export function createBackendServer() {
+function sendUnauthorized(response) {
+  response.setHeader('WWW-Authenticate', 'Bearer');
+  sendJson(response, 401, { error: { code: 'unauthenticated' } });
+}
+
+async function sendAccountSummary(request, response, getAccountSummary) {
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET');
+    sendJson(response, 405, { error: { code: 'method_not_allowed' } });
+    return;
+  }
+
+  const credentials = request.headersDistinct.authorization ?? [];
+  const token = credentials.length === 1
+    ? /^Bearer +([^\s,]+)$/i.exec(credentials[0])?.[1]
+    : undefined;
+  if (!token) {
+    sendUnauthorized(response);
+    return;
+  }
+
+  try {
+    const summary = await getAccountSummary(token);
+    sendJson(response, 200, summary);
+  } catch (error) {
+    if (error instanceof AccountSummaryAuthenticationError || tokenRejectionCodes.has(error?.code)) {
+      sendUnauthorized(response);
+    } else {
+      sendJson(response, 503, { error: { code: 'account_summary_unavailable' } });
+    }
+  }
+}
+
+export function createBackendServer({ getAccountSummary } = {}) {
   return createServer((request, response) => {
     const path = request.url.split('?', 1)[0];
+    if (path === accountSummaryPath && getAccountSummary) {
+      void sendAccountSummary(request, response, getAccountSummary);
+      return;
+    }
+
     if (path !== healthPath) {
       sendJson(response, 404, { error: { code: 'not_found' } });
       return;

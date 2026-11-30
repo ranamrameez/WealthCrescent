@@ -31,3 +31,59 @@ test('standalone backend health HTTP contract', async (t) => {
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: { code: 'not_found' } });
 });
+
+test('account summary serves authenticated private responses', async (t) => {
+  const tokens = [];
+  const summaries = new Map([
+    ['alice-token', { totalsByCurrency: { QAR: 32.15 } }],
+    ['bob-token', { totalsByCurrency: {} }],
+  ]);
+  const server = createBackendServer({
+    async getAccountSummary(token) {
+      tokens.push(token);
+      if (summaries.has(token)) return summaries.get(token);
+      if (token === 'revoked-token') {
+        throw Object.assign(new Error('private auth details'), { code: 'auth/id-token-revoked' });
+      }
+      throw new Error('private storage details');
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}/api/v1/account-summary`;
+
+  const wrongMethod = await fetch(url, { method: 'POST' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('allow'), 'GET');
+  await wrongMethod.json();
+  for (const authorization of [undefined, 'Basic abc', 'Bearer abc, Bearer xyz']) {
+    const headers = authorization ? { authorization } : {};
+    const response = await fetch(url, { headers });
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), { error: { code: 'unauthenticated' } });
+  }
+  assert.deepEqual(tokens, []);
+
+  const alice = await fetch(`${url}?uid=bob`, { headers: { authorization: 'Bearer alice-token' } });
+  assert.equal(alice.status, 200);
+  assert.equal(alice.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await alice.json(), summaries.get('alice-token'));
+
+  const bob = await fetch(url, { headers: { authorization: 'bearer bob-token' } });
+  assert.equal(bob.status, 200);
+  assert.deepEqual(await bob.json(), summaries.get('bob-token'));
+
+  const revoked = await fetch(url, { headers: { authorization: 'Bearer revoked-token' } });
+  assert.equal(revoked.status, 401);
+  assert.deepEqual(await revoked.json(), { error: { code: 'unauthenticated' } });
+
+  const unavailable = await fetch(url, { headers: { authorization: 'Bearer unavailable' } });
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: { code: 'account_summary_unavailable' } });
+  assert.deepEqual(tokens, ['alice-token', 'bob-token', 'revoked-token', 'unavailable']);
+});
