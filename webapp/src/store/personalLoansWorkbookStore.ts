@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
-import { toInstantMs } from '../lib/datetime';
-import { assignSeqForEntities, backfillSeq, nextSeqForEntity } from '../lib/seq';
+import { normalizePersonalLoansWorkbook } from '../lib/personalLoansWorkbookNormalization';
+import { assignSeqForEntities, nextSeqForEntity } from '../lib/seq';
 import { createEmptyPersonalLoansWorkbook } from './defaultPersonalLoansWorkbook';
 import type { PersonalLoan, PersonalLoanPlan, PersonalLoanRepayment, PersonalLoansWorkbook } from '../types/personalLoansWorkbook';
 
@@ -31,29 +31,10 @@ interface PersonalLoansStoreState {
   updateSettings: (patch: Partial<PersonalLoansWorkbook['settings']>) => void;
 }
 
-/** Assigns a stable id to any repayment saved before the 2026-08-23 id
- * retrofit (see PersonalLoanRepayment's own doc comment), so real user data
- * written before today keeps working with no manual migration step — same
- * pattern as createWorkbookStore.ts's Transfer id retrofit and
- * createEntryStore.ts's ensureIds. Applied on every path data enters the
- * store: local load and setWorkbook (which also covers the Firebase pull in
- * useWorkbookCloudSync). */
-function ensureRepaymentIds(repayments: PersonalLoanRepayment[]): PersonalLoanRepayment[] {
-  return repayments.map((r) => (r.id ? r : { ...r, id: crypto.randomUUID() }));
-}
-
-function normalize(wb: PersonalLoansWorkbook): PersonalLoansWorkbook {
-  const withIds = ensureRepaymentIds(wb.repayments);
-  const chronological = [...withIds].sort(
-    (a, b) => toInstantMs(a.date, a.time, a.timezone) - toInstantMs(b.date, b.time, b.timezone),
-  );
-  return { ...wb, repayments: backfillSeq(withIds, chronological), plans: wb.plans ?? [] };
-}
-
 function loadFromLocalStorage(): PersonalLoansWorkbook {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyPersonalLoansWorkbook(), ...JSON.parse(raw) });
+    if (raw) return normalizePersonalLoansWorkbook(JSON.parse(raw));
   } catch (e) {
     console.warn('Failed to load workbook from localStorage', e);
   }
@@ -77,7 +58,7 @@ export const usePersonalLoansWorkbookStore = create<PersonalLoansStoreState>((se
     workbook: loadFromLocalStorage(),
 
     setWorkbook: (wb, opts) => {
-      const normalized = normalize(wb);
+      const normalized = normalizePersonalLoansWorkbook(wb);
       set({ workbook: normalized });
       if (!opts?.skipPersist) persist(normalized);
     },
