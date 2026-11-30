@@ -21,7 +21,16 @@ internal fun Writer.writeCashCsv(rows: List<CashCsvRow>) {
             row.date, row.time, title, row.currency, row.amount,
             if (row.deposit) "IN" else "OUT",
             if (row.pending) "Pending" else "Cleared",
-        ).joinToString(",") { field -> "\"${field.replace("\"", "\"\"")}"})
+        ).joinToString(",") { field ->
+            buildString {
+                append('"')
+                field.forEach { character ->
+                    if (character == '"') append('"')
+                    append(character)
+                }
+                append('"')
+            }
+        })
         write("\r\n")
     }
 }
