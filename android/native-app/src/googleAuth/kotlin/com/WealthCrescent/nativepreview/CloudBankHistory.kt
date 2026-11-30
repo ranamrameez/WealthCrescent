@@ -19,10 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
 import java.math.BigDecimal
 
 private const val BANK_PAGE_SIZE = 20
@@ -41,25 +37,13 @@ internal fun CloudBankHistory(auth: FirebaseAuth, uid: String) {
 
 @Composable
 private fun BankHistory(auth: FirebaseAuth, uid: String) {
-    val workbook = remember(auth, uid) {
-        FirebaseDatabase.getInstance(auth.app, DATABASE_URL)
-            .getReference("users").child(uid).child("bank")
-    }
-    var revision by remember(workbook) { mutableIntStateOf(0) }
-    var result by remember(workbook, revision) { mutableStateOf<Result<BankWorkbook>?>(null) }
+    val repository = remember(auth, uid) { CloudBankRepository(auth, uid) }
+    var revision by remember(repository) { mutableIntStateOf(0) }
+    var result by remember(repository, revision) { mutableStateOf<Result<BankWorkbook>?>(null) }
 
-    DisposableEffect(workbook, revision) {
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                if (auth.currentUser?.uid == uid) result = Result.success(snapshot.toBankWorkbook())
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                if (auth.currentUser?.uid == uid) result = Result.failure(error.toException())
-            }
-        }
-        workbook.addValueEventListener(listener)
-        onDispose { workbook.removeEventListener(listener) }
+    DisposableEffect(repository, revision) {
+        val unsubscribe = repository.observe { result = it }
+        onDispose { unsubscribe() }
     }
 
     val loaded = result
@@ -121,68 +105,5 @@ private fun BankAccounts(workbook: BankWorkbook) {
         TextButton(onClick = { limit += BANK_PAGE_SIZE }) { Text("Show older Bank transactions") }
     }
 }
-
-private data class BankAccount(
-    val id: String,
-    val label: String,
-    val currency: String,
-    val opening: BigDecimal,
-    val archived: Boolean,
-)
-
-private data class BankWorkbook(
-    val accounts: List<BankAccount>,
-    val entries: Map<String, List<SharedBankEntry>>,
-    val incompleteAccounts: Boolean,
-    val incompleteHistory: Set<String?>,
-)
-
-private fun DataSnapshot.toBankWorkbook(): BankWorkbook {
-    var incompleteAccounts = false
-    val accounts = child("settings").child("accounts").children.mapNotNull { account ->
-        if (account.child("isLiability").value == true) return@mapNotNull null
-        account.toBankAccount().also { if (it == null) incompleteAccounts = true }
-    }.sortedBy { it.archived }
-
-    val incompleteHistory = mutableSetOf<String?>()
-    val entries = mutableMapOf<String, MutableList<SharedBankEntry>>()
-    for (row in child("transactions").children) {
-        val accountId = row.text("accountId")
-        val entry = row.toBankEntry()
-        if (accountId == null || entry == null) {
-            incompleteHistory.add(accountId)
-        } else {
-            entries.getOrPut(accountId) { mutableListOf() }.add(entry)
-        }
-    }
-    val ordered = entries.mapValues { (_, rows) ->
-        rows.sortedWith(compareByDescending<SharedBankEntry> { it.date }.thenByDescending { it.time })
-    }
-    return BankWorkbook(accounts, ordered, incompleteAccounts, incompleteHistory)
-}
-
-private fun DataSnapshot.toBankAccount(): BankAccount? {
-    val id = text("id") ?: return null
-    val name = text("nickname") ?: text("name") ?: return null
-    val currency = text("currencyCode") ?: return null
-    val opening = number("openingBalance") ?: return null
-    val archived = child("isActive").value == false
-    val suffix = if (archived) " · Archived" else ""
-    return BankAccount(id, "$name · $currency$suffix", currency, opening, archived)
-}
-
-private fun DataSnapshot.toBankEntry(): SharedBankEntry? {
-    return SharedBankEntry(
-        date = text("date") ?: return null,
-        time = text("time").orEmpty(),
-        description = text("description") ?: "Bank transaction",
-        amount = number("amount") ?: return null,
-        pending = child("isPending").value == true,
-    )
-}
-
-private fun DataSnapshot.text(field: String) = (child(field).value as? String)?.takeIf { it.isNotBlank() }
-
-private fun DataSnapshot.number(field: String) = (child(field).value as? Number)?.toString()?.toBigDecimalOrNull()
 
 private fun BigDecimal.displayAmount() = stripTrailingZeros().toPlainString()
