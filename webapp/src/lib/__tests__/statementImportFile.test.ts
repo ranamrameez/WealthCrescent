@@ -62,3 +62,14 @@ it.each(['csv', 'txt'])('keeps semicolon columns when a %s row omits its trailin
   expect(headers).toEqual(['Booked', 'Movement', 'Narrative']);
   expect(rows).toEqual([['2026-11-26', '12,35'], ['2026-11-27', '5,00', 'Food']]);
 });
+
+it.each([';', '|'])('preserves a broker preamble before a %s-delimited table', async delimiter => {
+  const header = ['Booked', 'Event', 'Value'];
+  const event = ['26/11/2026', 'Trading Reward', '12.35'];
+  const file = new File([
+    ['Statement export', 'November 2026', header.join(delimiter), event.join(delimiter)].join('\n'),
+  ], 'broker.csv');
+  expect(await readStatementImportFile(file, { preserveHeaders: true })).toEqual([
+    ['Statement export'], ['November 2026'], header, event,
+  ]);
+});
