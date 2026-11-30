@@ -1,6 +1,8 @@
 // @vitest-environment node
 
 import { describe, expect, it } from 'vitest';
+import { normalizeBankWorkbook } from '../../lib/bankWorkbookNormalization';
+import { UNCATEGORIZED_ID } from '../../lib/categories';
 import { CalculationEngine } from '../../lib/calc/CalculationEngine';
 import { createEmptyBankWorkbook } from '../../store/defaultBankWorkbook';
 import { createEmptyCashWorkbook } from '../../store/defaultCashWorkbook';
@@ -51,6 +53,33 @@ describe('portable dashboard valuation inputs', () => {
       ],
       biggestExposureCurrency: 'PKR',
     });
+  });
+
+  it('hydrates sparse Bank snapshots and values legacy signed transactions', () => {
+    expect(normalizeBankWorkbook(null)).toEqual(createEmptyBankWorkbook());
+    expect(normalizeBankWorkbook({ _updated: day })).toEqual(createEmptyBankWorkbook());
+    const workbooks = emptyWorkbooks();
+    const transaction = {
+      accountId: 'pk-bank', description: 'Fixture', source: 'statement-import',
+    } as const;
+    workbooks.bank = normalizeBankWorkbook({
+      _updated: day,
+      settings: { accounts: [{ id: 'pk-bank', name: 'Fixture bank', currencyCode: 'PKR', openingBalance: 340 }] },
+      transactions: [
+        { ...transaction, id: 'withdrawal', date: day, amount: -25.5, isDeposit: true, category: 'Unknown fixture category' },
+        { ...transaction, id: 'deposit', date: '2026-11-14', amount: 10.25, isDeposit: false, categoryID: 'saved-category', serialNumber: 4, timestamp: '2026-11-14T00:00:00Z' },
+      ],
+    });
+    expect(workbooks.bank).not.toHaveProperty('_updated');
+    expect(workbooks.bank.settings.banks).toEqual([]);
+    expect(workbooks.bank.transactions).toMatchObject([
+      { id: 'withdrawal', amount: -25.5, isDeposit: false, categoryID: UNCATEGORIZED_ID, serialNumber: 5, timestamp: expect.any(String) },
+      { id: 'deposit', amount: 10.25, isDeposit: true, categoryID: 'saved-category', serialNumber: 4, timestamp: '2026-11-14T00:00:00Z' },
+    ]);
+    const result = CalculationEngine.valuation.calculateNetWorth(buildNetWorthInputs(workbooks, quotes), { date: day });
+    expect(result.rows).toEqual([
+      { currency: 'PKR', assets: 324.75, liabilities: 0, net: 324.75, breakdown: [{ module: 'Bank', amount: 324.75 }] },
+    ]);
   });
 
   it('values the active broker ledger with the live quote', () => {
