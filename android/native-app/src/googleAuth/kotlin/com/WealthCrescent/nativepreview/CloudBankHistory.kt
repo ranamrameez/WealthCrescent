@@ -53,12 +53,12 @@ private fun BankHistory(auth: FirebaseAuth, uid: String) {
             Text("Could not load Bank accounts.")
             TextButton(onClick = { revision++ }) { Text("Retry Bank accounts") }
         }
-        else -> BankAccounts(loaded.getOrThrow())
+        else -> BankAccounts(repository, loaded.getOrThrow())
     }
 }
 
 @Composable
-private fun BankAccounts(workbook: BankWorkbook) {
+private fun BankAccounts(repository: CloudBankRepository, workbook: BankWorkbook) {
     if (workbook.incompleteAccounts) Text("Some Bank accounts could not be displayed.")
     if (workbook.accounts.isEmpty()) {
         if (!workbook.incompleteAccounts) Text("No Bank accounts are available.")
@@ -82,6 +82,13 @@ private fun BankAccounts(workbook: BankWorkbook) {
             }
         }
     }
+
+    var draft by remember { mutableStateOf<BankAddTarget?>(null) }
+    val baseline = workbook.baseline
+    if (!selected.archived && baseline != null) {
+        TextButton(onClick = { draft = BankAddTarget(selected, baseline) }) { Text("Add Bank transaction") }
+    }
+    draft?.let { BankAddDialog(repository, it, onClose = { draft = null }) }
 
     val entries = workbook.entries[selected.id].orEmpty()
     val incomplete = null in workbook.incompleteHistory || selected.id in workbook.incompleteHistory
