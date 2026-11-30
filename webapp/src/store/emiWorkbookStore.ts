@@ -1,6 +1,7 @@
 import { removeEmiPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
 import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
+import { hydrateEmiWorkbook, normalizeEmiWorkbook } from '../lib/persistence/emiWorkbookHydration';
 import { createEmptyEMIWorkbook } from './defaultEmiWorkbook';
 import { isEmiReversalProtected, type EMILoan, type EMIRepayment, type EMIWorkbook } from '../types/emiWorkbook';
 
@@ -42,18 +43,10 @@ function applyOverride(loans: EMILoan[], loanId: string, month: number, amount: 
   });
 }
 
-function ensureRepaymentIds(repayments: EMIRepayment[]): EMIRepayment[] {
-  return repayments.map((r) => (r.id ? r : { ...r, id: crypto.randomUUID() }));
-}
-
-function normalize(wb: EMIWorkbook): EMIWorkbook {
-  return { ...wb, repayments: ensureRepaymentIds(wb.repayments || []) };
-}
-
 function loadFromLocalStorage(): EMIWorkbook {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyEMIWorkbook(), ...JSON.parse(raw) });
+    if (raw) return hydrateEmiWorkbook(JSON.parse(raw));
   } catch (e) {
     console.warn('Failed to load workbook from localStorage', e);
   }
@@ -77,7 +70,7 @@ export const useEMIWorkbookStore = create<EMIStoreState>((set, get) => {
     workbook: loadFromLocalStorage(),
 
     setWorkbook: (wb, opts) => {
-      const normalized = normalize(wb);
+      const normalized = normalizeEmiWorkbook(wb);
       set({ workbook: normalized });
       if (!opts?.skipPersist) persist(normalized);
     },

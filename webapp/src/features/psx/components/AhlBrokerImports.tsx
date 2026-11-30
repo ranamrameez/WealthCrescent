@@ -1,10 +1,10 @@
-import { STATEMENT_FILE_ACCEPT } from '../../../lib/statementImportFile';
+import { STATEMENT_FILE_ACCEPT, statementColumnLabel } from '../../../lib/statementImportFile';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
 import { StandardButton } from '../../../components/standard/Button';
-import { Field, TextInput } from '../../../components/ui/Field';
+import { Field, Select, TextInput } from '../../../components/ui/Field';
 import { StatementCoverageFields } from '../../../components/ui/StatementCoverageFields';
 import { toast } from '../../../components/Toast';
 import { useTablePagination } from '../../../hooks/useTablePagination';
@@ -19,7 +19,7 @@ import { PsxCashTransferActions } from './PsxCashTransferActions';
 
 type Preview = ReturnType<typeof prepareAhlOrderReview>;
 
-function OrderReview({ preview: initialPreview, close }: { preview: Preview; close: () => void }) {
+function OrderReview({ preview: initialPreview, close, allowCoverage }: { preview: Preview; close: () => void; allowCoverage: boolean }) {
   const [preview, setPreview] = useState(initialPreview);
   const [showAll, setShowAll] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -38,7 +38,7 @@ function OrderReview({ preview: initialPreview, close }: { preview: Preview; clo
 
   return <div className="stack-md">
     <p>Review fills for <strong>{preview.brokerName}</strong>. Trade dates come from Execution Date. Fees use the broker profile’s settings.</p>
-    {!preview.coverage && <StatementCoverageFields onReview={coverage => {
+    {allowCoverage && !preview.coverage && <StatementCoverageFields onReview={coverage => {
       try {
         setPreview(prepareAhlOrderReview(initialPreview.rows.map(row => row.fill), initialPreview.brokerId, initialPreview.owner, coverage));
         setError('');
@@ -80,21 +80,86 @@ function OrderReview({ preview: initialPreview, close }: { preview: Preview; clo
   </div>;
 }
 
+const executionColumns = ['Scrip', 'Quantity', 'Gross Rate', 'Type', 'Execution Date', 'Clearing Date'];
+
+function AhlOrderMapping({ tables, busy, onReview }: {
+  tables: string[][][];
+  busy: boolean;
+  onReview: (table: string[][]) => void;
+}) {
+  const [tableIndex, setTableIndex] = useState(0);
+  const [headerIndex, setHeaderIndex] = useState(0);
+  const [columns, setColumns] = useState<number[]>([]);
+  const table = tables[tableIndex];
+  const rows = table.slice(headerIndex + 1);
+  const width = table.slice(headerIndex).reduce((max, row) => Math.max(max, row.length), 0);
+  const headers = Array.from({ length: width }, (_, index) => table[headerIndex][index]?.trim() || `Column ${index + 1}`);
+  const selected = columns.filter(index => index >= 0);
+  const valid = executionColumns.slice(0, 5).every((_, index) => columns[index] >= 0)
+    && new Set(selected).size === selected.length;
+  return <fieldset disabled={busy} className="stack-md">
+    <legend>Map execution columns</legend>
+    <p>Choose the table and header row, then match the required fields. Mapped files support selective import.</p>
+    {tables.length > 1 && <Field label="Source table"><Select value={tableIndex} onChange={event => {
+      setTableIndex(Number(event.target.value));
+      setHeaderIndex(0);
+      setColumns([]);
+    }}>{tables.map((rows, index) => <option key={index} value={index}>Table {index + 1} ({rows.length} rows)</option>)}</Select></Field>}
+    <Field label="Header row"><Select value={headerIndex} onChange={event => {
+      setHeaderIndex(Number(event.target.value));
+      setColumns([]);
+    }}>{table.slice(0, -1).map((row, index) => <option key={index} value={index}>
+      {index + 1} · {row.join(' | ').slice(0, 100)}
+    </option>)}</Select></Field>
+    {executionColumns.map((column, field) => <Field key={column} label={field === 5 ? `${column} (optional)` : column}>
+      <Select value={columns[field] ?? -1} onChange={event => {
+        const next = [...columns];
+        next[field] = Number(event.target.value);
+        setColumns(next);
+      }}>
+        <option value={-1}>Choose a source column</option>
+        {headers.map((header, index) => <option key={index} value={index}>
+          {index + 1} · {statementColumnLabel(header, index, rows)}
+        </option>)}
+      </Select>
+    </Field>)}
+    <StandardButton type="button" disabled={!valid} onClick={() => {
+      onReview([executionColumns, ...rows.map(row => executionColumns.map((_, index) => row[columns[index]] ?? ''))]);
+    }}>Review mapped executions</StandardButton>
+  </fieldset>;
+}
+
 function AhlOrderImportDialog({ brokerId, close }: { brokerId: string; close: () => void }) {
   const ensureSignedIn = useEnsureSignedIn();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Preview>();
+  const [mapping, setMapping] = useState<(Awaited<ReturnType<typeof readPsxBrokerTables>> & { owner?: string })>();
   const [error, setError] = useState('');
-  const review = async (file: File) => {
-    const requestedOwner = getCurrentUser()?.uid;
+
+  const review = async (fills: ReturnType<typeof parseAhlOrderHistory>, owner?: string) => {
+    if (await ensureSignedIn('Sign in to import AHL order history.')) {
+      setPreview(prepareAhlOrderReview(fills, brokerId, owner));
+    }
+  };
+
+  const read = async (file: File) => {
+    const owner = getCurrentUser()?.uid;
     setBusy(true);
     setError('');
+    setMapping(undefined);
     try {
-      const { tables, dateSystem } = await readPsxBrokerTables(file);
-      const fills = parseAhlOrderHistory(tables, dateSystem);
-      if (await ensureSignedIn('Sign in to import AHL order history.')) {
-        setPreview(prepareAhlOrderReview(fills, brokerId, requestedOwner));
+      const source = await readPsxBrokerTables(file);
+      let fills: ReturnType<typeof parseAhlOrderHistory>;
+      try {
+        fills = parseAhlOrderHistory(source.tables, source.dateSystem);
+      } catch (cause) {
+        const tables = source.tables.filter(table => table.length > 1);
+        if (!tables.length) throw cause;
+        setMapping({ ...source, tables, owner });
+        setError(cause instanceof Error ? cause.message : 'Choose the source columns to continue.');
+        return;
       }
+      await review(fills, owner);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to read order history.');
     } finally {
@@ -102,18 +167,32 @@ function AhlOrderImportDialog({ brokerId, close }: { brokerId: string; close: ()
     }
   };
 
+  const reviewMapped = async (table: string[][]) => {
+    if (!mapping) return;
+    setBusy(true);
+    setError('');
+    try {
+      await review(parseAhlOrderHistory([table], mapping.dateSystem), mapping.owner);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to read mapped executions.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return <Modal title={preview ? 'Review AHL order history' : 'Import AHL order history'} onClose={close} widthClass={preview ? '60' : undefined} manageFocus>
-    {preview ? <OrderReview preview={preview} close={close} /> : <div className="stack-md">
+    {preview ? <OrderReview preview={preview} close={close} allowCoverage={!mapping} /> : <div className="stack-md">
       <p>Choose an AHL order-history export containing executed buy and sell fills.</p>
       <Field label="AHL order history (.html, .txt, .csv, .xlsx or .pdf)">
         <TextInput type="file" accept={STATEMENT_FILE_ACCEPT} disabled={busy} onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) void review(file);
+          if (file) void read(file);
         }} />
       </Field>
       {busy && <p role="status">Preparing order history review…</p>}
       {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
+      {mapping && <AhlOrderMapping tables={mapping.tables} busy={busy} onReview={table => void reviewMapped(table)} />}
     </div>}
   </Modal>;
 }

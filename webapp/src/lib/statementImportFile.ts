@@ -23,7 +23,7 @@ export function statementColumnLabel(header: string, index: number, rows: string
   return sample ? `${header} — ${sample.length > 45 ? sample.slice(0, 45) + '…' : sample}` : header;
 }
 
-function readDelimited(text: string, extension: string): string[][] {
+function readDelimited(text: string, extension: string, preserveHeaders: boolean): string[][] {
   if (extension === 'tsv') return parseCSV(text, '\t');
   const choices = [',', '\t', ';', '|'].map(delimiter => parseCSV(text, delimiter));
   const tabular = choices.filter(rows => (rows[0]?.length ?? 0) > 1 && rows.length > 1);
@@ -31,6 +31,15 @@ function readDelimited(text: string, extension: string): string[][] {
   if (consistent.length === 1) return consistent[0];
   if (tabular.length === 1 && tabular[0].slice(1).every(row => row.length <= tabular[0][0].length)) {
     return tabular[0];
+  }
+  if (preserveHeaders) {
+    const afterPreamble = choices.filter(rows => {
+      const header = rows.findIndex(row => row.length > 1);
+      if (header <= 0 || header === rows.length - 1) return false;
+      const width = rows[header].length;
+      return rows.slice(header + 1, header + 20).every(row => row.length === width);
+    });
+    if (afterPreamble.length === 1) return afterPreamble[0];
   }
   if (extension === 'csv') return choices[0];
   throw new Error('Could not identify the text columns. Use a header and a consistent delimiter, or save the file as CSV.');
@@ -125,7 +134,7 @@ export async function readStatementImportFile(file: File, { preserveHeaders = fa
     case 'csv':
     case 'tsv':
     case 'txt':
-      rows = readDelimited(await file.text(), extension);
+      rows = readDelimited(await file.text(), extension, preserveHeaders);
       break;
     default:
       throw new Error(`Choose a statement in one of these formats: ${STATEMENT_FILE_FORMATS}.`);

@@ -54,10 +54,63 @@ async function sendAccountSummary(request, response, getAccountSummary) {
   }
 }
 
-export function createBackendServer({ getAccountSummary } = {}) {
+function parseBrowserOrigins(value = '') {
+  const origins = value.split(',').map((origin) => origin.trim()).filter(Boolean);
+  for (const origin of origins) {
+    const url = URL.parse(origin);
+    if (!url || !['https:', 'http:'].includes(url.protocol) || url.origin !== origin) {
+      throw new Error('BROWSER_ORIGINS must contain comma-separated HTTP or HTTPS origins');
+    }
+  }
+  return origins;
+}
+
+function applyAccountSummaryCors(request, response, allowedOrigins) {
+  const origin = request.headers.origin;
+  const allowed = allowedOrigins.has(origin);
+  const preflight = request.method === 'OPTIONS' && origin !== undefined;
+  response.setHeader('Vary', preflight
+    ? 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers'
+    : 'Origin');
+
+  if (!preflight) {
+    if (allowed) response.setHeader('Access-Control-Allow-Origin', origin);
+    return false;
+  }
+
+  const headers = request.headers['access-control-request-headers'] ?? '';
+  if (!allowed || request.headers['access-control-request-method'] !== 'GET'
+      || headers.split(',').some((header) => !['', 'authorization'].includes(header.trim().toLowerCase()))) {
+    sendJson(response, 403, { error: { code: 'preflight_not_allowed' } });
+    return true;
+  }
+
+  response.writeHead(204, {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET',
+    'Access-Control-Allow-Headers': 'Authorization',
+    'Cache-Control': 'no-store',
+  });
+  response.end();
+  return true;
+}
+
+export function createBackendServer({ getAccountSummary, browserOrigins, logRequest } = {}) {
+  const allowedOrigins = new Set(parseBrowserOrigins(browserOrigins));
   return createServer((request, response) => {
     const path = request.url.split('?', 1)[0];
     if (path === accountSummaryPath && getAccountSummary) {
+      if (logRequest) {
+        const started = performance.now();
+        response.once('finish', () => {
+          logRequest({
+            event: 'account_summary_request',
+            status: response.statusCode,
+            durationMs: Math.round(performance.now() - started),
+          });
+        });
+      }
+      if (applyAccountSummaryCors(request, response, allowedOrigins)) return;
       void sendAccountSummary(request, response, getAccountSummary);
       return;
     }
@@ -83,7 +136,10 @@ if (import.meta.main) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
 
-  const server = createBackendServer();
+  const server = createBackendServer({
+    browserOrigins: process.env.BROWSER_ORIGINS,
+    logRequest: (event) => console.info(JSON.stringify(event)),
+  });
   server.listen(port, () => console.info(`Wealth Crescent backend listening on port ${port}`));
   process.once('SIGTERM', () => server.close());
   process.once('SIGINT', () => server.close());

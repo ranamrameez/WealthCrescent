@@ -6,4 +6,8 @@ Claimed first slice: offline QAR cash entry, editing, deletion and balance, pers
 
 ## Shared Cash currency filter
 
-Android Agent 3, 30 November 2026. Scope the signed-in Cash balances and transaction history by currency, default to all currencies, and keep pagination scoped to the selected currency. Verify local and Google-auth build variants in Android CI.
+[PR #160](https://github.com/ranamrameez/WealthCrescent/pull/160) added a shared Cash currency selector for balances and history. Android CI passed on the PR head. Authenticated device verification is pending.
+
+## Shared Cash history period
+
+Android Agent 3, 30 November 2026. Add inclusive date bounds to signed-in Cash history. Combine them with currency scope and retain lifetime balances by currency.

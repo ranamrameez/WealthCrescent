@@ -1,3 +1,4 @@
+import { queryBankClearedBalances } from '../../../../backend/src/bank-cleared-balances.mjs';
 import type { Bank, BankAccount, BankTransaction } from '../../types/bankWorkbook';
 import type { CreditCard, CreditCardTransaction } from '../../types/creditCard';
 import type { PlannedBankTransaction } from '../../types/plannedBank';
@@ -72,8 +73,9 @@ export function bankingScopeSummary(accounts: BankAccount[], transactions: BankT
     return { currency, pendingInflow: signedTotal(amounts(true), true), pendingOutflow: signedTotal(amounts(true), false),
       plannedInflow: signedTotal(plannedAmounts, true), plannedOutflow: signedTotal(plannedAmounts, false),
       inflow: signedTotal(amounts(false), true), outflow: signedTotal(amounts(false), false),
-      actual: currencyAccounts.reduce((sum, account) => sum + accountBalance(account, transactions.filter(tx => tx.date <= reportToDate)), 0),
-      start: currencyAccounts.reduce((sum, account) => sum + accountBalance(account, transactions.filter(tx => tx.date <= today && filters.fromDate && tx.date < filters.fromDate)), 0),
+      ...queryBankClearedBalances(currencyAccounts, transactions, {
+        today, fromDate: filters.fromDate, toDate: filters.toDate,
+      }),
       cardCount: currencyCards.length,
       cardOwed: cardBalances.reduce((sum, { balance }) => sum + Math.max(0, balance), 0),
       cardLimit: currencyCards.reduce((sum, card) => sum + Math.max(0, card.creditLimit ?? 0), 0),

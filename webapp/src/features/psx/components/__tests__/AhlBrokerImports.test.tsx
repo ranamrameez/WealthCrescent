@@ -1,0 +1,49 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createEmptyPSXWorkbook } from '../../../../store/defaultPsxWorkbook';
+import { usePSXWorkbookStore } from '../../../../store/psxWorkbookStore';
+import { AhlBrokerImports } from '../AhlBrokerImports';
+
+vi.mock('../../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'ahl-mapping-fixture' }) }));
+vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => true }));
+
+afterEach(cleanup);
+
+it('maps renamed execution columns after a title row and imports the selected fill', async () => {
+  const store = usePSXWorkbookStore.getState;
+  store().setWorkbook(createEmptyPSXWorkbook());
+  store().setActiveBroker('psx-al-habib-capital-markets');
+
+  render(<MemoryRouter><AhlBrokerImports /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Import AHL order history' }));
+  const file = new File([], 'orders.csv');
+  Object.defineProperty(file, 'text', {
+    value: async () => 'Executed orders\nTrading day,Movement,Code,Units,Unit price\n13/11/2026,BUY,OGDC,2,312.73',
+  });
+  fireEvent.change(screen.getByLabelText(/AHL order history \(/), { target: { files: [file] } });
+
+  const button = await screen.findByRole('button', { name: 'Review mapped executions' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  const choose = (label: string, index: number) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value: String(index) } });
+  choose('Header row', 1);
+  choose('Scrip', 2);
+  choose('Quantity', 3);
+  choose('Gross Rate', 4);
+  choose('Type', 1);
+  choose('Execution Date', 2);
+  expect(button.disabled).toBe(true);
+  choose('Execution Date', 0);
+  fireEvent.click(button);
+
+  const review = within(await screen.findByRole('dialog', { name: 'Review AHL order history' }));
+  expect(review.getByText('2026-11-13')).toBeTruthy();
+  expect(review.queryByText(/complete range/i)).toBeNull();
+  expect(store().workbook.transactions).toEqual([]);
+  fireEvent.click(review.getByRole('button', { name: 'Select all new fills' }));
+  fireEvent.click(review.getByRole('button', { name: 'Import selected (1)' }));
+  expect(store().workbook.transactions).toMatchObject([
+    { date: '2026-11-13', ticker: 'OGDC', action: 'BUY', shares: 2, price: 312.73 },
+  ]);
+});

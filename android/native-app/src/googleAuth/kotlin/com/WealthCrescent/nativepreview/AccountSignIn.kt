@@ -117,7 +117,10 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
     ) {
         Text(if (signedIn) "Sign out" else "Sign in with Google")
     }
-    user?.uid?.let { uid -> CloudCashEntries(auth, uid) }
+    user?.uid?.takeIf { auth.currentUser?.uid == it }?.let { uid ->
+        CloudBankHistory(auth, uid)
+        CloudCashEntries(auth, uid)
+    }
     val message = if (authRequestInFlight) "Working…" else status
     message?.let {
         Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite })

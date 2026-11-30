@@ -1,54 +1,13 @@
 import { removeAccountPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
 import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
-import { toInstantMs } from '../lib/datetime';
-import { assignSerialNumbersForEntities, backfillSerialNumber, nextSerialNumberForEntity } from '../lib/financeSerial';
-import { resolveLegacyCategoryId } from '../lib/financeMigration';
+import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../lib/financeSerial';
+import { normalizeBankWorkbook, withBankTransactionFields } from '../lib/bankWorkbookNormalization';
 import { createEmptyBankWorkbook } from './defaultBankWorkbook';
 import type { Bank, BankAccount, BankTransaction, BankWorkbook } from '../types/bankWorkbook';
 import { migrateBankWorkbook } from '../lib/persistence/bankMigration';
 
 const STORAGE_KEY = 'WealthCrescent_bank_workbook_v1';
-
-/** `BankTransaction` extends `Finance` (2026-09-03 restructure) — `amount`
- * stays the SIGNED source of truth (see `types/finance.ts`'s file-level
- * comment on why), so `isDeposit` is always just its sign, recomputed here
- * rather than trusted from storage: never let it drift from the amount
- * that's actually authoritative. */
-function withDerivedFields(tx: BankTransaction): BankTransaction {
-  return {
-    ...tx,
-    isDeposit: tx.amount >= 0,
-    categoryID: tx.categoryID ?? resolveLegacyCategoryId(tx.category),
-    timestamp: tx.timestamp ?? new Date().toISOString(),
-  };
-}
-
-/** Backfills `serialNumber` (see `Finance.serialNumber`'s doc comment) onto
- * any transaction missing it, in real-instant chronological order — same
- * pattern as `createWorkbookStore.ts`'s `normalize()`, just under this
- * class's own field name (`lib/financeSerial.ts`). Also derives
- * `isDeposit`/`categoryID`/`timestamp` on every record so pre-existing
- * local/cloud data (written before this migration) resolves correctly the
- * moment it's loaded, not just on the next edit. Applied on every path
- * data can enter the store (local load and `setWorkbook`, which also
- * covers the Firebase pull in `useBankFirebaseSync`). */
-function normalize(wb: BankWorkbook): BankWorkbook {
-  const withFields = wb.transactions.map(withDerivedFields);
-  const chronological = [...withFields].sort(
-    (a, b) => toInstantMs(a.date, a.time, a.timezone) - toInstantMs(b.date, b.time, b.timezone),
-  );
-  return {
-    ...wb,
-    // `settings` is a shallow top-level merge onto the default workbook
-    // (loadFromLocalStorage/setWorkbook), so an older stored `settings`
-    // object with no `banks` key at all replaces the default wholesale,
-    // not merges into it — defend here rather than trusting `?? []` at
-    // every read site.
-    settings: { ...wb.settings, banks: wb.settings.banks ?? [] },
-    transactions: backfillSerialNumber(withFields, chronological),
-  };
-}
 
 /** Banking has accounts (nested under settings) plus transactions — a
  * different shape again from Cash's single entries array and Personal
@@ -81,7 +40,7 @@ interface BankStoreState {
 function loadFromLocalStorage(): BankWorkbook {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyBankWorkbook(), ...JSON.parse(raw) });
+    if (raw) return normalizeBankWorkbook(JSON.parse(raw));
   } catch (e) {
     console.warn('Failed to load workbook from localStorage', e);
   }
@@ -113,7 +72,7 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
     workbook: initialBankWorkbook,
 
     setWorkbook: (wb, opts) => {
-      const next = normalize(wb);
+      const next = normalizeBankWorkbook(wb);
       set({ workbook: next });
       if (!opts?.skipPersist) persist(next);
     },
@@ -158,14 +117,14 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
     // Scoped by account — same reasoning as Cash's scoping-by-currency above.
     addTransaction: (tx) =>
       mutate((wb) => {
-        const withFields = withDerivedFields(tx);
+        const withFields = withBankTransactionFields(tx);
         const withSerial = withFields.serialNumber !== undefined ? withFields : { ...withFields, serialNumber: nextSerialNumberForEntity(wb.transactions, (t) => t.accountId, withFields.accountId) };
         return { ...wb, transactions: [...wb.transactions, withSerial] };
       }),
 
     addTransactions: (txs) =>
       mutate((wb) => {
-        const withFields = txs.map(withDerivedFields);
+        const withFields = txs.map(withBankTransactionFields);
         const withSerial = assignSerialNumbersForEntities(wb.transactions, withFields, (t) => t.accountId);
         return { ...wb, transactions: [...wb.transactions, ...withSerial] };
       }),
@@ -174,7 +133,7 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
       mutate((wb) => {
         const remove = new Set(ids);
         const kept = wb.transactions.filter((t) => !remove.has(t.id));
-        const withFields = txs.map(withDerivedFields);
+        const withFields = txs.map(withBankTransactionFields);
         const withSerial = assignSerialNumbersForEntities(kept, withFields, (t) => t.accountId);
         return { ...wb, transactions: [...kept, ...withSerial] };
       }),
@@ -182,7 +141,7 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
     updateTransaction: (id, patch) =>
       mutate((wb) => ({
         ...wb,
-        transactions: wb.transactions.map((t) => (t.id === id ? withDerivedFields({ ...t, ...patch }) : t)),
+        transactions: wb.transactions.map((t) => (t.id === id ? withBankTransactionFields({ ...t, ...patch }) : t)),
       })),
 
     deleteTransaction: (id) => mutate((wb) => ({ ...wb, transactions: wb.transactions.filter((t) => t.id !== id) })),
