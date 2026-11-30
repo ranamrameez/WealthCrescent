@@ -24,3 +24,13 @@ jobs:
           node-version: 24
       - run: npm run build
       - run: npm test
+      - name: Build container and verify its liveness
+        run: |
+          docker build --tag wealthcrescent-backend .
+          container=$(docker run --detach --rm --read-only \
+            --env PORT=8081 --publish 127.0.0.1:8081:8081 wealthcrescent-backend)
+          trap 'docker logs "$container"; docker stop "$container" >/dev/null' EXIT
+          docker exec "$container" node -e 'if (process.getuid() === 0) process.exit(1)'
+          curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
+            --retry 5 --retry-connrefused http://127.0.0.1:8081/api/v1/health \
+            | jq -e '. == {"status":"ok"}'
