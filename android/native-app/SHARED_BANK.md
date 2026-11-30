@@ -9,3 +9,7 @@ For live acceptance, use an approved test account and compare two bank accounts 
 Select an active Bank account and tap **Add Bank transaction**. Enter a description, date, positive amount in the account currency, and direction. A concurrent workbook edit causes a conflict and preserves the other client's changes.
 
 On the approved test account, verify a deposit and withdrawal appear on the web with the same date, sign, balance and sequence. Open the Android form, save a web edit, and check that the Android save reports a conflict.
+
+## Filter Bank history
+
+Choose **History dates** for the selected account. Start and end dates are inclusive and either can be blank. Applying a new filter returns history to the first page. Account balances and pending activity cover all dates.

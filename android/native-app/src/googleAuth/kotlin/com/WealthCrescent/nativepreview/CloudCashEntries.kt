@@ -148,7 +148,7 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     }
 
     if (periodEditorOpen) {
-        CashHistoryPeriodDialog(
+        LedgerHistoryPeriodDialog(
             period = historyPeriod,
             onApply = {
                 historyPeriod = it
@@ -168,10 +168,11 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
 }
 
 @Composable
-private fun CashHistoryPeriodDialog(
+internal fun LedgerHistoryPeriodDialog(
     period: CashHistoryPeriod,
     onApply: (CashHistoryPeriod) -> Unit,
     onClose: () -> Unit,
+    title: String = "Cash history dates",
 ) {
     var startText by remember(period) { mutableStateOf(period.start?.toString().orEmpty()) }
     var endText by remember(period) { mutableStateOf(period.end?.toString().orEmpty()) }
@@ -183,7 +184,7 @@ private fun CashHistoryPeriodDialog(
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Cash history dates") },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Enter dates as YYYY-MM-DD. Leave either date blank for an open range.")

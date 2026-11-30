@@ -96,19 +96,39 @@ private fun BankAccounts(repository: CloudBankRepository, workbook: BankWorkbook
         Text("Some transactions could not be read. Balances are unavailable.")
     } else {
         val balances = remember(selected, entries) { sharedBankBalances(selected.opening, entries) }
-        Text("Cleared balance: ${balances.cleared.displayAmount()} ${selected.currency}")
-        Text("Pending activity: ${balances.pending.displayAmount()} ${selected.currency}")
+        Text("Cleared balance (all dates): ${balances.cleared.displayAmount()} ${selected.currency}")
+        Text("Pending activity (all dates): ${balances.pending.displayAmount()} ${selected.currency}")
     }
 
-    var limit by remember(selected.id) { mutableIntStateOf(BANK_PAGE_SIZE) }
-    if (entries.isEmpty() && !incomplete) Text("No transactions in this account.")
-    entries.take(limit).forEach { entry ->
+    var period by remember(selected.id) { mutableStateOf(CashHistoryPeriod()) }
+    var periodOpen by remember(selected.id) { mutableStateOf(false) }
+    OutlinedButton(onClick = { periodOpen = true }) {
+        Text("History dates: ${period.label()}")
+    }
+    if (periodOpen) {
+        LedgerHistoryPeriodDialog(
+            period = period,
+            onApply = {
+                period = it
+                periodOpen = false
+            },
+            onClose = { periodOpen = false },
+            title = "Bank history dates",
+        )
+    }
+
+    val history = remember(entries, period) { entries.filter { period.includes(it.date) } }
+    var limit by remember(selected.id, period) { mutableIntStateOf(BANK_PAGE_SIZE) }
+    if (history.isEmpty() && !incomplete) {
+        Text(if (entries.isEmpty()) "No transactions in this account." else "No Bank transactions match these dates.")
+    }
+    history.take(limit).forEach { entry ->
         val status = if (entry.pending) " · Pending" else ""
         val amount = entry.amount.displayAmount()
         val signed = if (entry.amount.signum() > 0) "+$amount" else amount
         Text("${entry.date} · ${entry.description} · $signed ${selected.currency}$status")
     }
-    if (entries.size > limit) {
+    if (history.size > limit) {
         TextButton(onClick = { limit += BANK_PAGE_SIZE }) { Text("Show older Bank transactions") }
     }
 }
