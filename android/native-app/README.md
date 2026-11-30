@@ -1,6 +1,6 @@
 # Native Android foundation
 
-**[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../../docs/APP_LINKS.md)
 
 This Compose development build includes an [offline cash ledger](LOCAL_CASH.md) and needs no device permissions or account credentials for local entry.
 

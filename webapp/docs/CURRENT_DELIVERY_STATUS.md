@@ -1,5 +1,7 @@
 # Current delivery status
 
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../../docs/APP_LINKS.md)
+
 ## Main baseline — 2026-11-22
 
 [PR #51](https://github.com/ranamrameez/WealthCrescent/pull/51) merged as `6dda934`. [Actions 569](https://github.com/ranamrameez/WealthCrescent/actions/runs/44551173630) passed on its exact PR head. Browser and emulator acceptance remain open. Payment scheduling is inactive. Use the [delivery task register](MULTI_AGENT_WORKFLOW.md) for current scope, ownership and independent merge instructions. Earlier checkpoints below describe the pre-merge state.

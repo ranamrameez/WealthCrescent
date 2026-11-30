@@ -1,0 +1,24 @@
+name: App documentation links
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.md'
+      - '.github/scripts/check-app-links.py'
+      - '.github/workflows/app-links.yml'
+      - '.github/workflows/android-build.yml'
+      - 'webapp/vite.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check-app-links.py

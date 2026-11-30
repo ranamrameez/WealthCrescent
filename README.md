@@ -31,19 +31,15 @@ project-specific constraints and when to use each skill.
 
 There is no iOS app in this repo today.
 
-## Live app
+## Open WealthCrescent
 
-<https://ranamrameez.github.io/WealthCrescent/>
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](docs/APP_LINKS.md)
 
 Scan the QR code below to open the live web app:
 
-<img src="webapp-qr-code.png" alt="Live FinanceMaster" width="200" height="200">
+<img src="webapp-qr-code.png" alt="Open the WealthCrescent web app" width="200" height="200">
 
 ## Android app
-
-### Download Android builds
-
-**[Download the native Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk)**
 
 The APK installs on Android 8.0 or later. This development APK includes an offline cash ledger. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.
 
