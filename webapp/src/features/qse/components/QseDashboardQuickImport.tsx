@@ -1,5 +1,5 @@
 import { statementColumnLabel, STATEMENT_FILE_ACCEPT } from '../../../lib/statementImportFile';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DateFormat } from '../../../lib/format';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
@@ -23,8 +23,9 @@ export function QseDashboardQuickImport() {
   </>;
 }
 
-export function QuickImportDialog({ onClose }: { onClose: () => void }) {
-  const { tickerNames } = useQSEStockData();
+export function QuickImportDialog({ onClose, initialFile, tickerNames: suppliedTickers }: { onClose: () => void; initialFile?: File; tickerNames?: Record<string, string> }) {
+  const { tickerNames: catalog } = useQSEStockData();
+  const tickerNames = suppliedTickers ?? catalog;
   const ensureSignedIn = useEnsureSignedIn();
   const brokerName = useWorkbookStore(({ workbook }) =>
     workbook.brokerProfiles.find(broker => broker.id === workbook.activeBrokerId)?.name ?? 'Active QSE broker',
@@ -49,6 +50,7 @@ export function QuickImportDialog({ onClose }: { onClose: () => void }) {
 
   const reviewFile = async (file: File) => {
     setError('');
+    setPreview(null);
     setSource(undefined);
     setDateFormat('DD/MM/YYYY');
     setBusy(true);
@@ -58,17 +60,20 @@ export function QuickImportDialog({ onClose }: { onClose: () => void }) {
       const knownHeader = findTheGroupHeader(table);
       setSource({ table, fileName: file.name, requested });
       chooseHeader(table, Math.max(0, knownHeader));
-      if (knownHeader >= 0) {
-        const canonical = Object.fromEntries(THE_GROUP_FIELDS.map((field, index) => [field, index]));
-        const prepared = mapTheGroupColumns(table, knownHeader, canonical, 'DD/MM/YYYY');
-        setPreview(await prepareQseStatementTradeReview(prepared, file.name, tickerNames, requested, ensureSignedIn));
-      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The statement could not be opened.');
     } finally {
       setBusy(false);
     }
   };
+
+  const openedFile = useRef<File | undefined>(undefined);
+  useEffect(() => {
+    if (initialFile && openedFile.current !== initialFile) {
+      openedFile.current = initialFile;
+      void reviewFile(initialFile);
+    }
+  }, [initialFile]);
 
   const reviewMapping = async () => {
     if (!source) return;
@@ -77,9 +82,11 @@ export function QuickImportDialog({ onClose }: { onClose: () => void }) {
     try {
       const table = mapTheGroupColumns(source.table, headerIndex, columns, dateFormat);
       const next = await prepareQseStatementTradeReview(table, source.fileName, tickerNames, source.requested, ensureSignedIn);
+      const reviewedKnownLayout = findTheGroupHeader(source.table) === headerIndex &&
+        dateFormat === 'DD/MM/YYYY' && THE_GROUP_FIELDS.every((field, index) => columns[field] === index);
       if (next) setPreview({
         ...next,
-        coverageIssue: next.coverageIssue ?? 'Manually mapped statements support selective import. Complete-range removals require a recognized export layout.',
+        coverageIssue: next.coverageIssue ?? (reviewedKnownLayout ? undefined : 'Manually mapped statements support selective import. Complete-range removals require a recognized export layout.'),
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The selected columns could not be reviewed.');
@@ -97,6 +104,16 @@ export function QuickImportDialog({ onClose }: { onClose: () => void }) {
       <QseStatementTradeReviewContent preview={preview} onClose={onClose} />
     </> : <div className="stack-md">
       <p>Import trades, rewards, and cash transfers from The Group into <strong>{brokerName}</strong>.</p>
+      <div className="card stack-sm" role="group" aria-label="Statement file drop area"
+        onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = busy ? 'none' : 'copy'; }}
+        onDrop={event => {
+          event.preventDefault();
+          if (busy) return;
+          const files = event.dataTransfer.files;
+          if (files.length !== 1) { setError('Drop one statement file at a time.'); return; }
+          void reviewFile(files[0]);
+        }}>
+      <p>Drop one statement file here or choose it below.</p>
       <Field label="The Group statement">
         <TextInput type="file" accept={STATEMENT_FILE_ACCEPT} disabled={busy} onChange={event => {
           const file = event.target.files?.[0];
@@ -104,7 +121,9 @@ export function QuickImportDialog({ onClose }: { onClose: () => void }) {
           if (file) void reviewFile(file);
         }} />
       </Field>
+      </div>
       {source && <>
+        <p><strong>{source.fileName}</strong></p>
         <p>Match the statement columns before reviewing. Count, Unit and Price are required for buy and sell rows.</p>
         <div className="row gap-sm">
           <Field label="Header row"><Select value={headerIndex} disabled={busy} onChange={event => chooseHeader(source.table, Number(event.target.value))}>

@@ -24,6 +24,10 @@ it('reviews from the dashboard, saves selected trades, and restores focus', asyn
   const file = new File([], 'fixture.csv');
   Object.defineProperty(file, 'text', { value: async () => 'Date,Type,Count,Unit,Price,Amount\n17/11/2026,Buy,4,GWC,8,-32' });
   fireEvent.change(within(dialog).getByLabelText('The Group statement'), { target: { files: [file] } });
+  const mapping = await within(dialog).findByRole('combobox', { name: 'Date column' }) as HTMLSelectElement;
+  expect(mapping.value).toBe('0');
+  expect(within(dialog).queryByText('GWCS')).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Review mapped statement' }));
   const review = await screen.findByRole('dialog', { name: 'Review The Group statement' });
   expect(review).toBe(dialog);
   expect(within(review).getByText('GWCS')).toBeTruthy();
@@ -40,7 +44,7 @@ it('maps a reordered broker export with no known headings before selective revie
   render(<QseDashboardQuickImport />);
   fireEvent.click(screen.getByRole('button', { name: 'Import QSE statement' }));
   const file = new File(['Report for QSE\nCash movement,Security,Event,Booked,Rate,Quantity\n-32,GWC,Buy,2026-11-17,8,4'], 'changed.csv');
-  fireEvent.change(screen.getByLabelText('The Group statement'), { target: { files: [file] } });
+  fireEvent.drop(screen.getByRole('group', { name: 'Statement file drop area' }), { dataTransfer: { files: [file] } });
   const heading = await screen.findByRole('combobox', { name: 'Header row' });
   fireEvent.change(heading, { target: { value: '1' } });
   for (const [field, index] of Object.entries({ Date: 3, Type: 2, Count: 5, Unit: 1, Price: 4, Amount: 0 })) {

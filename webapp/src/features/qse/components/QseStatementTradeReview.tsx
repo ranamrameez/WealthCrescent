@@ -16,7 +16,7 @@ const recordLabel = (row: StatementRecord) =>
 function recordFields(record: StatementRecord, currency: string): Array<[string, string | number]> {
   const date: [string, string] = ['Date', record.date];
   switch (record.kind) {
-    case 'trade': return [['Symbol', record.ticker], date, ['Side', record.action], ['Shares', record.shares], [`Price (${currency})`, record.price]];
+    case 'trade': return [['Symbol', record.ticker], date, ['Side', record.action], ['Shares', record.shares], [`Price (${currency})`, record.price], [`Commission (${currency})`, record.feeOverride ?? 'Calculated']];
     case 'transfer': return [date, ['Direction', record.type], [`Gross (${currency})`, record.gross], [`Fee (${currency})`, record.fee]];
     case 'adjustment': return [date, [`Amount (${currency})`, record.amount]];
   }
@@ -79,7 +79,7 @@ export function QseStatementTradeReviewContent({ preview: initialPreview, onClos
 
   return <div className="stack-md">
       <p>{preview.fileName} · {preview.brokerName}</p>
-      <Notice tone="warning">The statement rounds cash amounts and commissions. Trade values use the statement’s shares and price with the broker’s configured fees. Existing fee overrides are kept. New rewards and transfers use the statement amounts. {preview.coverage ? 'Exact reward amounts are kept when they round to the statement figure.' : 'Existing reward amounts are protected.'} Stored transfer amounts and fees are kept when they round to the statement figure.</Notice>
+      <Notice tone="warning">The statement rounds cash amounts and commissions. New trades use itemized statement commissions when present and configured fees otherwise. Existing fee overrides are kept. New rewards and transfers use the statement amounts. {preview.coverage ? 'Exact reward amounts are kept when they round to the statement figure.' : 'Existing reward amounts are protected.'} Stored transfer amounts and fees are kept when they round to the statement figure.</Notice>
       <div className="row gap-sm">
         <StatCard2 label="New" value={addable.length} />
         <StatCard2 label="Matched" value={matches.length} />

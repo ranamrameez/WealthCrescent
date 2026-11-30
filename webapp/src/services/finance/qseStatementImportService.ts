@@ -101,6 +101,7 @@ export type QseStatementTradePreview = ReturnType<typeof previewQseStatementTrad
 export type QseStatementTradeReviewRow = QseStatementTradePreview['rows'][number];
 
 export function reviewQseStatementCoverage(preview: QseStatementTradePreview, coverage: StatementCoverage) {
+  if (preview.coverageIssue) throw new Error(preview.coverageIssue);
   const workbook = useWorkbookStore.getState().workbook;
   if (getCurrentUser()?.uid !== preview.owner || workbook.activeBrokerId !== preview.brokerId ||
     ledgerSnapshot(workbook) !== preview.snapshot) throw new Error('The broker or its ledger changed. Open the statement again.');

@@ -149,3 +149,19 @@ it('imports an identical next-day fill when the previous date has its own match'
   expect(result.records.find(row => row.date === '2026-11-12')).toMatchObject({ shares: 20, price: 21.75 });
   expect(result.records.find(row => row.date === '2026-11-12')?.id).not.toBe('previous');
 });
+
+it('reads opening and closing balances, itemized commissions and dated transfer charges', () => {
+  const { records } = parseTheGroupStatement([
+    ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount', 'Due Balance', 'Balance'],
+    ['17/11/2026', 'Open Balance', '', '', '', '', '', '0'],
+    ['17/11/2026', 'SWIFT TR. FROM', '', '', '', '100'],
+    ['17/11/2026', 'Electronic Transfer', '', '', '', '-2'],
+    ['17/11/2026', 'Buy', '4', 'GWC', '8', '-32'],
+    ['17/11/2026', 'Commission', '', '', '', '-1.25'],
+    ['17/11/2026', 'Close Balance', '', '', '', '', '', '64.75'],
+  ]);
+  expect(records).toMatchObject([
+    { kind: 'transfer', gross: 100, fee: 2, type: 'DEPOSIT' },
+    { kind: 'trade', ticker: 'GWCS', shares: 4, feeOverride: 1.25 },
+  ]);
+});
