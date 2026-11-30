@@ -150,3 +150,36 @@ test('browser origin configuration rejects wildcards and non-origin URLs', () =>
     assert.throws(() => createBackendServer({ browserOrigins }), /BROWSER_ORIGINS/);
   }
 });
+
+test('account summary logs only fixed operational fields', async (t) => {
+  const entries = [];
+  const server = createBackendServer({
+    logRequest: (entry) => entries.push(entry),
+    async getAccountSummary(token) {
+      if (token === 'failed-token') throw new Error('private provider details');
+      return { owner: 'private-owner', totalsByCurrency: { QAR: 123.45 } };
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+
+  const health = await fetch(origin + '/api/v1/health');
+  await health.json();
+  assert.deepEqual(entries, []);
+
+  const url = origin + '/api/v1/account-summary?uid=private-query';
+  for (const [token, status] of [['private-token', 200], [null, 401], ['failed-token', 503]]) {
+    const headers = token ? { authorization: 'Bearer ' + token } : {};
+    const response = await fetch(url, { headers });
+    assert.equal(response.status, status);
+    await response.json();
+  }
+  assert.deepEqual(entries.map(({ status }) => status), [200, 401, 503]);
+  for (const entry of entries) {
+    assert.deepEqual(Object.keys(entry).sort(), ['durationMs', 'event', 'status']);
+    assert.equal(entry.event, 'account_summary_request');
+    assert.ok(Number.isInteger(entry.durationMs) && entry.durationMs >= 0);
+  }
+});

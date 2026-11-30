@@ -95,11 +95,21 @@ function applyAccountSummaryCors(request, response, allowedOrigins) {
   return true;
 }
 
-export function createBackendServer({ getAccountSummary, browserOrigins } = {}) {
+export function createBackendServer({ getAccountSummary, browserOrigins, logRequest } = {}) {
   const allowedOrigins = new Set(parseBrowserOrigins(browserOrigins));
   return createServer((request, response) => {
     const path = request.url.split('?', 1)[0];
     if (path === accountSummaryPath && getAccountSummary) {
+      if (logRequest) {
+        const started = performance.now();
+        response.once('finish', () => {
+          logRequest({
+            event: 'account_summary_request',
+            status: response.statusCode,
+            durationMs: Math.round(performance.now() - started),
+          });
+        });
+      }
       if (applyAccountSummaryCors(request, response, allowedOrigins)) return;
       void sendAccountSummary(request, response, getAccountSummary);
       return;
@@ -126,7 +136,10 @@ if (import.meta.main) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
 
-  const server = createBackendServer({ browserOrigins: process.env.BROWSER_ORIGINS });
+  const server = createBackendServer({
+    browserOrigins: process.env.BROWSER_ORIGINS,
+    logRequest: (event) => console.info(JSON.stringify(event)),
+  });
   server.listen(port, () => console.info(`Wealth Crescent backend listening on port ${port}`));
   process.once('SIGTERM', () => server.close());
   process.once('SIGINT', () => server.close());
