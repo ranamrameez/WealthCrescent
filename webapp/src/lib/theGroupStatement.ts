@@ -1,5 +1,7 @@
 import { readTabularXlsx } from './tabularXlsx';
 import { parseCSV } from './csv';
+import { parseDateInput, type DateFormat } from './format';
+import { mappedStatementDate, readStatementImportFile } from './statementImportFile';
 import type { Transaction, Transfer, Adjustment } from '../types/workbook';
 import { QSE_TICKER_NAMES } from './stockData/qseSeed';
 
@@ -39,6 +41,41 @@ function stockResolver(catalog: Record<string, string>) {
 type StatementTrade = Extract<StatementRecord, { kind: 'trade' }>;
 interface StatementConflict { existing: StatementRecord[]; message: string; }
 interface StatementOptions { tickerNames?: Record<string, string>; reviewTrades?: boolean; exactTradeRows?: boolean; }
+export const THE_GROUP_FIELDS = ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount'] as const;
+export type TheGroupField = typeof THE_GROUP_FIELDS[number];
+export const findTheGroupHeader = (table: string[][]) => table.findIndex(row =>
+  THE_GROUP_FIELDS.every((field, index) => row[index]?.trim().toLowerCase() === field.toLowerCase()));
+
+export async function readTheGroupImportTable(file: File): Promise<string[][]> {
+  if (/\.pdf$/i.test(file.name)) {
+    const { readPdfTextPages } = await import('./bankStatementPdf');
+    const { extractStatementPdfTable, extractMappablePdfTable } = await import('./statementPdfTable');
+    const pages = await readPdfTextPages(file);
+    try { return extractStatementPdfTable(pages, 'qse'); }
+    catch { return extractMappablePdfTable(pages); }
+  }
+  return readStatementImportFile(file, { preserveHeaders: true, deferWorkbookDates: true });
+}
+
+export function mapTheGroupColumns(table: string[][], headerIndex: number, columns: Partial<Record<TheGroupField, number>>, dateFormat: DateFormat): string[][] {
+  const assigned = Object.values(columns);
+  if (['Date', 'Type', 'Amount'].some(field => columns[field as TheGroupField] === undefined) || new Set(assigned).size !== assigned.length) {
+    throw new Error('Choose different columns for Date, Type and Amount, plus Count, Unit and Price for trades.');
+  }
+  return [
+    ...table.slice(0, headerIndex).map(() => []),
+    [...THE_GROUP_FIELDS, ...(table[headerIndex].some(cell => /^due balance$/i.test(cell.trim())) ? ['Due Balance'] : [])],
+    ...table.slice(headerIndex + 1).map(row => THE_GROUP_FIELDS.map(field => {
+      const index = columns[field];
+      if (index === undefined) return '';
+      const original = row[index]?.trim() ?? '';
+      if (field !== 'Date' || !original) return original;
+      const iso = parseDateInput(mappedStatementDate(row, index), dateFormat);
+      return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : original === "ⓘ" ? original : `Unrecognized date: ${original}`;
+    })),
+  ];
+}
+
 export function readStatementXlsx(bytes: Uint8Array): string[][] {
   const workbook = readTabularXlsx(bytes);
   const rows = workbook.sheets[0]?.rows ?? [];
@@ -62,9 +99,12 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
   if (header < 0) throw new Error('Expected The Group Cash statement columns: Date, Type, Count, Unit, Price, Amount.');
   const records: StatementRecord[] = [];
   const unreadableDateRows: number[] = [];
+  const itemizedCash = table[header].some(cell => /^due balance$/i.test(cell.trim()));
+  const attachedFeeRows = new Set<number>();
 
   const numeric = (value: string | undefined) => value?.trim() ? Number(value.replace(/,/g, '')) : NaN;
   for (const [index, row] of table.slice(header + 1).entries()) {
+    if (attachedFeeRows.has(index)) continue;
     const dateCell = row[0]?.trim();
     if (!dateCell || dateCell === 'ⓘ') continue;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateCell);
@@ -76,6 +116,18 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
     const parsedDate = new Date(date);
     if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) throw new Error(`Statement row ${header + index + 2}: invalid date.`);
     const type = row[1]?.trim().toLowerCase();
+    if (type === 'open balance' || type === 'close balance') continue;
+    if (type === 'commission') {
+      const prior = table[header + index];
+      const trade = records.at(-1);
+      const amount = numeric(row[5]);
+      if (!trade || trade.kind !== 'trade' || prior?.[0]?.trim() !== dateCell ||
+          !['buy', 'sell'].includes(prior[1]?.trim().toLowerCase()) || !Number.isFinite(amount) || amount > 0) {
+        throw new Error(`Statement row ${header + index + 2}: commission must follow a same-day trade and have a valid charge amount.`);
+      }
+      trade.feeOverride = Math.abs(amount);
+      continue;
+    }
     if (type === 'trading reward') {
       const amount = numeric(row[5]);
       if (!row[5]?.trim() || !Number.isFinite(amount) || amount < 0) throw new Error(`Invalid reward on ${date}.`);
@@ -98,8 +150,15 @@ export function parseTheGroupStatement(table: string[][], existing: StatementRec
       const grossRow = details.find(detail => detail[1]?.trim().toLowerCase() === type);
       const feeRow = details.find(detail => detail !== grossRow && detail[1]?.trim().toLowerCase() === 'electronic transfer');
       const net = numeric(row[5]);
+      const next = table[header + index + 2];
+      const nextAmount = numeric(next?.[5]);
+      // The itemized export lists gross movement and its charge as dated rows.
+      const itemizedFee = itemizedCash && !details.length &&
+        (type === 'swift tr. from' || type === 'acc. transfer') &&
+        next?.[0]?.trim() === dateCell && next[1]?.trim().toLowerCase() === 'electronic transfer' && nextAmount < 0;
+      if (itemizedFee) attachedFeeRows.add(index + 1);
       const gross = Math.abs(grossRow ? numeric(grossRow[5]) : net);
-      const fee = feeRow ? Math.abs(numeric(feeRow[5])) : grossRow ? Math.abs(net - numeric(grossRow[5])) : 0;
+      const fee = itemizedFee ? -nextAmount : feeRow ? Math.abs(numeric(feeRow[5])) : grossRow ? Math.abs(net - numeric(grossRow[5])) : 0;
       const direction = (grossRow ? numeric(grossRow[5]) : net) < 0 ? 'WITHDRAWAL' : 'DEPOSIT';
       if (!row[5]?.trim() || !Number.isFinite(net) || !Number.isFinite(gross) || gross <= 0 || !Number.isFinite(fee) || fee > gross) {
         throw new Error(`Invalid transfer amounts on ${date}.`);

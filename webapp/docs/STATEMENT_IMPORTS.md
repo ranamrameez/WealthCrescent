@@ -36,3 +36,7 @@ Native checkbox inputs also use the active theme accent and a visible keyboard f
 The shared checkbox styles were checked in Chromium at 390 px and 1,280 px across
 all nine themes in light and dark mode, including keyboard selection, focus,
 disabled appearance, and the native mixed state.
+
+## 2026-11-30 — The Group export layout changes
+
+Open **Import QSE statement** on the dashboard or **Import The Group statement** from the Cash ledger or Trade list. Choose or drop a file. Review the header row, source date format, and columns for every file, including recognized layouts. Date, Type and Amount are required. Include Count, Unit and Price for trades. Review the mapped results, then choose the records to import. You can return to the mapping from the review. Mappings that differ from the recognized layout support selective import. Use a recognized complete export to review removals. Itemized trade commissions and same-day cash transfer charges appear in the review. Opening and closing balance rows are informational. Supported event names and QSE reward precision rules apply to both flows.

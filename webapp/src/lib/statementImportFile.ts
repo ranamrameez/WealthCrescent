@@ -63,7 +63,7 @@ export function mappedStatementDate(row: string[], index: number): string {
   return new Date(epoch + serial * 86_400_000).toISOString().slice(0, 10);
 }
 
-export async function readStatementImportFile(file: File, { preserveHeaders = false } = {}): Promise<string[][]> {
+export async function readStatementImportFile(file: File, { preserveHeaders = false, deferWorkbookDates = false } = {}): Promise<string[][]> {
   if (file.size > 10_000_000) throw new Error('Statement is too large (maximum 10 MB).');
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
   let rows: string[][];
@@ -90,7 +90,7 @@ export async function readStatementImportFile(file: File, { preserveHeaders = fa
       if (populated.length !== 1) throw new Error('Save the statement worksheet as its own workbook or CSV and try again.');
       rows = populated[0].rows.filter(row => row.some(cell => cell.trim()));
       for (const row of rows.slice(1)) workbookDateSystems.set(row, dateSystem);
-      if (preserveHeaders) {
+      if (preserveHeaders && !deferWorkbookDates) {
         const dateHeader = suggestStatementColumn(rows[0], 'date');
         if (dateHeader) {
           const index = rows[0].indexOf(dateHeader);

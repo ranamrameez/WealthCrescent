@@ -1,8 +1,6 @@
+import { QuickImportDialog } from './QseDashboardQuickImport';
 import { readStatementImportFile, STATEMENT_FILE_ACCEPT } from '../../../lib/statementImportFile';
-import { QseStatementTradeReview } from './QseStatementTradeReview';
-import { prepareQseStatementTradeReview, type QseStatementTradePreview } from '../../../services/finance/qseStatementImportService';
 import type { TableCardDateSort } from '../../../components/tableSortContext';
-import { readStatementXlsx } from '../../../lib/theGroupStatement';
 import { TransactionEntryModal } from '../../../components/TransactionEntryModal';
 import { TableCard } from '../../../components/TableCard';
 import type { SectionCardProps } from '../../../components/StandardPageSections';
@@ -86,7 +84,8 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   const workbook = useWorkbookStore(s => s.workbook);
   const ensureSignedIn = useEnsureSignedIn();
   const inputId = useId();
-  const [statementReview, setStatementReview] = useState<QseStatementTradePreview | null>(null);
+  const [brokerImportOpen, setBrokerImportOpen] = useState(false);
+  const [initialStatementFile, setInitialStatementFile] = useState<File>();
   const [storedEditing, setEditing] = useState<{ rows: Row[]; owner?: string; single?: boolean } | null>(null);
   const [dismissedRequest, setDismissedRequest] = useState<Row | null>(null);
   const requestSnapshot = useMemo(() => editRequest ? { rows: [structuredClone(editRequest)], owner: getCurrentUser()?.uid, single: true } : null, [editRequest]);
@@ -125,17 +124,20 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   };
   const importFile = async (file: File) => {
     try {
-      const requestedOwner = getCurrentUser()?.uid;
+      const originalOwner = getCurrentUser()?.uid;
       const current = recordsFor(kind);
       const brokerId = useWorkbookStore.getState().workbook.activeBrokerId;
       const xlsx = /\.xls[xm]$/i.test(file.name);
       const pdf = /\.pdf$/i.test(file.name);
-      const table = pdf ? await (await import('../../../lib/statementPdfTable')).readStatementPdfTable(file, 'qse') : xlsx ? readStatementXlsx(new Uint8Array(await file.arrayBuffer())) : await readStatementImportFile(file, { preserveHeaders: true });
+      const table = pdf || xlsx ? [] : await readStatementImportFile(file, { preserveHeaders: true });
       const isStatement = pdf || xlsx || table.some(row => row[0]?.trim().toLowerCase() === 'date' && row[1]?.trim().toLowerCase() === 'type' && row[2]?.trim().toLowerCase() === 'count');
       if (isStatement) {
         if (kind !== 'ledger' && kind !== 'transactions') throw new Error('Import The Group statements from Cash ledger or Trade list.');
-        const preview = await prepareQseStatementTradeReview(table, file.name, tickerNames, { owner: requestedOwner, brokerId }, ensureSignedIn);
-        if (preview) setStatementReview(preview);
+        if (getCurrentUser()?.uid !== originalOwner || useWorkbookStore.getState().workbook.activeBrokerId !== brokerId) {
+          throw new Error('The account or broker changed. Open the statement again.');
+        }
+        setInitialStatementFile(file);
+        setBrokerImportOpen(true);
         return;
       }
       const [headers, ...data] = table;
@@ -212,7 +214,7 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   };
   const actions: StandardCardAction[] = [
     { label: 'Import CSV', onClick: () => (document.getElementById(inputId) as HTMLInputElement | null)?.click() },
-    ...(['ledger', 'transactions'].includes(kind) ? [{ label: 'Import The Group statement', onClick: () => (document.getElementById(inputId) as HTMLInputElement | null)?.click() }] : []),
+    ...(['ledger', 'transactions'].includes(kind) ? [{ label: 'Import The Group statement', onClick: () => { setInitialStatementFile(undefined); setBrokerImportOpen(true); } }] : []),
     { label: 'Export filtered', onClick: () => exportRows(rows, 'filtered'), disabled: !rows.length },
     { label: 'Export all', onClick: () => exportRows(allRows, 'all'), disabled: !allRows.length },
     { label: 'Batch edit', onClick: () => setEditing({ rows: structuredClone(rows) as Row[], owner: getCurrentUser()?.uid }) },
@@ -221,7 +223,7 @@ export function QseRecordActions({ kind, rows, allRecords, modifying, onModify, 
   const header = { actions, summary: <SummaryChip label="Filtered" value={rows.length} />, headerEnd: modifying ? <IconButton label="Hide modification options" icon={<XIcon size={13} />} align="right" onClick={onModify} /> : null };
   return <>{render ? render(header) : <div className="section-toolbar">{header.summary}<CardActionMenu actions={actions} /></div>}
   <input id={inputId} type="file" accept={STATEMENT_FILE_ACCEPT} hidden onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFile(file); }} />
-  {statementReview && <QseStatementTradeReview preview={statementReview} onClose={() => setStatementReview(null)} />}
+  {brokerImportOpen && <QuickImportDialog tickerNames={tickerNames} initialFile={initialStatementFile} onClose={() => { setBrokerImportOpen(false); setInitialStatementFile(undefined); }} />}
   {editing && transferEdit && <TransactionEntryModal editTransfer={{ module: 'qse', record: Object.fromEntries(Object.entries(editing.rows[0]).filter(([key]) => key !== 'kind')) as unknown as Transfer }} onClose={closeEditor} />}
   {editing && !transferEdit && <BatchEditGrid title={`${editing.single ? 'Edit' : 'Batch edit'} QSE ${kind}`} description="Use the row arrows in the transaction tables to change the shared same-day sequence. Dates remain unchanged. Linked transfers must be edited individually." rows={editing.rows} columns={columns} getRowId={row => row.id} getRowDate={row => row.date} createRow={editing.single ? undefined : createRow} validateRow={row => validateQseRow(kind, row)} rowReadOnly={editing.single ? undefined : locked} onClose={closeEditor} onSave={async (changes, mutations) => {
     if (!(await ensureSignedIn('Sign in to save changes.'))) throw new Error('Sign in is required.');
