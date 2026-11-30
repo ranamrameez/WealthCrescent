@@ -86,7 +86,7 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
  * import needs `assignSeqForEntities`, not the single-record path above. */
 export function addCreditCardTransactions(txs: CreditCardTransaction[]) {
   const state = useCreditCardWorkbookStore.getState();
-  const withFields = txs.map(withDerivedFields);
+  const withFields = txs.map(withCreditCardTransactionTimestamp);
   const withSeq = assignSeqForEntities(state.workbook.transactions, withFields, (t) => t.cardId);
   state.setWorkbook({ ...state.workbook, transactions: [...state.workbook.transactions, ...withSeq] });
 }
