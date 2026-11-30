@@ -14,18 +14,17 @@ import { useQSEStockData } from '../hooks/useQSEStockData';
 import { QseStatementTradeReviewContent } from './QseStatementTradeReview';
 
 export function QseDashboardQuickImport() {
+  const { tickerNames } = useQSEStockData();
   const [open, setOpen] = useState(false);
   return <>
     <StandardButton type="button" tone="secondary" size="small" onClick={() => setOpen(true)}>
       Import QSE statement
     </StandardButton>
-    {open && <QuickImportDialog onClose={() => setOpen(false)} />}
+    {open && <QuickImportDialog tickerNames={tickerNames} onClose={() => setOpen(false)} />}
   </>;
 }
 
-export function QuickImportDialog({ onClose, initialFile, tickerNames: suppliedTickers }: { onClose: () => void; initialFile?: File; tickerNames?: Record<string, string> }) {
-  const { tickerNames: catalog } = useQSEStockData();
-  const tickerNames = suppliedTickers ?? catalog;
+export function QuickImportDialog({ onClose, initialFile, tickerNames }: { onClose: () => void; initialFile?: File; tickerNames: Record<string, string> }) {
   const ensureSignedIn = useEnsureSignedIn();
   const brokerName = useWorkbookStore(({ workbook }) =>
     workbook.brokerProfiles.find(broker => broker.id === workbook.activeBrokerId)?.name ?? 'Active QSE broker',

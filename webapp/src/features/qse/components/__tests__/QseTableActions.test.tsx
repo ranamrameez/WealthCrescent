@@ -23,6 +23,10 @@ afterEach(cleanup);
 function show() {
   return render(<QseRecordActions kind="transactions" rows={[useWorkbookStore.getState().workbook.transactions[0]]} modifying={false} onModify={() => {}} />);
 }
+async function confirmColumnsAndReview() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Review mapped statement' }));
+  return screen.findByRole('dialog', { name: 'Review The Group statement' });
+}
 function batch() { fireEvent.click(screen.getByRole('button', { name: 'Card options' })); fireEvent.click(screen.getByText('Batch edit')); }
 it('edits only the filtered records and retains trade metadata', async () => {
   show(); batch();
@@ -167,18 +171,18 @@ it('updates correction CSV IDs in place, adds one sale, and remains idempotent',
 });
 it('reviews rounded Excel figures before importing selected trades and lets the user cancel', async () => {
   const { container } = show();
-  const bytes = zipSync({ 'xl/worksheets/sheet1.xml': strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="inlineStr"><is><t>Type</t></is></c><c r="C1" t="inlineStr"><is><t>Count</t></is></c></row><row><c r="A2" t="inlineStr"><is><t>15/10/2026</t></is></c><c r="B2" t="inlineStr"><is><t>Buy</t></is></c><c r="C2"><v>1</v></c><c r="D2" t="inlineStr"><is><t>Qatar Fuel</t></is></c><c r="E2"><v>12.24</v></c></row></sheetData></worksheet>') });
+  const bytes = zipSync({ 'xl/worksheets/sheet1.xml': strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="inlineStr"><is><t>Type</t></is></c><c r="C1" t="inlineStr"><is><t>Count</t></is></c><c r="D1" t="inlineStr"><is><t>Unit</t></is></c><c r="E1" t="inlineStr"><is><t>Price</t></is></c><c r="F1" t="inlineStr"><is><t>Amount</t></is></c></row><row><c r="A2" t="inlineStr"><is><t>15/10/2026</t></is></c><c r="B2" t="inlineStr"><is><t>Buy</t></is></c><c r="C2"><v>1</v></c><c r="D2" t="inlineStr"><is><t>Qatar Fuel</t></is></c><c r="E2"><v>12.24</v></c></row></sheetData></worksheet>') });
   const file = new File([], 'statement.xlsx');
   Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
   const input = container.querySelector('input[type=file]')!;
   fireEvent.change(input, { target: { files: [file] } });
-  const review = await screen.findByRole('dialog', { name: 'Review The Group statement' });
+  const review = await confirmColumnsAndReview();
   expect(within(review).getByText(/rounds cash amounts/)).toBeVisible();
   expect(within(review).getByRole('button', { name: 'Import selected records (0)' })).toBeDisabled();
   fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
   expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(2);
   fireEvent.change(input, { target: { files: [file] } });
-  const reopened = await screen.findByRole('dialog', { name: 'Review The Group statement' });
+  const reopened = await confirmColumnsAndReview();
   fireEvent.click(within(reopened).getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(within(reopened).getByRole('button', { name: 'Import selected records (1)' }));
   expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(3);
@@ -202,7 +206,7 @@ it('reviews ledger mismatches, imports new cash events, and keeps precise matche
   ])});
   const input = container.querySelector('input[type=file]')!;
   fireEvent.change(input,{target:{files:[file]}});
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   fireEvent.change(review.getByLabelText('Show records'), { target: { value: 'mismatches' } });
   const reward = within(review.getByRole('region', { name: /Trading reward 2026-11-01/ }));
   expect(reward.getByText('0.34')).toBeVisible();
@@ -220,7 +224,7 @@ it('reviews ledger mismatches, imports new cash events, and keeps precise matche
   expect(after.adjustments).toMatchObject([{ id: 'reward', amount: 0.34 }, { amount: 0 }]);
   expect(after.transfers).toMatchObject([{ type: 'WITHDRAWAL', gross: 5100, fee: 10 }]);
   fireEvent.change(input, { target: { files: [file] } });
-  const repeated = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const repeated = within(await confirmColumnsAndReview());
   expect(repeated.getByRole('button', { name: 'Select all new records' })).toBeDisabled();
   expect(useWorkbookStore.getState().workbook).toBe(after);
 });
@@ -236,7 +240,7 @@ it('lets the user compare and select matched and new trades, retaining existing 
     ['03/10/2026', 'Buy', 4, 'Qatar German Med', 4, -16],
   ]) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   const buy = within(review.getByRole('region', { name: /QNBK 2026-10-01/ }));
   expect(buy.getByText('Existing')).toBeVisible();
   expect(buy.getByText('Statement')).toBeVisible();
@@ -261,7 +265,7 @@ it('rejects an import if the broker ledger changes after review', async () => {
     ['03/10/2026', 'Buy', 4, 'GWC', 8, -32],
   ]) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   useWorkbookStore.getState().updateTransaction(0, { price: 11 });
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (1)' }));
@@ -283,7 +287,7 @@ it('inserts a selected same-day addition before its existing statement anchor wi
   ]) });
   const input = container.querySelector('input[type=file]')!;
   fireEvent.change(input, { target: { files: [file] } });
-  const dialog = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const dialog = within(await confirmColumnsAndReview());
   fireEvent.click(dialog.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Import selected records (1)' }));
   const result = useWorkbookStore.getState().workbook;
@@ -292,7 +296,7 @@ it('inserts a selected same-day addition before its existing statement anchor wi
   expect(result.transactions.find(row => row.id === 'sell')?.accountingOrder).toBe(2);
   expect(result.adjustments[0]).toMatchObject({ id: 'reward', amount: 0.34, accountingOrder: 3 });
   fireEvent.change(input, { target: { files: [file] } });
-  const repeated = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const repeated = within(await confirmColumnsAndReview());
   expect(repeated.getByRole('button', { name: 'Select all new records' })).toBeDisabled();
   expect(repeated.getByRole('button', { name: 'Import selected records (0)' })).toBeDisabled();
   expect(useWorkbookStore.getState().workbook).toBe(result);
@@ -311,7 +315,7 @@ it('keeps finer transfer gross when applying a conflicting statement fee', async
     ['','Electronic Transfer','','','',-10],
   ]) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   fireEvent.click(review.getByRole('checkbox', { name: 'Use statement values for this match' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (1)' }));
   expect(useWorkbookStore.getState().workbook.transfers).toMatchObject([{ id: 'transfer', gross: 5100.42, fee: 10 }]);
@@ -331,7 +335,7 @@ it('reconciles only a confirmed complete range and preserves consecutive identic
   ]) });
   const { container } = show();
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   fireEvent.change(review.getByLabelText('Statement start'), { target: { value: '2026-11-01' } });
   fireEvent.change(review.getByLabelText('Statement end'), { target: { value: '2026-11-29' } });
   fireEvent.click(review.getByRole('button', { name: 'Review complete range' }));
@@ -353,12 +357,12 @@ it('flags malformed statement dates before allowing any complete-range removals'
   Object.defineProperty(file, 'text', { value: async () => toCSV([
     ['Date', 'Type', 'Count', 'Unit', 'Price', 'Amount'],
     ['11/11/2026', 'Buy', 20, 'QIB', 21.75, -437],
-    ['2026-11-12', 'Buy', 20, 'QIB', 21.75, -437],
+    ['2026-11-31', 'Buy', 20, 'QIB', 21.75, -437],
     ['Total'],
   ]) });
   const { container } = show();
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  const review = within(await screen.findByRole('dialog', { name: 'Review The Group statement' }));
+  const review = within(await confirmColumnsAndReview());
   expect(review.getByText(/Check statement rows 3\./)).toBeVisible();
   expect(review.queryByRole('button', { name: 'Review complete range' })).toBeNull();
   expect(review.getByRole('button', { name: 'Import selected records (0)' })).toBeVisible();
