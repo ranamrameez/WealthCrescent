@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { cashCurrencyLocation, listCashCurrencies } from '../../../lib/cashCurrencyNavigation';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { useTablePagination } from '../../../hooks/useTablePagination';
@@ -677,7 +677,7 @@ function ImportTab() {
   const mapRow = (r: string[]) => {
     const rawAmount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);
     return {
-      date: (r[colIndex(dateCol)] ?? '').trim(),
+      date: mappedStatementDate(r, colIndex(dateCol)),
       isDeposit: rawAmount >= 0,
       amount: Math.abs(rawAmount),
       // Free-text from the CSV, resolved to a real `categoryID` by the

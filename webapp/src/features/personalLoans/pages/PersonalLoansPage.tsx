@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { useUrlEntitySelection } from '../../../hooks/useUrlEntitySelection';
 import { useTablePagination } from '../../../hooks/useTablePagination';
 import { RecordRow } from '../../../components/RecordRow';
@@ -524,7 +524,7 @@ function ImportRepaymentsSection({ loan, onClose }: { loan: PersonalLoan; onClos
 
   const colIndex = (col: string) => headers.indexOf(col);
   const mapRow = (r: string[]) => ({
-    date: (r[colIndex(dateCol)] ?? '').trim(),
+    date: mappedStatementDate(r, colIndex(dateCol)),
     amount: Math.abs(Number(r[colIndex(amountCol)] ?? 0)),
   });
   const mappedPreview = rows.slice(0, 5).map(mapRow);

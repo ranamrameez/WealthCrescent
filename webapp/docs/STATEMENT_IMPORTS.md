@@ -9,7 +9,7 @@ The selected account, cash currency, loan, or property owns the import. Open its
 | Scanned PDFs and arbitrary document layouts | Pending OCR and layout review |
 | Multiple tables or worksheets with data, legacy XLS, ODS, and additional modules | Pending table selection, readers, and module adapters |
 
-Files are read in the browser. Credit-card imports require an explicit transaction type per row. Use a source with column headers. Excel numeric dates are converted for a uniquely recognized date header using the workbook's date system. For other date columns, export dates as YYYY-MM-DD text. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
+Files are read in the browser. Credit-card imports require an explicit transaction type per row. Use a source with column headers. For manually mapped imports, Excel serial dates are decoded from the selected date column using the workbook’s date system. Broker-specific formats use their own date handling. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
 
 In Transfers, choose an active bank account. If its history has a repeated eligible bank-to-bank route, the form offers a repeat-transfer button. The suggestion ranks by use count and breaks ties by last transaction date. Choosing it fills the counterpart, direction, available category, and FX source label from the route's latest transaction. Accounts, categories, and source remain editable. Enter current amounts before saving. For example, a previously saved QIB-to-UBL route can suggest Doha Exchange if that was the prior FX source. Suggestions are computed from existing transfers in the browser.
 

@@ -1,5 +1,6 @@
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from 'vitest';
-import { readStatementImportFile, statementColumnLabel, suggestStatementColumn } from '../statementImportFile';
+import { mappedStatementDate, readStatementImportFile, statementColumnLabel, suggestStatementColumn } from '../statementImportFile';
 
 describe('shared statement intake', () => {
   it('preserves quoted delimiters and maps reordered headers by name', async () => {
@@ -39,4 +40,17 @@ it('keeps every source column available when no field matches', async () => {
   expect(headers.map((column, index) => statementColumnLabel(column, index, rows))).toEqual([
     'Booked — 2026-11-26', 'Narrative — Grocery', 'Movement — -12.35',
   ]);
+});
+
+it('decodes a serial date only from the chosen workbook column', async () => {
+  const bytes = zipSync({
+    'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData>' +
+      '<row><c r="A1" t="inlineStr"><is><t>Booked</t></is></c><c r="B1" t="inlineStr"><is><t>Date</t></is></c></row>' +
+      '<row><c r="A2"><v>2</v></c><c r="B2"><v>60</v></c></row></sheetData></worksheet>'),
+  });
+  const [headers, row] = await readStatementImportFile(new File([Uint8Array.from(bytes)], 'manual.xlsx'));
+  expect(suggestStatementColumn(headers, 'date')).toBe('Date');
+  expect(mappedStatementDate(row, headers.indexOf('Date'))).toBe('');
+  expect(mappedStatementDate(row, headers.indexOf('Booked'))).toBe('1900-01-02');
+  expect(row).toEqual(['2', '60']);
 });

@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { saveLegacyBankBudget } from '../../../services/finance/bankService';
 import { bankTransactionMatchesFilters as transactionMatchesFilters } from '../../../services/finance/bankService';
@@ -1448,7 +1448,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   };
 
   const mappedRows = useMemo(() => rows.map((r, index) => {
-    const rawDate = (r[colIndex(dateCol)] ?? '').trim();
+    const rawDate = mappedStatementDate(r, colIndex(dateCol));
     const date = parseImportedDate(rawDate);
     const description = (r[colIndex(descCol)] ?? '').trim();
     const amount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);

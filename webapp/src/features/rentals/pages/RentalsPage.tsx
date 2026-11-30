@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { useTablePagination } from '../../../hooks/useTablePagination';
 import { RecordRow } from '../../../components/RecordRow';
 import { TableCard } from '../../../components/TableCard';
@@ -950,7 +950,7 @@ function ImportTab() {
   const mapRow = (r: string[]) => {
     const rawAmount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);
     return {
-      date: (r[colIndex(dateCol)] ?? '').trim(),
+      date: mappedStatementDate(r, colIndex(dateCol)),
       isDeposit: rawAmount >= 0,
       amount: Math.abs(rawAmount),
       category: categoryCol ? (r[colIndex(categoryCol)] ?? '').trim() || undefined : undefined,

@@ -49,6 +49,20 @@ function readJson(text: string): string[][] {
   }))];
 }
 
+type ExcelDateSystem = '1900' | '1904';
+const workbookDateSystems = new WeakMap<string[], ExcelDateSystem>();
+
+/** Decode a numeric workbook date only after the user chooses its column. */
+export function mappedStatementDate(row: string[], index: number): string {
+  const value = (row[index] ?? '').trim();
+  const system = workbookDateSystems.get(row);
+  if (!system || !/^\d+(?:\.\d+)?$/.test(value)) return value;
+  const serial = Math.floor(Number(value));
+  if (serial < (system === '1904' ? 0 : 1) || serial > 2_957_000 || (system === '1900' && serial === 60)) return '';
+  const epoch = system === '1904' ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
+  return new Date(epoch + serial * 86_400_000).toISOString().slice(0, 10);
+}
+
 export async function readStatementImportFile(file: File, { preserveHeaders = false } = {}): Promise<string[][]> {
   if (file.size > 10_000_000) throw new Error('Statement is too large (maximum 10 MB).');
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
@@ -75,17 +89,17 @@ export async function readStatementImportFile(file: File, { preserveHeaders = fa
       const populated = sheets.filter(sheet => sheet.rows.filter(row => row.some(cell => cell.trim())).length > 1);
       if (populated.length !== 1) throw new Error('Save the statement worksheet as its own workbook or CSV and try again.');
       rows = populated[0].rows.filter(row => row.some(cell => cell.trim()));
-      const dateHeader = suggestStatementColumn(rows[0], 'date');
-      const dateIndex = dateHeader ? rows[0].indexOf(dateHeader) : -1;
-      for (const row of rows.slice(1)) {
-        const value = row[dateIndex]?.trim();
-        if (!value || !/^\d+(?:\.\d+)?$/.test(value)) continue;
-        const serial = Math.floor(Number(value));
-        if (serial < (dateSystem === '1904' ? 0 : 1) || serial > 2_957_000 || (dateSystem === '1900' && serial === 60)) {
-          throw new Error('A workbook date is invalid. Format the date column as YYYY-MM-DD text and try again.');
+      for (const row of rows.slice(1)) workbookDateSystems.set(row, dateSystem);
+      if (preserveHeaders) {
+        const dateHeader = suggestStatementColumn(rows[0], 'date');
+        if (dateHeader) {
+          const index = rows[0].indexOf(dateHeader);
+          for (const row of rows.slice(1)) {
+            const date = mappedStatementDate(row, index);
+            if (!date && row[index]?.trim()) throw new Error('A workbook date is invalid. Format the date column as YYYY-MM-DD text and try again.');
+            if (date) row[index] = date;
+          }
         }
-        const epoch = dateSystem === '1904' ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, serial < 60 ? 31 : 30);
-        row[dateIndex] = new Date(epoch + serial * 86_400_000).toISOString().slice(0, 10);
       }
       break;
     }
