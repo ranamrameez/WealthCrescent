@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { extractStatementPdfTable, type StatementPdfLayout } from '../statementPdfTable';
+import { extractMappablePdfTable, extractStatementPdfTable, type StatementPdfLayout } from '../statementPdfTable';
 
 const page = (rows: string[][]) => rows.flatMap((row, i) => row.map((text, j) => ({ text, x: j * 100, y: 800 - i * 18 })));
 
@@ -18,4 +18,19 @@ it('rejects missing or changed layouts instead of returning a partial table', ()
   expect(() => extractStatementPdfTable([first, []], 'psx')).toThrow(/Each PDF page/);
   const next = page([['Date', 'Description', 'Credit', 'Debit'], ['2026-11-14', 'Fund transfer', '200', '']]);
   expect(() => extractStatementPdfTable([first, next], 'psx')).toThrow(/layout changes/);
+});
+
+it('retains unfamiliar and partially recognized headings for manual mapping', () => {
+  const headings = ['Value Day', 'Reference Text', 'Amount', 'Ledger Total'];
+  const first = ['26/11/2026', 'Grocery', '-12.35', '87.65'];
+  const second = ['27/11/2026', 'Deposit', '100', '187.65'];
+  expect(extractMappablePdfTable([
+    page([['Account statement'], headings, first]),
+    page([headings, second, ['Page 2 of 2']]),
+  ])).toEqual([headings, first, second]);
+});
+
+it('does not silently omit pages missing the unfamiliar table', () => {
+  const first = page([['Booked', 'Narrative', 'Movement'], ['2026-11-26', 'Grocery', '-12.35']]);
+  expect(() => extractMappablePdfTable([first, []])).toThrow(/same column headings/);
 });

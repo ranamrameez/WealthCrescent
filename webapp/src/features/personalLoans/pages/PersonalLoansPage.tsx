@@ -1,4 +1,4 @@
-import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { useUrlEntitySelection } from '../../../hooks/useUrlEntitySelection';
 import { useTablePagination } from '../../../hooks/useTablePagination';
 import { RecordRow } from '../../../components/RecordRow';
@@ -581,13 +581,13 @@ function ImportRepaymentsSection({ loan, onClose }: { loan: PersonalLoan; onClos
             <Field label="Date column" width={160}>
               <Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}>
                 <option value="">Select a column</option>
-                {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                {headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}
               </Select>
             </Field>
             <Field label="Amount column" width={160}>
               <Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}>
                 <option value="">Select a column</option>
-                {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                {headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}
               </Select>
             </Field>
           </div>

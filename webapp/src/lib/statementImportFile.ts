@@ -18,6 +18,11 @@ export function suggestStatementColumn(headers: string[], field: keyof typeof al
   return matches.length === 1 ? matches[0] : '';
 }
 
+export function statementColumnLabel(header: string, index: number, rows: string[][]): string {
+  const sample = rows.slice(0, 10).find(row => row[index]?.trim())?.[index]?.trim();
+  return sample ? `${header} — ${sample.length > 45 ? sample.slice(0, 45) + '…' : sample}` : header;
+}
+
 function readDelimited(text: string, extension: string): string[][] {
   if (extension === 'tsv') return parseCSV(text, '\t');
   const choices = [',', '\t', ';', '|'].map(delimiter => parseCSV(text, delimiter));
@@ -50,8 +55,18 @@ export async function readStatementImportFile(file: File, { preserveHeaders = fa
   let rows: string[][];
   switch (extension) {
     case 'pdf': {
-      const { readBankStatementPdf } = await import('./bankStatementPdf');
-      rows = await readBankStatementPdf(file);
+      const { parseBankPdfStatement, pdfStatementLines, readPdfTextPages } = await import('./bankStatementPdf');
+      const pages = await readPdfTextPages(file);
+      try {
+        rows = parseBankPdfStatement(pages.map(pdfStatementLines));
+      } catch (knownLayoutError) {
+        try {
+          const { extractMappablePdfTable } = await import('./statementPdfTable');
+          rows = extractMappablePdfTable(pages);
+        } catch {
+          throw knownLayoutError;
+        }
+      }
       break;
     }
     case 'xlsx':

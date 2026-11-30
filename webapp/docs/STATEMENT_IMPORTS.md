@@ -1,6 +1,6 @@
 # Statement imports and repeat transfers
 
-The selected account, cash currency, loan, or property owns the import. Open its import action, choose a file, review the suggested column mappings, change any selection, and confirm through the module's existing import screen. Recognized headers are suggestions. When two columns match the same field, select the right one yourself.
+The selected account, cash currency, loan, or property owns the import. Open its import action, choose a file, review the suggested column mappings, change any selection, and confirm through the module's existing import screen. Recognized headers are suggestions. If some or all fields are blank, choose the source columns manually using the sample values shown in the dropdowns. Bank, Cash, Personal Loans, Rentals and Credit Cards can also recover a single selectable-text PDF table with unfamiliar headings when the headings repeat across pages. Always review the resulting rows before confirming.
 
 | Import | Coverage |
 | --- | --- |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readStatementImportFile, suggestStatementColumn } from '../statementImportFile';
+import { readStatementImportFile, statementColumnLabel, suggestStatementColumn } from '../statementImportFile';
 
 describe('shared statement intake', () => {
   it('preserves quoted delimiters and maps reordered headers by name', async () => {
@@ -27,4 +27,16 @@ describe('shared statement intake', () => {
       ['date', 'amount', 'category'], ['2026-11-26', '12.35', ''], ['', '-2', 'Grocery'],
     ]);
   });
+});
+
+it('keeps every source column available when no field matches', async () => {
+  const [headers, ...rows] = await readStatementImportFile(new File([
+    'Booked,Narrative,Movement\n2026-11-26,Grocery,-12.35',
+  ], 'statement.csv'));
+  for (const field of ['date', 'description', 'amount'] as const) {
+    expect(suggestStatementColumn(headers, field)).toBe('');
+  }
+  expect(headers.map((column, index) => statementColumnLabel(column, index, rows))).toEqual([
+    'Booked — 2026-11-26', 'Narrative — Grocery', 'Movement — -12.35',
+  ]);
 });
