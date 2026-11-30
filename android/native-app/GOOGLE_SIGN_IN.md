@@ -35,3 +35,7 @@ Android Agent 1, November 29, 2026. The test APK reads `users/{uid}/cash/entries
 In a configured test APK, sign in, open Accounts, and choose **Add shared Cash entry**. Save a synthetic entry and check its amount, currency, date, direction, pending status and serial number in web Cash. Edit it on Android and confirm the existing ID and metadata are retained. The editor supports unlinked records and retains their currency on edit. Change the same workbook in web while the Android editor is open, then confirm Android rejects the stale save. Repeat with a denied write, slow connection, sign-out and account switch. Live acceptance is pending a configured test APK and approved test accounts.
 
 Android Agent 1, November 30, `android-native-ledgers-cloud-cash-details`. Port Cash note, time and timezone fields. Test creation, edit and clearing optional values against web Cash, preserving existing metadata.
+
+### Delete a shared Cash entry
+
+Android Agent 1, November 30. Port confirmed deletion of an unlinked Cash row. Verify the selected row disappears on both clients, other rows and metadata remain intact, and a stale or linked entry cannot be deleted by this action.
