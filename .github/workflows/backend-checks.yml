@@ -26,11 +26,14 @@ jobs:
       - run: npm test
       - name: Build container and verify its liveness
         run: |
-          docker build --tag wealthcrescent-backend .
+          docker build --tag wealthcrescent-backend --file Dockerfile ..
           container=$(docker run --detach --rm --read-only \
             --env PORT=8081 --publish 127.0.0.1:8081:8081 wealthcrescent-backend)
           trap 'docker logs "$container"; docker stop "$container" >/dev/null' EXIT
-          docker exec "$container" node -e 'if (process.getuid() === 0) process.exit(1)'
+          docker exec "$container" node --input-type=module -e '
+            import { calculateAccountSummaryValuation } from "./dist/account-summary-valuation.mjs";
+            if (process.getuid() === 0 || typeof calculateAccountSummaryValuation !== "function") process.exit(1);
+          '
           curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
             --retry 5 --retry-connrefused http://127.0.0.1:8081/api/v1/health \
             | jq -e '. == {"status":"ok"}'
