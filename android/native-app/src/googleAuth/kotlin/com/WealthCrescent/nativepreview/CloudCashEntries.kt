@@ -1,5 +1,9 @@
 package com.WealthCrescent.nativepreview
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +32,8 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
     var snapshot by remember(workbook, revision) { mutableStateOf<DataSnapshot?>(null) }
     var failed by remember(workbook, revision) { mutableStateOf(false) }
     var visibleCount by remember(workbook) { mutableIntStateOf(RECENT_ENTRY_LIMIT) }
+    var selectedCurrency by remember(workbook) { mutableStateOf<String?>(null) }
+    var currencyMenuOpen by remember(workbook) { mutableStateOf(false) }
     var editor by remember(workbook) { mutableStateOf<CloudCashEdit?>(null) }
 
     DisposableEffect(workbook, revision) {
@@ -58,13 +64,43 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                     .sortedWith(compareByDescending<CloudCashEntry> { it.date }.thenByDescending { it.time })
             }
             TextButton(onClick = { editor = CloudCashEdit(loaded) }) { Text("Add shared Cash entry") }
-            if (entries.isEmpty()) Text("No Cash entries to display.")
+            val currencies = remember(entries) { entries.map { it.currency }.distinct().sorted() }
+            if (currencies.isNotEmpty()) {
+                Box {
+                    OutlinedButton(onClick = { currencyMenuOpen = true }) {
+                        Text("Currency: ${selectedCurrency ?: "All"}")
+                    }
+                    DropdownMenu(
+                        expanded = currencyMenuOpen,
+                        onDismissRequest = { currencyMenuOpen = false },
+                    ) {
+                        DropdownMenuItem(text = { Text("All currencies") }, onClick = {
+                            selectedCurrency = null
+                            visibleCount = RECENT_ENTRY_LIMIT
+                            currencyMenuOpen = false
+                        })
+                        currencies.forEach { currency ->
+                            DropdownMenuItem(text = { Text(currency) }, onClick = {
+                                selectedCurrency = currency
+                                visibleCount = RECENT_ENTRY_LIMIT
+                                currencyMenuOpen = false
+                            })
+                        }
+                    }
+                }
+            }
+            val scopedEntries = remember(entries, selectedCurrency) {
+                selectedCurrency?.let { currency -> entries.filter { it.currency == currency } } ?: entries
+            }
+            if (scopedEntries.isEmpty()) {
+                Text(selectedCurrency?.let { "No Cash entries in $it." } ?: "No Cash entries to display.")
+            }
             val unreadable = loaded.child("entries").childrenCount - entries.size
             if (unreadable > 0) {
                 Text("$unreadable Cash entries could not be read. Balances are unavailable.")
             } else {
-                val balances = remember(entries) {
-                    sharedCashBalances(entries.map {
+                val balances = remember(scopedEntries) {
+                    sharedCashBalances(scopedEntries.map {
                         CashBalanceMovement(it.currency, it.amount.toBigDecimal(), it.deposit, it.pending)
                     })
                 }
@@ -73,8 +109,8 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                     Text("$currency pending: ${balance.pending.stripTrailingZeros().toPlainString()}")
                 }
             }
-            if (entries.size > visibleCount) Text("Showing $visibleCount of ${entries.size} entries.")
-            entries.take(visibleCount).forEach { entry ->
+            if (scopedEntries.size > visibleCount) Text("Showing $visibleCount of ${scopedEntries.size} entries.")
+            scopedEntries.take(visibleCount).forEach { entry ->
                 val sign = if (entry.deposit) "+" else "−"
                 val status = if (entry.pending) " · Pending" else ""
                 Text("${entry.date} · ${entry.title.ifBlank { "Cash entry" }} · $sign${entry.amount} ${entry.currency}$status")
@@ -82,7 +118,7 @@ internal fun CloudCashEntries(auth: FirebaseAuth, uid: String) {
                     TextButton(onClick = { editor = CloudCashEdit(loaded, entry) }) { Text("Edit shared entry") }
                 }
             }
-            if (entries.size > visibleCount) {
+            if (scopedEntries.size > visibleCount) {
                 TextButton(onClick = { visibleCount += RECENT_ENTRY_LIMIT }) { Text("Show older Cash entries") }
             }
         }
