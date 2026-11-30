@@ -167,6 +167,7 @@ internal fun CloudCashDeleteDialog(
                     saving -> Text("Waiting for Firebase to confirm deletion…")
                     outcome == CashSaveResult.Conflict -> Text("Cash changed on another device. Close this dialog and select the latest entry.")
                     outcome == CashSaveResult.Failed -> Text("Could not delete the entry. Try again.")
+                    else -> Unit
                 }
             }
         },
