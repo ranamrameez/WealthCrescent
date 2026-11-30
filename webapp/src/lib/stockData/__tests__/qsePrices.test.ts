@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combinedQsePrices, normalizeQseLivePrices, qatarDay, selectQseLivePriceTickers } from '../qsePrices';
+import { combinedQsePrices, normalizeQseLivePrices, qatarDay, readQseQuotePoints, selectQseLivePriceTickers } from '../qsePrices';
 describe('Shared QSE and manual observations', () => {
   it('retains both sources and reported bounds without mutating private history', () => {
     const manual=[{date:'2026-10-11',time:'2026-10-11T09:00:00Z',price:11}];
@@ -35,5 +35,61 @@ describe('QSE live valuation feed inputs', () => {
       empty: null,
     })).toEqual([{ date: '2026-10-11', time: '2026-10-10T21:00:00Z', price: 12 }]);
     expect(normalizeQseLivePrices(null)).toEqual([]);
+  });
+});
+
+describe('QSE server quote reader', () => {
+  const emptyWorkbook = { transactions: [], watchlist: [], tradePlans: [], priceHistory: {} };
+
+  it('uses bounded time-ordered reads for valid dashboard ticker keys only', async () => {
+    const queries: Array<[string, string, number]> = [];
+    const database = {
+      ref: (path: string) => ({
+        orderByChild: (field: string) => ({
+          limitToLast: (count: number) => ({
+            async get() {
+              queries.push([path, field, count]);
+              const rows = path.includes('/QNBK/') ? {
+                good: { time: '2026-10-10T21:00:00Z', price: 12 },
+                malformed: { time: '2026-10-10T21:00:00Z', price: '12' },
+              } : null;
+              return { val: () => rows };
+            },
+          }),
+        }),
+      }),
+    };
+    await expect(readQseQuotePoints(database, emptyWorkbook)).resolves.toEqual({});
+    expect(queries).toEqual([]);
+
+    const workbook = {
+      ...emptyWorkbook,
+      watchlist: [{ ticker: 'QNBK', target: 10 }, { ticker: '../bad', target: 10 }],
+      priceHistory: { QIBK: [], QNBK: [] },
+    };
+    await expect(readQseQuotePoints(database, workbook)).resolves.toEqual({
+      QIBK: [],
+      QNBK: [{ date: '2026-10-11', time: '2026-10-10T21:00:00Z', price: 12 }],
+    });
+    expect(queries).toEqual([
+      ['QSE/tickers/QIBK/allPrices', 'time', 1000],
+      ['QSE/tickers/QNBK/allPrices', 'time', 1000],
+    ]);
+  });
+
+  it('preserves the distinction between unavailable data and an empty quote history', async () => {
+    const failure = new Error('database unavailable');
+    const database = {
+      ref: () => ({
+        orderByChild: () => ({
+          limitToLast: () => ({
+            async get() { throw failure; },
+          }),
+        }),
+      }),
+    };
+    await expect(readQseQuotePoints(database, {
+      ...emptyWorkbook, priceHistory: { QNBK: [] },
+    })).rejects.toBe(failure);
   });
 });
