@@ -23,7 +23,7 @@ Decision recorded November 29, 2026 (Qatar). Extract the existing web applicatio
 | Claim | Delivery focus |
 | --- | --- |
 | `account-backup` | Implement versioned account recovery, pre-change snapshots and scheduled checks. See [account backup strategy](../webapp/docs/account-backup-strategy.md). Production activation is pending. |
-| `audit-data-access` | Inventory deployed access rules and every client path. Verify owner isolation, then publish route migration order. |
+| `audit-data-access` | Source inventories cover [web](../webapp/docs/WEB_RTDB_ACCESS_INVENTORY.md), [Android](../android/RTDB_ACCESS_INVENTORY.md), and [extension](../chrome-extension/RTDB_ACCESS_INVENTORY.md). Verify effective deployed rules and owner isolation before cutover. |
 | `backend-foundation` | Deliver authenticated, versioned private data APIs in the dedicated backend app. Publish fixtures and error, retry and conflict contracts. |
 | `backend-migration` | Claim one workflow per PR. Move private data and authoritative calculations behind the API, stage both clients, then close direct database access after cutover verification. |
 | `payment-persistence` / `payment-scheduling` | Verify ledger atomicity, rules, backup and recovery before activation. Pending scheduling never moves real money. |
