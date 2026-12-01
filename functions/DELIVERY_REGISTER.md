@@ -4,6 +4,8 @@ Use the [common claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md
 
 ## Dedicated backend app
 
+The [backend deployment workflow](../backend/GITHUB_DEPLOYMENT.md) runs from this GitHub repository. Hosted activation and client cutover require the configured runtime and signed-in acceptance.
+
 Deliver an independently deployable backend application with a versioned API for web, Android, and extension market-data ingestion. Firebase Auth may remain the identity provider. The backend verifies credentials, derives account ownership from the verified identity, and is the only application component with database access after cutover. Firebase Realtime Database can remain the server-side datastore behind an adapter. Existing scheduled Functions can call backend services during migration.
 
 The [standalone backend runbook](../backend/README.md) covers the independently runnable service and its versioned liveness endpoint ([PR #147](https://github.com/ranamrameez/WealthCrescent/pull/147)).

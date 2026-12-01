@@ -1,0 +1,117 @@
+name: Deploy backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/backend-checks.yml
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: backend
+      url: ${{ steps.release.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check deployment configuration
+        env:
+          PROJECT: ${{ vars.BACKEND_GCP_PROJECT }}
+          REGION: ${{ vars.BACKEND_GCP_REGION }}
+          REPOSITORY: ${{ vars.BACKEND_ARTIFACT_REPOSITORY }}
+          SERVICE: ${{ vars.BACKEND_CLOUD_RUN_SERVICE }}
+          PROVIDER: ${{ vars.BACKEND_WIF_PROVIDER }}
+          DEPLOYER: ${{ vars.BACKEND_DEPLOYER_SERVICE_ACCOUNT }}
+          RUNTIME: ${{ vars.BACKEND_RUNTIME_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT: ${{ vars.BACKEND_FIREBASE_PROJECT_ID }}
+          FIREBASE_DATABASE: ${{ vars.BACKEND_FIREBASE_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          for name in PROJECT REGION REPOSITORY SERVICE PROVIDER DEPLOYER RUNTIME FIREBASE_PROJECT FIREBASE_DATABASE; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Backend deployment configuration is missing $name. See backend/GITHUB_DEPLOYMENT.md."
+              exit 1
+            fi
+          done
+      - name: Build backend image
+        run: docker build --file backend/Dockerfile --tag "wealthcrescent-backend:$GITHUB_SHA" .
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.BACKEND_WIF_PROVIDER }}
+          service_account: ${{ vars.BACKEND_DEPLOYER_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.BACKEND_GCP_PROJECT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Publish backend image
+        id: image
+        env:
+          PROJECT: ${{ vars.BACKEND_GCP_PROJECT }}
+          REGION: ${{ vars.BACKEND_GCP_REGION }}
+          REPOSITORY: ${{ vars.BACKEND_ARTIFACT_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          registry="$REGION-docker.pkg.dev"
+          image="$registry/$PROJECT/$REPOSITORY/wealthcrescent-backend:$GITHUB_SHA"
+          gcloud auth configure-docker "$registry" --quiet
+          docker tag "wealthcrescent-backend:$GITHUB_SHA" "$image"
+          docker push "$image"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          [[ "$digest" == *@sha256:* ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Deploy Cloud Run revision
+        id: release
+        env:
+          PROJECT: ${{ vars.BACKEND_GCP_PROJECT }}
+          REGION: ${{ vars.BACKEND_GCP_REGION }}
+          SERVICE: ${{ vars.BACKEND_CLOUD_RUN_SERVICE }}
+          RUNTIME: ${{ vars.BACKEND_RUNTIME_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT: ${{ vars.BACKEND_FIREBASE_PROJECT_ID }}
+          FIREBASE_DATABASE: ${{ vars.BACKEND_FIREBASE_DATABASE_URL }}
+          ORIGIN: ${{ vars.BACKEND_BROWSER_ORIGIN || 'https://ranamrameez.github.io' }}
+          IMAGE: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          jq -n --arg firebase "$FIREBASE_PROJECT" --arg database "$FIREBASE_DATABASE" --arg origin "$ORIGIN" \
+            '{ACCOUNT_SUMMARY_ENABLED: "true", FIREBASE_PROJECT_ID: $firebase, FIREBASE_DATABASE_URL: $database, BROWSER_ORIGINS: $origin}' \
+            > "$RUNNER_TEMP/backend-env.yaml"
+          gcloud run deploy "$SERVICE" --quiet --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" --service-account "$RUNTIME" --port 8080 \
+            --env-vars-file "$RUNNER_TEMP/backend-env.yaml"
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format='value(status.url)')
+          [[ "$url" == https://* ]]
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Verify hosted liveness and authentication
+        env:
+          URL: ${{ steps.release.outputs.url }}
+          ORIGIN: ${{ vars.BACKEND_BROWSER_ORIGIN || 'https://ranamrameez.github.io' }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 30 --retry 3 \
+            "$URL/api/v1/health" | jq -e '. == {"status":"ok"}'
+          status=$(curl --silent --show-error --connect-timeout 5 --max-time 30 \
+            --output "$RUNNER_TEMP/backend-response.json" --write-out '%{http_code}' \
+            "$URL/api/v1/account-summary")
+          [[ "$status" == 401 ]]
+          jq -e '. == {"error":{"code":"unauthenticated"}}' "$RUNNER_TEMP/backend-response.json"
+          status=$(curl --silent --show-error --connect-timeout 5 --max-time 30 \
+            --request OPTIONS --header "Origin: $ORIGIN" --header 'Access-Control-Request-Method: GET' \
+            --header 'Access-Control-Request-Headers: authorization' --output /dev/null \
+            --write-out '%{http_code}' --dump-header "$RUNNER_TEMP/backend-cors" "$URL/api/v1/account-summary")
+          [[ "$status" == 204 ]]
+          tr -d '\r' < "$RUNNER_TEMP/backend-cors" | grep -Fxi "Access-Control-Allow-Origin: $ORIGIN"
+          printf 'Backend deployed from `%s` and verified at %s.\n' "$GITHUB_SHA" "$URL" >> "$GITHUB_STEP_SUMMARY"
