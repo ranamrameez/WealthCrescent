@@ -4,6 +4,8 @@
 
 The Kotlin and Jetpack Compose preview installs on Android 8.0 or later. It supports an offline cash ledger without sign-in. The former WebView wrapper has been retired.
 
+For signed-in device testing, use the [account APK build](native-app/SIGNED_BUILD.md).
+
 ## Build locally
 
 Use JDK 17 and Android SDK 35. Open `android/` in Android Studio or run from this directory.
