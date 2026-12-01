@@ -39,6 +39,10 @@ Scan the QR code below to open the live web app:
 
 <img src="webapp-qr-code.png" alt="Open the WealthCrescent web app" width="200" height="200">
 
+## App defaults
+
+Use the [App defaults admin guide](webapp/docs/APP_DEFAULTS_ADMIN.md) to review and publish default settings.
+
 ## Android app
 
 The APK installs on Android 8.0 or later. This development APK includes an offline cash ledger. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.

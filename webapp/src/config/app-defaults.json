@@ -1,0 +1,15 @@
+{
+  "appearance": {
+    "theme": "light",
+    "font": "body",
+    "fontSize": "medium",
+    "colorTheme": "ocean",
+    "density": "comfortable",
+    "numberDisplay": "compact",
+    "dateFormat": "DD-MMM-YYYY",
+    "transferDefaultDescription": "Transfer"
+  },
+  "cash": {
+    "defaultCurrency": "USD"
+  }
+}
