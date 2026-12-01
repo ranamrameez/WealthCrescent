@@ -42,3 +42,7 @@ Port the working React workflows to native Kotlin and Compose. Use the web forms
 - Android Agent 1, `android-native-ledgers-cloud-cash-write`: port signed-in Cash add and edit, keeping workbook conflict detection and record metadata. Verify Android CI and document the live two-client checks.
 
 - 2026-11-30, Android Agent 1, `android-native-ledgers-shared-cash-balances`: port cleared and pending totals by currency and give the signed-in user access to older Cash entries. Verify numeric parity and Android CI.
+
+## December 1 — Native release and web continuity
+
+Port every supported React workflow to native Kotlin and Compose against its existing forms, validation, accounting and data contracts. Treat the public offline build as development coverage. Prioritize a configured, installable signed-in build and verify Cash and Bank round trips with the web app, then deliver the remaining ledger, planning, investing, import and reporting workflows with parity checks. The existing web data path remains available until the corresponding hosted API is ready and client migration is verified.

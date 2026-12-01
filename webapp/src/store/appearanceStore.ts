@@ -1,24 +1,13 @@
 import { create } from 'zustand';
 import type { Appearance } from '../types/workbook';
-import { DEFAULT_COLOR_THEME, normalizeColorTheme } from '../themes/catalog';
+import { normalizeColorTheme } from '../themes/catalog';
+
+import { appearanceChoices, configuredAppDefaults } from '../config/appDefaults';
 
 const STORAGE_KEY = 'WealthCrescent_appearance_v1';
 
-export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'light',
-  font: 'body',
-  fontSize: 'medium',
-  colorTheme: DEFAULT_COLOR_THEME,
-  density: 'comfortable',
-  numberDisplay: 'compact',
-  dateFormat: 'DD-MMM-YYYY',
-  transferDefaultDescription: 'Transfer',
-};
-
-const DATE_FORMATS = new Set([
-  'DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY',
-  'DD/MM/YYYY','MM/DD/YYYY','dddd, MMM DD, YYYY','ddd, DD MMM, YYYY',
-]);
+export const DEFAULT_APPEARANCE: Appearance = { ...configuredAppDefaults.appearance };
+const DATE_FORMATS = new Set(appearanceChoices.dateFormat);
 
 function load(): Appearance {
   try {
@@ -32,13 +21,13 @@ function load(): Appearance {
       const transferDefaultDescription =
         parsed.transferDefaultDescription === 'Transfer By Default'
           ? 'Transfer'
-          : parsed.transferDefaultDescription;
+          : parsed.transferDefaultDescription ?? DEFAULT_APPEARANCE.transferDefaultDescription;
       return {
         ...DEFAULT_APPEARANCE,
         ...parsed,
         transferDefaultDescription,
         dateFormat,
-        colorTheme: normalizeColorTheme(parsed.colorTheme),
+        colorTheme: normalizeColorTheme(parsed.colorTheme ?? DEFAULT_APPEARANCE.colorTheme),
       } as Appearance;
     }
   } catch {
