@@ -18,4 +18,14 @@ Claimed first slice: offline QAR cash entry, editing, deletion and balance, pers
 
 ## Shared Cash movement filters
 
-Android Agent 3, 30 November 2026. Port Money in and Money out history scopes and allow filtering by cleared or pending status. Combine filters with currency and dates and export the same scoped rows.
+[PR #184](https://github.com/ranamrameez/WealthCrescent/pull/184) merged direction and status filters for history and CSV export. [Android CI passed](https://github.com/ranamrameez/WealthCrescent/actions/runs/46505398465). Changing either filter resets pagination. Balances remain lifetime totals for the selected currency.
+
+## Signed-in Cash verification
+
+Use the [Google sign-in test build](GOOGLE_SIGN_IN.md#prepare-a-test-build) and an approved test account with synthetic Cash entries in two currencies. Include cleared and pending deposits and withdrawals on both date boundaries and more than 20 matching rows.
+
+1. Check all-currency and single-currency history against web Cash. Apply an inclusive date range, then select Money out and Pending. Confirm only matching rows appear and the lifetime balance stays fixed for the selected currency.
+2. Export through the Android document picker. Compare the CSV with the full matching history, including rows beyond the first page. Cancel a second export and confirm the history remains usable.
+3. Reset the filters and confirm the full history returns. Sign in with a second approved account and verify the first account's Cash history and export selection are cleared.
+
+Live verification remains pending a configured auth APK, a device with Google Play services, and approved test accounts.
