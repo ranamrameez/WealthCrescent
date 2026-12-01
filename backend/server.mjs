@@ -137,7 +137,7 @@ if (import.meta.main) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
 
-  const getAccountSummary = await configureFirebaseAccountSummary({
+  const firebase = await configureFirebaseAccountSummary({
     env: process.env,
     async createService(clients) {
       const [{ createAccountSummaryService }, valuation] = await Promise.all([
@@ -148,11 +148,25 @@ if (import.meta.main) {
     },
   });
   const server = createBackendServer({
-    getAccountSummary,
+    getAccountSummary: firebase?.getAccountSummary,
     browserOrigins: process.env.BROWSER_ORIGINS,
     logRequest: (event) => console.info(JSON.stringify(event)),
   });
   server.listen(port, () => console.info(`Wealth Crescent backend listening on port ${port}`));
-  process.once('SIGTERM', () => server.close());
-  process.once('SIGINT', () => server.close());
+  let stopping = false;
+  function stop() {
+    if (stopping) return;
+    stopping = true;
+    server.close(async (error) => {
+      try {
+        await firebase?.close();
+        if (error) throw error;
+      } catch {
+        console.error('Backend shutdown failed');
+        process.exitCode = 1;
+      }
+    });
+  }
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 }

@@ -18,12 +18,12 @@ function readFirebaseConfig(env) {
 }
 
 async function loadFirebaseAdmin() {
-  const [{ initializeApp }, { getAuth }, { getDatabase }] = await Promise.all([
+  const [{ initializeApp, deleteApp }, { getAuth }, { getDatabase }] = await Promise.all([
     import('firebase-admin/app'),
     import('firebase-admin/auth'),
     import('firebase-admin/database'),
   ]);
-  return { initializeApp, getAuth, getDatabase };
+  return { initializeApp, deleteApp, getAuth, getDatabase };
 }
 
 export async function configureFirebaseAccountSummary({
@@ -35,7 +35,13 @@ export async function configureFirebaseAccountSummary({
   if (!configuration) return undefined;
 
   // initializeApp uses Application Default Credentials when credential is omitted.
-  const { initializeApp, getAuth, getDatabase } = await loadAdmin();
+  const { initializeApp, deleteApp, getAuth, getDatabase } = await loadAdmin();
   const app = initializeApp(configuration);
-  return createService({ auth: getAuth(app), database: getDatabase(app) });
+  try {
+    const getAccountSummary = await createService({ auth: getAuth(app), database: getDatabase(app) });
+    return { getAccountSummary, close: () => deleteApp(app) };
+  } catch (error) {
+    await deleteApp(app);
+    throw error;
+  }
 }

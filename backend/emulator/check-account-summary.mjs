@@ -87,11 +87,12 @@ try {
   });
   await database.ref(`users/${second.localId}/bank`).remove();
   assert.deepEqual(await summary(second), { rows: [], biggestExposureCurrency: 'USD' });
-  console.info('Firebase emulator account summary passed for two isolated owners and an empty account.');
+  const exited = once(server, 'exit', { signal: AbortSignal.timeout(5_000) });
+  server.kill('SIGTERM');
+  assert.deepEqual(await exited, [0, null], 'The configured backend should exit normally');
+  console.info('Firebase emulator account summary and graceful shutdown passed.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
-    // The Firebase client can keep the HTTP child alive after its server closes.
-    // This process only serves disposable emulator fixtures.
     const exited = once(server, 'exit');
     server.kill('SIGKILL');
     await exited;
