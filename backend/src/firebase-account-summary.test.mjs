@@ -35,6 +35,7 @@ test('enabled startup passes the configured Firebase Admin clients to the servic
   const app = { name: 'fixture' };
   const auth = {};
   const database = {};
+  const deleted = [];
   const service = async () => ({ rows: [] });
   const configured = await configureFirebaseAccountSummary({
     env: enabled,
@@ -46,6 +47,9 @@ test('enabled startup passes the configured Firebase Admin clients to the servic
             databaseURL: enabled.FIREBASE_DATABASE_URL.slice(0, -1),
           });
           return app;
+        },
+        async deleteApp(instance) {
+          deleted.push(instance);
         },
         getAuth(instance) {
           assert.equal(instance, app);
@@ -62,5 +66,8 @@ test('enabled startup passes the configured Firebase Admin clients to the servic
       return service;
     },
   });
-  assert.equal(configured, service);
+  assert.equal(configured.getAccountSummary, service);
+  assert.deepEqual(deleted, []);
+  await configured.close();
+  assert.deepEqual(deleted, [app]);
 });
