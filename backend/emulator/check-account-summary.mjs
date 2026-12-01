@@ -90,8 +90,11 @@ try {
   console.info('Firebase emulator account summary passed for two isolated owners and an empty account.');
 } finally {
   if (server && server.exitCode === null && server.signalCode === null) {
-    server.kill();
-    await once(server, 'exit');
+    // The Firebase client can keep the HTTP child alive after its server closes.
+    // This process only serves disposable emulator fixtures.
+    const exited = once(server, 'exit');
+    server.kill('SIGKILL');
+    await exited;
   }
   await deleteApp(app);
 }
