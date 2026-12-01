@@ -2,6 +2,8 @@
 
 The standard APK includes the offline cash ledger. Build the opt-in variant to test Google sign-in with Firebase Authentication. The signed-in account appears in the Accounts tab. The offline cash ledger belongs to the test installation. A separate signed-in section reads the most recent 20 Cash entries from the web ledger. Use synthetic cash entries for these checks.
 
+For a repeatable installable artifact, use the [signed GitHub build](SIGNED_BUILD.md).
+
 ## Prepare a test build
 
 1. Register `com.WealthCrescent.nativepreview.auth` in the existing `qse-app` Firebase project. Register the SHA-1 and SHA-256 fingerprints for the certificate that signs the APK. Run `./gradlew :native-app:signingReport -PwcGoogleAuth=true` from `android/` to get the debug fingerprints.

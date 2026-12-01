@@ -1,0 +1,51 @@
+name: Build signed Android account APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  account-apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: android-account-build
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build account variant
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_wcFirebaseAppId: ${{ vars.ANDROID_FIREBASE_APP_ID }}
+          ORG_GRADLE_PROJECT_wcFirebaseApiKey: ${{ vars.ANDROID_FIREBASE_API_KEY }}
+          ORG_GRADLE_PROJECT_wcGoogleWebClientId: ${{ vars.ANDROID_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          for name in ORG_GRADLE_PROJECT_wcFirebaseAppId ORG_GRADLE_PROJECT_wcFirebaseApiKey ORG_GRADLE_PROJECT_wcGoogleWebClientId; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing Android Firebase configuration. See android/native-app/SIGNED_BUILD.md."
+              exit 1
+            fi
+          done
+          bash ./gradlew :native-app:testReleaseUnitTest :native-app:assembleRelease -PwcGoogleAuth=true --no-daemon
+      - name: Sign and verify the account APK
+        env:
+          WC_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          WC_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WC_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          WC_KEY_ALIAS: ${{ vars.ANDROID_SIGNING_KEY_ALIAS }}
+          WC_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: bash android/scripts/sign-account-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WealthCrescent-signed-account-apk
+          path: ${{ runner.temp }}/WealthCrescent-account.apk
+          if-no-files-found: error

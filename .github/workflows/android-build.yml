@@ -57,10 +57,25 @@ jobs:
           path: ${{ runner.temp }}/WealthCrescent-native-preview.apk
           if-no-files-found: error
 
-      - name: Compile opt-in native Google sign-in
+      - name: Build the account release variant
         if: github.event_name == 'pull_request'
         working-directory: android
-        run: bash ./gradlew :native-app:compileDebugKotlin -PwcGoogleAuth=true --no-daemon
+        run: bash ./gradlew :native-app:testReleaseUnitTest :native-app:assembleRelease -PwcGoogleAuth=true --no-daemon
+
+      - name: Verify signing with a disposable certificate
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          fixture_key="$RUNNER_TEMP/account-signing-fixture.p12"
+          export WC_KEY_ALIAS=fixture WC_STORE_PASSWORD=fixture-password WC_KEY_PASSWORD=fixture-password
+          keytool -genkeypair -alias "$WC_KEY_ALIAS" -keyalg RSA -storetype PKCS12 -keystore "$fixture_key" \
+            -storepass "$WC_STORE_PASSWORD" -keypass "$WC_KEY_PASSWORD" -dname CN=Fixture
+          export WC_KEYSTORE_BASE64
+          WC_KEYSTORE_BASE64=$(base64 --wrap=0 "$fixture_key")
+          export WC_CERT_SHA256
+          WC_CERT_SHA256=$(keytool -exportcert -alias "$WC_KEY_ALIAS" -keystore "$fixture_key" \
+            -storepass "$WC_STORE_PASSWORD" | sha256sum | cut -d ' ' -f 1)
+          bash android/scripts/sign-account-apk.sh
 
   publish-preview:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
