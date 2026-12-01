@@ -13,7 +13,7 @@ export const appearanceChoices = {
   dateFormat: ['DD-MMM-YYYY', 'YYYY-MMM-DD', 'DD-MM-YYYY', 'MM-DD-YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'dddd, MMM DD, YYYY', 'ddd, DD MMM, YYYY'],
 };
 
-export const cashCurrencyChoices = CURRENCIES.map(item => item.code);
+export const cashCurrencyChoices: readonly string[] = CURRENCIES.map(item => item.code);
 
 export interface AppDefaults {
   appearance: Appearance;
