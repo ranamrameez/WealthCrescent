@@ -7,4 +7,8 @@ The web link opens the most recent successful [GitHub Pages deployment](../.gith
 
 The Android download is a development preview for Android 8.0 or later. See the [Android guide](../android/README.md) for build and installation details.
 
+## Android build with account access
+
+Use the signed account build to test Google sign-in and shared Cash and Bank workflows. Open the [signed Android account APK workflow](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-account-build.yml), select a successful run from `main`, and download the `WealthCrescent-signed-account-apk` artifact. Unzip it before installing the APK. GitHub workflow artifacts require repository access and expire. If a fresh build is needed, follow the [signed build setup](../android/native-app/SIGNED_BUILD.md).
+
 These are the shared launch and download URLs for the project README, platform guides, user manual, and delivery status. If an endpoint changes, update this page and those guides together. The documentation check verifies that the links agree with each other and with the APK publisher and web base path.
