@@ -77,7 +77,7 @@ describe('UBL debit and credit PDF statements', () => {
         '06-Sep-2026\\t** Opening Balance\\t\\t0\\t0\\t29.57',
         '08-Sep-2026\\tRAAST P2P FT FROM MONAS\\t\\t0\\t18,000\\t18,029.57',
         '\\tJAZZCASH ACCT: PK48JCMA*********637\\t\\t\\t\\t',
-        '08-Sep-2026\\tCASH WITHDRAWAL - ATM\\t\\t60,000\\t0\\t-',
+        '08-Sep-2026\\tCASH WITHDRAWAL - ATM\\t\\t60,000\\t0\\t34,029.57',
       ],
       [
         ublHeader,
