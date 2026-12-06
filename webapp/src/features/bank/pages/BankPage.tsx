@@ -1,4 +1,5 @@
 import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { matchBankStatementRowsOneToOne } from '../../../lib/bankStatementMatching';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { saveLegacyBankBudget } from '../../../services/finance/bankService';
 import { bankTransactionMatchesFilters as transactionMatchesFilters } from '../../../services/finance/bankService';
@@ -1469,16 +1470,10 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   }, [transactions, account.id]);
 
   const validRows = mappedRows.filter((r) => r.valid && r.date) as Array<typeof mappedRows[number] & { date: string }>;
-  const matchedExistingByIndex = useMemo(() => {
-    const available = new Map([...existingByFingerprint].map(([key, items]) => [key, [...items]]));
-    const matches = new Map<number, BankTransaction>();
-    for (const row of validRows) {
-      const candidates = available.get(fingerprint(row));
-      const match = candidates?.shift();
-      if (match) matches.set(row.index, match);
-    }
-    return matches;
-  }, [validRows, existingByFingerprint]);
+  const matchedExistingByIndex = useMemo(
+    () => matchBankStatementRowsOneToOne(validRows, [...existingByFingerprint.values()].flat()),
+    [validRows, existingByFingerprint],
+  );
   const duplicateRows = useMemo(
     () => validRows.filter((row) => matchedExistingByIndex.has(row.index)),
     [validRows, matchedExistingByIndex],
