@@ -28,7 +28,7 @@ export function pdfStatementLines(chunks: PdfTextChunk[]): string[] {
         throw new Error('The UBL PDF transaction columns could not be separated.');
       }
       const positions = starts.map(chunk => chunk!.x);
-      ublBoundaries = positions.slice(1).map((position, index) => (positions[index] + position) / 2);
+      ublBoundaries = positions.slice(1).map(position => position - 2);
       boundaries = undefined;
       return text;
     }
