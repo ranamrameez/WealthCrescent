@@ -16,7 +16,7 @@ export function matchBankStatementRowsOneToOne<
   existingRows: readonly TExisting[],
 ): Map<number, TExisting> {
   const normalizeDescription = (value?: string) =>
-    (value ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+    (value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
   const keyOf = (row: { date: string; amount: number; description?: string }) => {
     const description = normalizeDescription(row.description);
