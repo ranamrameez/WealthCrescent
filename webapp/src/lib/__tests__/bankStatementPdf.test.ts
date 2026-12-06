@@ -75,14 +75,14 @@ describe('UBL debit and credit PDF statements', () => {
     expect(parseBankPdfStatement([
       [
         ublHeader,
-        '06-Sep-2026\\t** Opening Balance\\t\\t0\\t0\\t29.57',
-        '08-Sep-2026\\tRAAST P2P FT FROM MONAS\\t\\t0\\t18,000\\t18,029.57',
-        '\\tJAZZCASH ACCT: PK48JCMA*********637\\t\\t\\t\\t',
-        '08-Sep-2026\\tCASH WITHDRAWAL - ATM\\t\\t60,000\\t0\\t34,029.57',
+        '06-Sep-2026\t** Opening Balance\t\t0\t0\t29.57',
+        '08-Sep-2026\tRAAST P2P FT FROM MONAS\t\t0\t18,000\t18,029.57',
+        '\tJAZZCASH ACCT: PK48JCMA*********637\t\t\t\t',
+        '08-Sep-2026\tCASH WITHDRAWAL - ATM\t\t60,000\t0\t34,029.57',
       ],
       [
         ublHeader,
-        '11-Sep-2026\\tRAAST P2P FT FROM RANA\\t\\t0\\t18,900\\t35,000.57',
+        '11-Sep-2026\tRAAST P2P FT FROM RANA\t\t0\t18,900\t35,000.57',
       ],
     ])).toEqual([
       ['Date', 'Description', 'Amount'],
@@ -94,7 +94,7 @@ describe('UBL debit and credit PDF statements', () => {
   it('rejects ambiguous debit/credit rows rather than guessing their sign', () => {
     expect(() => parseBankPdfStatement([[
       ublHeader,
-      '08-Sep-2026\\tAmbiguous row\\t\\t100\\t100\\t200',
+      '08-Sep-2026\tAmbiguous row\t\t100\t100\t200',
     ]])).toThrow(/exactly one non-zero debit or credit/);
   });
 });
