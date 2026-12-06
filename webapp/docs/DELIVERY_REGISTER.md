@@ -40,3 +40,7 @@ Web Agent 1, 2026-11-29 (Qatar). Verify the shared canvas in every selectable th
 ## Cash balance read extraction
 
 Web Agent 1, 2026-11-29 (Qatar). Extract the Cash overview's cleared and pending balance read into a portable application query. Use the existing calculation engine and prove native-currency parity with synthetic data. This slice prepares the Cash read contract independently of the dashboard account-summary work in #142. API exposure and client cutover follow backend implementation.
+
+## Account-scoped clear and reimport — PR #197 acceptance update
+
+User-confirmed on 2026-12-06: each entity/sub-module detail page that owns statement import must provide **Clear This Account**, **Clear All and Import**, and **Import Unique Only**. Bank account clearing is scoped to the selected account. For every linked transfer side removed from that account, delete only the link record and preserve the other side as a standalone unlinked record in its own module/account. Do not cascade-delete counterparts or touch unrelated accounts. Do not deduplicate by date + signed amount alone. Preserve unaffected manual descriptions/categories. Require explicit confirmation and a durable recoverable before-image before destructive changes; abort when backup creation fails. Add regression tests for counterpart preservation, account isolation, rollback/recovery, and safe unique matching. This acceptance update supersedes the earlier date+amount matching and replace-duplicates assumption.
