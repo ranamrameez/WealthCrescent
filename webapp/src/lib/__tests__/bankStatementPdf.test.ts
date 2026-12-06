@@ -43,3 +43,57 @@ it('uses positioned amount and balance fields, including when descriptions end i
   expect(() => parseBankPdfStatement([pdfStatementLines([...header, ...row.filter(chunk => chunk.x !== 200)])]))
     .toThrow(/distinct amount/);
 });
+
+
+describe('UBL debit and credit PDF statements', () => {
+  const ublHeader = 'DATE PARTICULARS INST. NO. DEBIT CREDIT BALANCE';
+
+  it('uses positioned columns and joins wrapped particulars before producing signed amounts', () => {
+    const positioned = pdfStatementLines([
+      { text: 'DATE', x: 10, y: 100 },
+      { text: 'PARTICULARS', x: 100, y: 100 },
+      { text: 'INST. NO.', x: 200, y: 100 },
+      { text: 'DEBIT', x: 280, y: 100 },
+      { text: 'CREDIT', x: 360, y: 100 },
+      { text: 'BALANCE', x: 440, y: 100 },
+      { text: '08-Sep-2026', x: 10, y: 80 },
+      { text: 'RAAST P2P FT FROM MONAS', x: 100, y: 80 },
+      { text: '0', x: 280, y: 80 },
+      { text: '18,000', x: 360, y: 80 },
+      { text: '18,029.57', x: 440, y: 80 },
+      { text: 'JAZZCASH ACCT: PK48JCMA*********637 MSGID: 12345', x: 100, y: 65 },
+    ]);
+    expect(positioned[0]).toBe(ublHeader);
+    expect(parseBankPdfStatement([positioned])).toEqual([
+      ['Date', 'Description', 'Amount'],
+      ['2026-09-08', 'RAAST P2P FT FROM MONAS JAZZCASH ACCT: PK48JCMA*********637 MSGID: 12345', '18000'],
+    ]);
+  });
+
+  it('skips the opening balance and preserves debit/credit direction across repeated page headers', () => {
+    expect(parseBankPdfStatement([
+      [
+        ublHeader,
+        '06-Sep-2026\\t** Opening Balance\\t\\t0\\t0\\t29.57',
+        '08-Sep-2026\\tRAAST P2P FT FROM MONAS\\t\\t0\\t18,000\\t18,029.57',
+        '\\tJAZZCASH ACCT: PK48JCMA*********637\\t\\t\\t\\t',
+        '08-Sep-2026\\tCASH WITHDRAWAL - ATM\\t\\t60,000\\t0\\t-',
+      ],
+      [
+        ublHeader,
+        '11-Sep-2026\\tRAAST P2P FT FROM RANA\\t\\t0\\t18,900\\t35,000.57',
+      ],
+    ])).toEqual([
+      ['Date', 'Description', 'Amount'],
+      ['2026-09-08', 'RAAST P2P FT FROM MONAS JAZZCASH ACCT: PK48JCMA*********637', '18000'],
+      ['2026-09-11', 'RAAST P2P FT FROM RANA', '18900'],
+    ]);
+  });
+
+  it('rejects ambiguous debit/credit rows rather than guessing their sign', () => {
+    expect(() => parseBankPdfStatement([[
+      ublHeader,
+      '08-Sep-2026\\tAmbiguous row\\t\\t100\\t100\\t200',
+    ]])).toThrow(/exactly one non-zero debit or credit/);
+  });
+});
