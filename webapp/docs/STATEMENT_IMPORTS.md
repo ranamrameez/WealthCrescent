@@ -4,12 +4,12 @@ The selected account, cash currency, loan, or property owns the import. Open its
 
 | Import | Coverage |
 | --- | --- |
-| Bank accounts, Cash, Personal Loans, Rentals, Credit Cards | CSV, TSV, delimited TXT, one populated XLSX or XLSM worksheet, one flat HTML table, JSON arrays of transaction objects, and supported text PDF tables |
+| Bank accounts, Cash, Personal Loans, Rentals, Credit Cards | CSV, TSV, delimited TXT, one populated XLSX or XLSM worksheet, one flat HTML table, JSON arrays of transaction objects, and supported text PDF tables, including UBL-style Debit/Credit statements |
 | QSE, PSX, EMI, Funds | Same file extensions through module-specific statement layouts and review flows. AHL also reads exported nested HTML, and EMI retains worksheet selection. |
 | Scanned PDFs and arbitrary document layouts | Pending OCR and layout review |
 | Multiple tables or worksheets with data, legacy XLS, ODS, and additional modules | Pending table selection, readers, and module adapters |
 
-Files are read in the browser. Credit-card imports require an explicit transaction type per row. Use a source with column headers. For manually mapped imports, Excel serial dates are decoded from the selected date column using the workbook’s date system. Broker-specific formats use their own date handling. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
+Files are read in the browser. The shared Bank/Cash/Personal Loans/Rentals PDF intake supports UBL-style tables with Date, Particulars, Inst. No., Debit, Credit and Balance columns: wrapped particulars are joined, debit amounts become negative, credit amounts become positive, and the opening-balance row and running-balance column are not imported as transactions. Credit-card imports require an explicit transaction type per row. Use a source with column headers. For manually mapped imports, Excel serial dates are decoded from the selected date column using the workbook’s date system. Broker-specific formats use their own date handling. Broker reconciliation continues through its own review flow, including QSE protection for more precise recorded amounts.
 
 In Transfers, choose an active bank account. If its history has a repeated eligible bank-to-bank route, the form offers a repeat-transfer button. The suggestion ranks by use count and breaks ties by last transaction date. Choosing it fills the counterpart, direction, available category, and FX source label from the route's latest transaction. Accounts, categories, and source remain editable. Enter current amounts before saving. For example, a previously saved QIB-to-UBL route can suggest Doha Exchange if that was the prior FX source. Suggestions are computed from existing transfers in the browser.
 
