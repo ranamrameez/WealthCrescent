@@ -1,5 +1,9 @@
 See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported formats, module coverage, and follow-up work.
 
+## UBL bank PDF import — PR #197
+
+Claim `bank-pdf-import-ubl` extends the existing selectable-text PDF parser for UBL statements with Date, Particulars, Inst. No., Debit, Credit and Balance columns. It preserves the account-scoped Bank import/review flow, joins wrapped particulars, signs debits negative and credits positive, and excludes the opening/running balance from transactions. Acceptance requires parser regressions, the full webapp test suite, both TypeScript checks and production build on the exact PR head. The supplied statement is private test evidence only and must not be committed.
+
 # Web frontend delivery register
 
 Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
