@@ -1,4 +1,5 @@
 import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { matchBankStatementRowsOneToOne } from '../../../lib/bankStatementMatching';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { saveLegacyBankBudget } from '../../../services/finance/bankService';
 import { bankTransactionMatchesFilters as transactionMatchesFilters } from '../../../services/finance/bankService';
@@ -1455,19 +1456,23 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
     return { index, rawDate, date, description, amount, valid: Boolean(date && description && Number.isFinite(amount) && amount !== 0) };
   }), [rows, dateCol, descCol, amountCol, flipSign]);
 
-  const fingerprint = (t: { date: string; description: string; amount: number }) => t.date + '|' + t.description.trim().toLowerCase().replace(/\s+/g, ' ') + '|' + t.amount.toFixed(8);
-  const existingByFingerprint = useMemo(() => {
-    const map = new Map<string, BankTransaction>();
-    transactions.filter((t) => t.accountId === account.id).forEach((t) => map.set(fingerprint(t), t));
-    return map;
-  }, [transactions, account.id]);
+  // Manual descriptions are user-authored labels, not reliable bank identifiers.
+  // Match only on posting date, signed amount and exact normalized narration.
+  // This intentionally leaves differently labelled manual entries untouched.
+  const existingAccountTransactions = useMemo(
+    () => transactions.filter((transaction) => transaction.accountId === account.id),
+    [transactions, account.id],
+  );
 
   const validRows = mappedRows.filter((r) => r.valid && r.date) as Array<typeof mappedRows[number] & { date: string }>;
-  const duplicateRows = useMemo(() => validRows.filter((r) => existingByFingerprint.has(fingerprint({ date: r.date, description: r.description, amount: r.amount }))), [validRows, existingByFingerprint]);
-  const uniqueRows = useMemo(() => {
-    const seen = new Set<string>();
-    return validRows.filter((r) => { const key = fingerprint({ date: r.date, description: r.description, amount: r.amount }); if (seen.has(key)) return false; seen.add(key); return true; });
-  }, [validRows]);
+  const matchedExistingByIndex = useMemo(
+    () => matchBankStatementRowsOneToOne(validRows, existingAccountTransactions),
+    [validRows, existingAccountTransactions],
+  );
+  const duplicateRows = useMemo(
+    () => validRows.filter((row) => matchedExistingByIndex.has(row.index)),
+    [validRows, matchedExistingByIndex],
+  );
 
   const buildTransactions = (rowsToImport: typeof validRows): BankTransaction[] => rowsToImport.map((r) => ({
     id: uid(), accountId: account.id, date: r.date, description: r.description, amount: r.amount, isDeposit: r.amount >= 0,
@@ -1478,10 +1483,10 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
     if (!dateCol || !descCol || !amountCol) return toast('Map all three columns before importing.');
     if (!validRows.length) return toast('No valid rows found. Check the date, description and amount mappings.');
     if (!(await ensureSignedIn('Sign in to import transactions.'))) return;
-    const duplicateIds = duplicateRows.map((r) => existingByFingerprint.get(fingerprint({ date: r.date, description: r.description, amount: r.amount }))?.id).filter(Boolean) as string[];
-    const rowsToImport = mode === 'keep-all'
-      ? validRows
-      : uniqueRows.filter((r) => mode === 'replace' || !existingByFingerprint.has(fingerprint({ date: r.date, description: r.description, amount: r.amount })));
+    const duplicateIds = duplicateRows.map((row) => matchedExistingByIndex.get(row.index)!.id);
+    const rowsToImport = mode === 'new-only'
+      ? validRows.filter((row) => !matchedExistingByIndex.has(row.index))
+      : validRows;
     if (mode === 'replace') replaceTransactions(duplicateIds, buildTransactions(rowsToImport));
     else addTransactions(buildTransactions(rowsToImport));
     const skipped = validRows.length - rowsToImport.length;
@@ -1494,7 +1499,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
       {compact && null}
       {!compact && <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
         <span className="text-muted">Import into {accountDisplayName(account)} from {STATEMENT_FILE_FORMATS}.</span>
-        <Tooltip text="Choose a statement file, map its columns, review the import, then confirm. Existing matching transactions are detected by date + description + amount so importing the same statement again does not create duplicates." />
+        <Tooltip text="Choose a statement file, map its columns, review the import, then confirm. Existing transactions are matched one-to-one by date, signed amount and exact normalized narration. Differently labelled manual entries are preserved." />
       </div>}
       {!compact && <button className="btn secondary" onClick={() => fileInput.current?.click()}>Choose statement file</button>}
       <input ref={fileInput} type="file" accept={STATEMENT_FILE_ACCEPT} aria-label={`Statement file (${STATEMENT_FILE_FORMATS})`} className="hidden-file-input" onChange={(e) => { const file = e.target.files?.[0]; if (file) onFile(file); e.target.value = ''; }} />
@@ -1510,14 +1515,14 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
           <div className="grid-auto mt-md" style={gridAutoStyle(150, 8)}>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Statement rows</div><strong>{rows.length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Valid rows</div><strong>{validRows.length}</strong></div>
-            <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">New transactions</div><strong>{uniqueRows.filter((r) => !existingByFingerprint.has(fingerprint({ date: r.date, description: r.description, amount: r.amount }))).length}</strong></div>
+            <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">New transactions</div><strong>{validRows.length - duplicateRows.length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Existing duplicates</div><strong className={duplicateRows.length ? 'pill-negative' : 'pill-positive'}>{duplicateRows.length}</strong></div>
           </div>
           <h4>Preview</h4>
           <div style={{ maxHeight: 360 }}>
             <table className="table-responsive"><thead><tr><th>#</th><dateSort.Th rows={mappedRows} column="date">Date</dateSort.Th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
               <tbody>{dateSort.rows(mappedRows, { date: row => row }).slice(0, 100).map((r) => {
-                const duplicate = r.valid && r.date ? existingByFingerprint.has(fingerprint({ date: r.date, description: r.description, amount: r.amount })) : false;
+                const duplicate = r.valid && r.date ? matchedExistingByIndex.has(r.index) : false;
                 return <RecordRow financeModule="bank" record={r} key={r.index}><td>{r.index + 1}</td><td>{r.date ? formatDate(r.date, dateFormat) : r.rawDate || '—'}</td><td>{r.description}</td><td className={r.amount >= 0 ? 'pill-positive' : 'pill-negative'}>{Number.isFinite(r.amount) ? fmtMoney(r.amount, account.currencyCode) : 'Invalid'}</td><td className={r.valid ? (duplicate ? 'text-loss' : 'text-profit') : 'text-loss'}>{r.valid ? (duplicate ? 'Duplicate' : 'New') : 'Invalid'}</td></RecordRow>;
               })}</tbody>
             </table>
@@ -1526,8 +1531,8 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
           {duplicateRows.length > 0 && <Notice tone="warning" className="mt-md"><strong>{duplicateRows.length} matching transaction{duplicateRows.length === 1 ? '' : 's'} already exist.</strong><div className="text-muted mt-sm">Import new only skips them. Replace duplicates overwrites matching existing transactions and requires confirmation.</div></Notice>}
           <div className="row gap-sm" style={{ justifyContent: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
             <button className="btn secondary" onClick={reset}>Cancel</button>
-            <Tooltip text="Skip rows that already exist in this account, based on date + description + amount. New rows are imported.">
-              <button className="btn" disabled={!validRows.length} onClick={() => doImport('new-only')}><PlusIcon />Import new only</button>
+            <Tooltip text="Import only rows not already matched in this account by date, signed amount and exact normalized narration. Differently labelled manual entries remain untouched.">
+              <button className="btn" disabled={!validRows.length} onClick={() => doImport('new-only')}><PlusIcon />Import Unique Only</button>
             </Tooltip>
             {duplicateRows.length > 0 && <Tooltip text="Replace matching existing transactions with the CSV version. This requires confirmation because the existing records are overwritten.">
               <button className="btn danger" onClick={() => {
