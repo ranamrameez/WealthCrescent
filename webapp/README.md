@@ -38,7 +38,7 @@ Use **Import QSE trades** on the main Dashboard or the QSE Dashboard to review a
 
 ## Current session handoff
 
-For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-12-06 — UBL bank PDF import and bank-statement matching are in progress on draft PR #197.** The current branch supports UBL debit/credit PDF parsing and now matches existing Bank transactions by posting date + signed amount, not description, with one-to-one matching for repeated transactions. Exact-head tests, TypeScript checks, production build and browser acceptance remain pending; see `SESSION_HANDOFF.md`.
+For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-12-06 — UBL bank PDF import and bank-statement matching are in progress on draft PR #197.** The current branch supports UBL debit/credit PDF parsing and conservatively matches existing Bank transactions by posting date, signed amount and exact normalized narration/description. Date + amount alone is not treated as identity. Account clear/reimport remains blocked on durable before-image recovery and safe linked-transfer unlinking; see `SESSION_HANDOFF.md`.
 
 - **Planning service migration (2026-11-04, PR #51):** PlanningPage and FinancePlansHierarchy obtain activities, recurring items, summary amounts, statuses and chart data through cached application queries and CalculationEngine. Shared payment/group editors dispatch authenticated service commands for saves, deletions and finance relinking, retaining stale-edit and completed-history checks. Monthly category and module totals now stay separate by currency and follow category/direction filters. This is a feature-branch checkpoint, not a completed app-wide migration or auto-pay release.
 
