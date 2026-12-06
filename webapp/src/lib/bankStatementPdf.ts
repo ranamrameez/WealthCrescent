@@ -10,11 +10,30 @@ export function pdfStatementLines(chunks: PdfTextChunk[]): string[] {
     if (line && Math.abs(line.y - chunk.y) <= 2) line.chunks.push(chunk);
     else lines.push({ y: chunk.y, chunks: [chunk] });
   }
+  let ublBoundaries: number[] | undefined;
   let boundaries: [number, number] | undefined;
   return lines.map(line => {
     const ordered = line.chunks.sort((a, b) => a.x - b.x);
     const text = ordered.map(chunk => chunk.text.trim()).join(' ');
+    if (ublStatementHeader.test(text)) {
+      const starts = [
+        ordered.find(chunk => /^date$/i.test(chunk.text.trim())),
+        ordered.find(chunk => /^particulars$/i.test(chunk.text.trim())),
+        ordered.find(chunk => /^inst\./i.test(chunk.text.trim())),
+        ordered.find(chunk => /^debit$/i.test(chunk.text.trim())),
+        ordered.find(chunk => /^credit$/i.test(chunk.text.trim())),
+        ordered.find(chunk => /^balance$/i.test(chunk.text.trim())),
+      ];
+      if (starts.some(chunk => !chunk) || starts.some((chunk, index) => index > 0 && chunk!.x <= starts[index - 1]!.x)) {
+        throw new Error('The UBL PDF transaction columns could not be separated.');
+      }
+      const positions = starts.map(chunk => chunk!.x);
+      ublBoundaries = positions.slice(1).map((position, index) => (positions[index] + position) / 2);
+      boundaries = undefined;
+      return text;
+    }
     if (balanceHeader.test(text)) {
+      ublBoundaries = undefined;
       const amount = ordered.find(chunk => /^amount$/i.test(chunk.text.trim()));
       const balance = ordered.find(chunk => /^balance$/i.test(chunk.text.trim()));
       const description = ordered.find(chunk => /^(description|narration|details)$/i.test(chunk.text.trim()));
@@ -24,7 +43,18 @@ export function pdfStatementLines(chunks: PdfTextChunk[]): string[] {
       boundaries = [(description.x + amount.x) / 2, (amount.x + balance.x) / 2];
       return text;
     }
-    if (tableHeader.test(text)) boundaries = undefined;
+    if (tableHeader.test(text)) {
+      ublBoundaries = undefined;
+      boundaries = undefined;
+    }
+    if (ublBoundaries) {
+      const columns: string[][] = Array.from({ length: 6 }, () => []);
+      for (const chunk of ordered) {
+        const column = ublBoundaries.findIndex(position => chunk.x < position);
+        columns[column < 0 ? 5 : column].push(chunk.text.trim());
+      }
+      return columns.map(column => column.join(' ')).join('\t');
+    }
     if (!boundaries || !datePrefix.test(text)) return text;
     const [amountStart, balanceStart] = boundaries;
     const columns: string[][] = [[], [], []];
@@ -32,9 +62,9 @@ export function pdfStatementLines(chunks: PdfTextChunk[]): string[] {
     return columns.map(column => column.join(' ')).join('\t');
   });
 }
-
 const tableHeader = /^date\s+(?:description|narration|details)\s+amount$/i;
 const balanceHeader = /^date\s+(?:description|narration|details)\s+amount\s+balance$/i;
+const ublStatementHeader = /^date\s+particulars\s+inst\.\s*no\.\s+debit\s+credit\s+balance$/i;
 const balanceAmount = /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/;
 const datePrefix = /^(\d{4}-\d{2}-\d{2}|\d{1,2}[\s-][a-z]{3}[\s-]\d{4})(?=\s|$)/i;
 const unsupportedDate = /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?=\s|$)/;
@@ -46,16 +76,60 @@ export function parseBankPdfStatement(pages: string[][]): string[][] {
   for (const lines of pages) {
     let inTable = false;
     let hasBalance = false;
+    let isUbl = false;
+    let pending: { date: string; description: string; amount: string } | undefined;
+    const flushPending = () => {
+      if (pending) rows.push([pending.date, pending.description, pending.amount]);
+      pending = undefined;
+    };
     for (const line of lines) {
-      if (tableHeader.test(line) || balanceHeader.test(line)) {
+      if (ublStatementHeader.test(line)) {
+        flushPending();
         inTable = true;
+        isUbl = true;
+        hasBalance = false;
+        foundHeader = true;
+        continue;
+      }
+      if (tableHeader.test(line) || balanceHeader.test(line)) {
+        flushPending();
+        inTable = true;
+        isUbl = false;
         hasBalance = balanceHeader.test(line);
         foundHeader = true;
         continue;
       }
       if (!inTable) {
         if (foundHeader && (datePrefix.test(line) || unsupportedDate.test(line))) {
-          throw new Error('A transaction page is missing the Date, Description and Amount headers.');
+          throw new Error('A transaction page is missing its statement column headers.');
+        }
+        continue;
+      }
+      if (isUbl) {
+        const columns = line.split('\t');
+        if (columns.length !== 6) continue;
+        const [rawDateCell, rawDescription, , rawDebit, rawCredit, rawBalance] = columns;
+        const rawDate = rawDateCell.trim();
+        if (datePrefix.test(rawDate)) {
+          flushPending();
+          const date = parseDateInput(rawDate.replace(/\s+/g, '-').replace(/^(\d)-/, '0$1-'), 'DD-MMM-YYYY');
+          const description = rawDescription.trim();
+          const debitText = rawDebit.trim();
+          const creditText = rawCredit.trim();
+          const balanceText = rawBalance.trim();
+          if (!date || !description || !balanceAmount.test(debitText) || !balanceAmount.test(creditText) || !balanceAmount.test(balanceText)) {
+            throw new Error('A UBL PDF transaction is missing a valid date, description, debit, credit or balance.');
+          }
+          const debit = Number(debitText.replaceAll(',', ''));
+          const credit = Number(creditText.replaceAll(',', ''));
+          if (debit === 0 && credit === 0 && /opening balance/i.test(description)) continue;
+          if ((debit > 0) === (credit > 0)) {
+            throw new Error('A UBL PDF transaction must have exactly one non-zero debit or credit amount.');
+          }
+          pending = { date, description, amount: (debit > 0 ? -debit : credit).toString() };
+        } else if (pending && !rawDate && rawDescription.trim() &&
+          columns.slice(2).every(value => !value.trim())) {
+          pending.description += ' ' + rawDescription.trim();
         }
         continue;
       }
@@ -75,13 +149,13 @@ export function parseBankPdfStatement(pages: string[][]): string[][] {
       }
       rows.push([date, fields[1], amount]);
     }
+    flushPending();
   }
   if (rows.length === 1) {
     throw new Error('No supported text transactions in this PDF. Use a PDF with Date, Description and Amount columns, or export a CSV.');
   }
   return rows;
 }
-
 export async function readPdfTextPages(file: File): Promise<PdfTextChunk[][]> {
   if (file.size > 10_000_000) throw new Error('Choose a PDF no larger than 10 MB.');
   const [{ getDocument, GlobalWorkerOptions }, { default: workerUrl }] = await Promise.all([
