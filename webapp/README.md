@@ -10163,6 +10163,8 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 
 ## Pending
 
+- **UBL bank PDF import — PR [#197](https://github.com/ranamrameez/WealthCrescent/pull/197):** the existing parser is being extended for UBL's separate Debit/Credit columns, wrapped particulars and repeated page headers. Debit/credit direction, opening-balance exclusion and running-balance exclusion have regression coverage in progress; exact-head CI and browser acceptance are still pending. The supplied statement remains private and is not stored in the repository.
+
 - Verify the receipt archive restore flow on desktop and mobile. Then complete the remaining [delivery acceptance](docs/CURRENT_DELIVERY_STATUS.md) for PR #51.
 
 - **PR #51 remaining architecture work:** migrate legacy module summaries/planning tools and other UI consumers; implement a transaction-safe multi-workbook repository before enabling scheduled app-only auto-pay, deterministic execution history, pending native-ledger creation and explicit settlement/void workflows. Existing whole-workbook cloud replacement must not race backend ledger writes. Keep the PR draft. Local Planning read/navigation/editor-cancel review is now available; complete dashboard/mobile and write-flow acceptance separately.
