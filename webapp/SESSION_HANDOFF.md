@@ -1,3 +1,7 @@
+## 2026-12-06 — UBL debit/credit PDF import (PR #197)
+
+Claim `bank-pdf-import-ubl` is in progress on [PR #197](https://github.com/ranamrameez/WealthCrescent/pull/197), branch `work/bank-pdf-import-ubl`, based on current `main`. The existing bank PDF parser now recognizes the UBL Date / Particulars / Inst. No. / Debit / Credit / Balance layout, normalizes debit/credit signs, skips the opening-balance row, ignores the running balance, and joins wrapped particulars. Focused parser regressions and import documentation are added. Exact-head full suite, TypeScript checks, production build, browser acceptance and merge are still pending; do not claim success until CI passes. The supplied 15-page statement remains outside the repository.
+
 ## 2026-11-22 — PR #51 merged and follow-up ownership
 
 [PR #51](https://github.com/ranamrameez/WealthCrescent/pull/51) is on `main` as `6dda934`. [Actions 569](https://github.com/ranamrameez/WealthCrescent/actions/runs/44551173630) passed before merge. Desktop/mobile and emulator acceptance remain open. Scheduled payments remain inactive.
