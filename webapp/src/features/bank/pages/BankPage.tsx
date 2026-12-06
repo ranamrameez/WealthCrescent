@@ -1457,22 +1457,17 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   }), [rows, dateCol, descCol, amountCol, flipSign]);
 
   // Manual descriptions are user-authored labels, not reliable bank identifiers.
-  // Match statement rows to existing account entries by posting date + signed amount,
-  // consuming each existing entry at most once so repeated same-day payments survive.
-  const fingerprint = (t: { date: string; amount: number }) => t.date + '|' + t.amount.toFixed(8);
-  const existingByFingerprint = useMemo(() => {
-    const map = new Map<string, BankTransaction[]>();
-    transactions.filter((t) => t.accountId === account.id).forEach((t) => {
-      const key = fingerprint(t);
-      map.set(key, [...(map.get(key) ?? []), t]);
-    });
-    return map;
-  }, [transactions, account.id]);
+  // Match only on posting date, signed amount and exact normalized narration.
+  // This intentionally leaves differently labelled manual entries untouched.
+  const existingAccountTransactions = useMemo(
+    () => transactions.filter((transaction) => transaction.accountId === account.id),
+    [transactions, account.id],
+  );
 
   const validRows = mappedRows.filter((r) => r.valid && r.date) as Array<typeof mappedRows[number] & { date: string }>;
   const matchedExistingByIndex = useMemo(
-    () => matchBankStatementRowsOneToOne(validRows, [...existingByFingerprint.values()].flat()),
-    [validRows, existingByFingerprint],
+    () => matchBankStatementRowsOneToOne(validRows, existingAccountTransactions),
+    [validRows, existingAccountTransactions],
   );
   const duplicateRows = useMemo(
     () => validRows.filter((row) => matchedExistingByIndex.has(row.index)),
@@ -1504,7 +1499,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
       {compact && null}
       {!compact && <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
         <span className="text-muted">Import into {accountDisplayName(account)} from {STATEMENT_FILE_FORMATS}.</span>
-        <Tooltip text="Choose a statement file, map its columns, review the import, then confirm. Existing transactions are matched one-to-one by date + signed amount. Descriptions are not used because manually entered labels can differ from bank narration." />
+        <Tooltip text="Choose a statement file, map its columns, review the import, then confirm. Existing transactions are matched one-to-one by date, signed amount and exact normalized narration. Differently labelled manual entries are preserved." />
       </div>}
       {!compact && <button className="btn secondary" onClick={() => fileInput.current?.click()}>Choose statement file</button>}
       <input ref={fileInput} type="file" accept={STATEMENT_FILE_ACCEPT} aria-label={`Statement file (${STATEMENT_FILE_FORMATS})`} className="hidden-file-input" onChange={(e) => { const file = e.target.files?.[0]; if (file) onFile(file); e.target.value = ''; }} />
@@ -1536,8 +1531,8 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
           {duplicateRows.length > 0 && <Notice tone="warning" className="mt-md"><strong>{duplicateRows.length} matching transaction{duplicateRows.length === 1 ? '' : 's'} already exist.</strong><div className="text-muted mt-sm">Import new only skips them. Replace duplicates overwrites matching existing transactions and requires confirmation.</div></Notice>}
           <div className="row gap-sm" style={{ justifyContent: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
             <button className="btn secondary" onClick={reset}>Cancel</button>
-            <Tooltip text="Skip rows that already exist in this account, based on date + signed amount (not description). New rows are imported.">
-              <button className="btn" disabled={!validRows.length} onClick={() => doImport('new-only')}><PlusIcon />Import new only</button>
+            <Tooltip text="Import only rows not already matched in this account by date, signed amount and exact normalized narration. Differently labelled manual entries remain untouched.">
+              <button className="btn" disabled={!validRows.length} onClick={() => doImport('new-only')}><PlusIcon />Import Unique Only</button>
             </Tooltip>
             {duplicateRows.length > 0 && <Tooltip text="Replace matching existing transactions with the CSV version. This requires confirmation because the existing records are overwritten.">
               <button className="btn danger" onClick={() => {
