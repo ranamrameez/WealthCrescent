@@ -45,7 +45,7 @@ const PSX_NAV_ITEMS = [
  * structural outlier. Asked the user how to fix it (collapse vs. just a
  * visual separator vs. leave it) — chose collapse-by-default. Collapsed on
  * first visit; once expanded it stays expanded (persisted, same
- * localStorage-remembered pattern as the whole-sidebar collapse in
+ * in-memory pattern as the whole-sidebar collapse in
  * AppShell.tsx) so a user who's shown they want to navigate between
  * Dashboard/Portfolio/etc. isn't forced to re-expand on every reload.
  *
