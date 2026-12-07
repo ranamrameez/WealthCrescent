@@ -13,7 +13,7 @@ const keys = new Set([
   'tj.data', 'tj.prices', 'tj.fees', 'tj.log', 'tj.ptime', 'tj.dayb',
   'tj.calculator.qa', 'tj.calculator.ps', 'tj.calculator.fees.qa', 'tj.calculator.fees.ps',
 ]);
-const keyPrefix = 'WealthCrescent.tradeJournal.';
+const encodeJournalKey = (key: string) => key.replaceAll('.', '%2E');
 
 function appearance(theme: string) {
   const style = getComputedStyle(document.documentElement);
@@ -82,7 +82,7 @@ export function TradingToolPage({ tool }: { tool: 'journal-qse' | 'journal-psx' 
           const saved = snapshot.val();
           if (saved && typeof saved === 'object') {
             for (const key of keys) {
-              const value = saved[encodeURIComponent(key)];
+              const value = saved[encodeJournalKey(key)];
               if (typeof value === 'string') values[key] = value;
             }
           }
@@ -97,7 +97,7 @@ export function TradingToolPage({ tool }: { tool: 'journal-qse' | 'journal-psx' 
           return;
         }
         try {
-          await update(databaseRef(db, path), { [encodeURIComponent(data.key)]: data.value });
+          await update(databaseRef(db, path), { [encodeJournalKey(data.key)]: data.value });
         } catch {
           port1.postMessage({ error: true });
         }
