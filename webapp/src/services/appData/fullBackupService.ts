@@ -9,6 +9,8 @@ import { CLOUD_PATH_SUFFIX, CREATE_EMPTY } from './workbookRegistry';
 type ModuleKey = keyof typeof CREATE_EMPTY;
 type Account = Record<string, unknown>;
 const moduleKeys = Object.keys(CREATE_EMPTY) as ModuleKey[];
+const auxiliaryPaths = ['tradeJournal', 'statementReconciliationBackups'] as const;
+type AuxiliaryPath = typeof auxiliaryPaths[number];
 const paymentModules: ModuleKey[] = ['cash', 'bank', 'plannedCash', 'plannedBank', 'interEntityTransfers'];
 const object = (value: unknown): value is Account => !!value && typeof value === 'object' && !Array.isArray(value);
 const clone = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
@@ -40,6 +42,11 @@ export async function exportFullCloudBackup(uid: string) {
   const result: Account = {};
   for (const key of moduleKeys) result[key] = account[CLOUD_PATH_SUFFIX[key]] ?? CREATE_EMPTY[key]();
   result[PAYMENT_EXECUTIONS_PATH] = account[PAYMENT_EXECUTIONS_PATH] ?? [];
+  for (const path of auxiliaryPaths) {
+    const value = account[path];
+    if (value != null && !object(value)) throw new Error(`Invalid account data at ${path}; review the cloud account before exporting.`);
+    result[path] = value ?? {};
+  }
   result._backup = { version: 2, scope: 'cloud', owner: uid, createdAt: new Date().toISOString() };
   return clone(result);
 }
@@ -91,6 +98,7 @@ export interface FullBackupPreview {
   readonly modules: readonly ModuleKey[];
   readonly includesPaymentHistory: boolean;
   readonly executionCount: number;
+  readonly includesAuxiliaryData: boolean;
 }
 interface ReviewedRestore {
   user: ReturnType<typeof identity>;
@@ -100,6 +108,7 @@ interface ReviewedRestore {
   payload: Account;
   modules: ModuleKey[];
   includesHistory: boolean;
+  auxiliaryPaths: AuxiliaryPath[];
 }
 const reviews = new WeakMap<FullBackupPreview, ReviewedRestore>();
 
@@ -116,7 +125,8 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
     throw new Error('This cloud backup is missing its payment execution history. Review the original backup.');
   }
   const modules = moduleKeys.filter(key => file[key] != null || key === 'qse' && file.workbook != null);
-  if (!modules.length) throw new Error('No recognized module data found in that file.');
+  const includedAuxiliary = auxiliaryPaths.filter(path => Object.prototype.hasOwnProperty.call(file, path));
+  if (!modules.length && !includedAuxiliary.length) throw new Error('No recognized module or account data found in that file.');
   const includesHistory = Object.prototype.hasOwnProperty.call(file, PAYMENT_EXECUTIONS_PATH);
   if (includesHistory && moduleKeys.some(key => !modules.includes(key))) {
     throw new Error('Restore payment history together with every module from a full cloud backup.');
@@ -137,8 +147,24 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
     expected[path] = fingerprint(account[path] ?? null);
   }
   if (includesHistory) payload[PAYMENT_EXECUTIONS_PATH] = clone(history);
-  const preview = Object.freeze({ owner: uid, modules: Object.freeze([...modules]), includesPaymentHistory: includesHistory, executionCount: history.length });
-  reviews.set(preview, { user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory });
+  for (const path of includedAuxiliary) {
+    const raw = file[path];
+    if (!object(raw) || Object.keys(raw).some(key => /[.#$\[\]/\\u0000-\\u001f\\u007f]/.test(key))) {
+      throw new Error(`Invalid account data in backup: ${path}.`);
+    }
+    if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
+      throw new Error('Invalid Trade Journal data in the backup.');
+    }
+    if (path === 'statementReconciliationBackups' && Object.values(raw).some(value =>
+      !object(value) || typeof value.snapshot !== 'string' || typeof value.brokerId !== 'string' ||
+      !['qse', 'psx'].includes(String(value.module)) || typeof value.createdAt !== 'string')) {
+      throw new Error('Invalid statement reconciliation recovery data in the backup.');
+    }
+    payload[path] = clone(raw);
+    expected[path] = fingerprint(account[path] ?? null);
+  }
+  const preview = Object.freeze({ owner: uid, modules: Object.freeze([...modules]), includesPaymentHistory: includesHistory, executionCount: history.length, includesAuxiliaryData: includedAuxiliary.length > 0 });
+  reviews.set(preview, { user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory, auxiliaryPaths: [...includedAuxiliary] });
   return preview;
 }
 
@@ -149,7 +175,8 @@ export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
   if (!reviewed || identity(preview.owner) !== reviewed.user || workbookSyncEpoch() !== reviewed.epoch) {
     throw new Error('Review this backup again before restoring.');
   }
-  const finish = beginWorkbookMaintenance(reviewed.modules.map(key => CLOUD_PATH_SUFFIX[key]));
+  const restoredPaths = [...reviewed.modules.map(key => CLOUD_PATH_SUFFIX[key]), ...reviewed.auxiliaryPaths];
+  const finish = beginWorkbookMaintenance(restoredPaths);
   const epoch = workbookSyncEpoch();
   const active = () => auth?.currentUser === reviewed.user && workbookSyncEpoch() === epoch;
   const stamp = new Date().toISOString();
@@ -171,10 +198,11 @@ export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
     if (!result.committed) throw rejection ?? new Error('The backup was not restored. Review it again.');
     const saved = result.snapshot.val() as Account | null;
     if (!saved || reviewed.modules.some(key => (saved[CLOUD_PATH_SUFFIX[key]] as Account | undefined)?._updated !== stamp) ||
-      reviewed.includesHistory && fingerprint(saved[PAYMENT_EXECUTIONS_PATH] ?? []) !== fingerprint(payload[PAYMENT_EXECUTIONS_PATH])) {
+      reviewed.includesHistory && fingerprint(saved[PAYMENT_EXECUTIONS_PATH] ?? []) !== fingerprint(payload[PAYMENT_EXECUTIONS_PATH]) ||
+      reviewed.auxiliaryPaths.some(path => fingerprint(saved[path] ?? null) !== fingerprint(payload[path]))) {
       throw new Error('Could not verify the restored snapshot. Reload the original account before retrying.');
     }
     reviews.delete(preview);
-    finish(Object.fromEntries(reviewed.modules.map(key => [CLOUD_PATH_SUFFIX[key], saved[CLOUD_PATH_SUFFIX[key]] ?? null])));
+    finish(Object.fromEntries(restoredPaths.map(path => [path, saved[path] ?? null])));
   } finally { finish(); }
 }
