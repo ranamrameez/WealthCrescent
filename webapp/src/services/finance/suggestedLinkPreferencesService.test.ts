@@ -1,25 +1,44 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { readSuggestedLinkPreferences, saveSuggestedLinkPreferences } from './suggestedLinkPreferencesService';
 const auth = vi.hoisted(() => ({ uid: 'fixture' as string | undefined }));
+const cloud = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
 vi.mock('../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => auth.uid ? { uid: auth.uid } : null }));
-afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); auth.uid = 'fixture'; });
-it('round-trips per-account rejection and popup settings and tolerates malformed saved preferences', () => {
-  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: [] });
-  saveSuggestedLinkPreferences('fixture', { popup: true, rejected: ['one', 'one', 'two'] });
-  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: true, rejected: ['one', 'two'] });
-  localStorage.setItem('wc:suggested-links:fixture', '{malformed');
-  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: [] });
+vi.mock('../../lib/firebase/client', () => ({ db: {} }));
+vi.mock('firebase/database', () => ({
+  get: cloud.get,
+  update: cloud.update,
+  ref: (_db: unknown, path: string) => path,
+}));
+import { loadSuggestedLinkPreferences, readSuggestedLinkPreferences, saveSuggestedLinkPreferences } from './suggestedLinkPreferencesService';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  auth.uid = 'fixture';
+  cloud.get.mockReset();
+  cloud.update.mockReset();
 });
-it('denies foreign-account writes and hides the previous account preferences after sign-out', () => {
-  saveSuggestedLinkPreferences('fixture', { popup: true, rejected: ['one'] });
-  expect(() => saveSuggestedLinkPreferences('other', { popup: true, rejected: [] })).toThrow(/Sign in/);
+
+it('loads and saves normalized preferences from the signed-in Firebase account', async () => {
+  cloud.get.mockResolvedValue({ val: () => ({ popup: true, rejected: ['one', 'one', 'two'] }) });
+  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: [] });
+  expect(await loadSuggestedLinkPreferences('fixture')).toEqual({ popup: true, rejected: ['one', 'two'] });
+  await saveSuggestedLinkPreferences('fixture', { popup: false, rejected: ['three', 'three'] });
+  expect(cloud.update).toHaveBeenCalledWith('users/fixture/profile', {
+    suggestedLinkPreferences: { popup: false, rejected: ['three'] },
+  });
+  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: ['three'] });
+});
+
+it('denies foreign-account access and hides cached preferences after sign-out', async () => {
+  cloud.get.mockResolvedValue({ val: () => ({ popup: true, rejected: ['one'] }) });
+  await loadSuggestedLinkPreferences('fixture');
   auth.uid = undefined;
   expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: [] });
-  expect(() => saveSuggestedLinkPreferences('fixture', { popup: false, rejected: [] })).toThrow(/Sign in/);
-  auth.uid = 'fixture';
-  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: true, rejected: ['one'] });
+  await expect(loadSuggestedLinkPreferences('fixture')).rejects.toThrow(/Sign in/);
+  await expect(saveSuggestedLinkPreferences('fixture', { popup: false, rejected: [] })).rejects.toThrow(/Sign in/);
 });
-it('reports storage failures rather than claiming the decision was saved', () => {
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-  expect(() => saveSuggestedLinkPreferences('fixture', { popup: true, rejected: ['one'] })).toThrow(/could not be saved/);
+
+it('does not claim preferences were saved when the cloud write fails', async () => {
+  cloud.update.mockRejectedValue(new Error('permission denied'));
+  await expect(saveSuggestedLinkPreferences('fixture', { popup: true, rejected: ['one'] })).rejects.toThrow(/permission denied/);
+  expect(readSuggestedLinkPreferences('fixture')).toEqual({ popup: false, rejected: [] });
 });
