@@ -3,6 +3,7 @@ import { PAYMENT_EXECUTIONS_PATH } from '../../lib/firebase/paymentPaths';
 import { auth, db, firebaseReady } from '../../lib/firebase/client';
 import { beginWorkbookMaintenance } from '../../lib/firebase/workbookMaintenance';
 import { resetAllLocalWorkbooks } from '../../lib/resetLocalData';
+import { clearLegacyDeviceStorage } from './localWorkbookBackupService';
 import { CLOUD_PATH_SUFFIX, CREATE_EMPTY } from './workbookRegistry';
 
 /** Explicit confirmed user command; never invoked by mounting or signing in. */
@@ -20,9 +21,14 @@ export async function removeAllFinancialData(expectedUid: string) {
     // One acknowledged multi-path update: no partial deletion across modules.
     // Empty shapes intentionally replace data rather than null, preserving cloud-first sync.
     await update(ref(db, 'users/' + expectedUid), updates);
+    let cleanupError: unknown;
     if (auth.currentUser?.uid === expectedUid) {
-      resetAllLocalWorkbooks();
+      try { await clearLegacyDeviceStorage(); } catch (error) { cleanupError = error; }
+      resetAllLocalWorkbooks({ persistLocal: false });
       finish(updates, true);
+    }
+    if (cleanupError) {
+      throw new Error('Cloud financial data was removed and in-memory state was reset, but legacy browser storage could not be fully cleared. Close other WealthCrescent tabs and complete cleanup.', { cause: cleanupError });
     }
   } finally { finish(); }
 }
