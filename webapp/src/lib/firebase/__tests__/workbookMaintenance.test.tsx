@@ -14,16 +14,16 @@ it('clears a stale device workbook and blocks implicit upload when the cloud pat
   vi.useFakeTimers();
   type Workbook = { entries: string[] };
   type State = { workbook: Workbook; setWorkbook: (workbook: Workbook, opts?: { skipPersist?: boolean }) => void };
-  let setWorkbook!: ReturnType<typeof vi.fn>;
-  const store = create<State>(set => {
-    setWorkbook = vi.fn((workbook: Workbook) => set({ workbook }));
-    return { workbook: { entries: ['stale-device-data'] }, setWorkbook };
-  });
+  let capturedOptions: { skipPersist?: boolean } | undefined;
+  const store = create<State>(set => ({
+    workbook: { entries: ['stale-device-data'] },
+    setWorkbook: (workbook, opts) => { capturedOptions = opts; set({ workbook }); },
+  }));
   const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'new-owner' } as User, () => ({ entries: [] })));
 
   act(() => mock.listener?.({ val: () => null }));
   expect(store.getState().workbook).toEqual({ entries: [] });
-  expect(setWorkbook).toHaveBeenCalledWith({ entries: [] }, { skipPersist: true });
+  expect(capturedOptions).toEqual({ skipPersist: true });
   expect(result.current.cloudEmpty).toBe(true);
 
   act(() => store.getState().setWorkbook({ entries: ['new-edit'] }));
