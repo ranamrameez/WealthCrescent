@@ -35,3 +35,5 @@ Live verification remains pending a configured auth APK, a device with Google Pl
 ## Retirement implementation (2026-12-07)
 
 The native preview no longer permits creating, editing or deleting Cash entries in the device ledger. Existing SharedPreferences entries are shown read-only in the Accounts tab. The user must save a JSON recovery file through Android's document picker; only after a successful export can they explicitly confirm clearing the old device copy. The overview no longer presents the device ledger as an account balance. The signed-in account experience remains cloud-backed. The legacy preference file is not cleared automatically.
+
+**Recovery limitation:** The JSON file is a device-recovery archive only; it is not accepted by the cloud backup restore flow and does not automatically migrate entries into a Firebase account. Review the file and re-enter only the records that belong to the intended account after sign-in. A validated owner-reviewed migration workflow is still outstanding.
