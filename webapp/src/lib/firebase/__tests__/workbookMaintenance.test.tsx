@@ -131,6 +131,9 @@ it('aborts initialization when a second client creates its workbook first', asyn
   const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({ workbook: { entries: ['local'] }, setWorkbook: workbook => set({ workbook }) }));
   const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'owner' } as User, () => ({ entries: [] })));
   act(() => mock.listener?.({ val: () => null }));
+  expect(store.getState().workbook.entries).toEqual([]);
+  // Only an explicit post-snapshot user action may create a migration draft.
+  act(() => store.getState().setWorkbook({ entries: ['local'] }));
   await expect(result.current.uploadLocalToCloud()).rejects.toThrow('Cloud data changed');
   expect(mock.set).not.toHaveBeenCalled();
   expect(store.getState().workbook.entries).toEqual(['local']);
@@ -168,7 +171,7 @@ it('invalidates a pending initialization when the signed-in account changes', as
   act(() => mock.listener?.({ val: () => null }));
   const startUpload = result.current.uploadLocalToCloud;
   const upload = startUpload();
-  expect(retry?.(null)).toMatchObject({ entries: ['local'] });
+  expect(retry?.(null)).toMatchObject({ entries: [] });
   rerender({ uid: 'next-user' });
   expect(retry?.(null)).toBeUndefined();
   finish?.({ committed: false });
