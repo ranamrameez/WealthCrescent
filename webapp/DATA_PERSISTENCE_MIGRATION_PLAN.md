@@ -4,7 +4,7 @@
 
 ## Decision
 
-All user-owned state, including financial workbooks, account settings (appearance, font, density, number/date display, enabled currencies, onboarding state and layout preferences), and review preferences must be persisted to the account database and synchronized across devices. App-owned localStorage, sessionStorage, IndexedDB, Cache API, SharedPreferences, local files and SQLite are not permitted for financial/account data. Only transient in-memory state is allowed. Firebase SDK-managed authentication/session persistence is a separate exception.
+All user-owned state, including financial workbooks, account settings (appearance, font, density, number/date display, enabled currencies, onboarding state and layout preferences), and review preferences must be persisted to the account database and synchronized across devices. App-owned localStorage, sessionStorage, IndexedDB, Cache API, chrome.storage.local, SharedPreferences, local files and SQLite are not permitted for financial/account data or authoritative extension state. Only transient in-memory state is allowed. Firebase SDK-managed authentication/session persistence is a separate exception.
 
 ## Target architecture
 
@@ -32,7 +32,7 @@ Keep persistence behind a shared application-service/repository boundary. Web an
 ## Safe migration phases
 
 ### Phase 0 — inventory and containment (P0)
-- enumerate every browser storage key, persistence middleware, Android persistent store, Firebase path and write entry point
+- enumerate every web storage key, persistence middleware, Chrome extension storage key/IndexedDB database, Android persistent store, Firebase path and write entry point
 - classify Firebase SDK-managed auth persistence separately
 - gate account data until auth and cloud ownership are resolved
 - clear in-memory account state on the first resolved auth identity and every later UID transition
@@ -61,7 +61,7 @@ Keep persistence behind a shared application-service/repository boundary. Web an
 - verify account APK and preview APK both avoid persistent app-owned financial records
 
 ### Phase 4 — remove app-owned local storage
-- remove all app-owned localStorage/sessionStorage/IndexedDB and native SharedPreferences/files/SQLite persistence, including preferences, favourites, FX caches, import drafts and dismissal markers
+- remove all app-owned localStorage/sessionStorage/IndexedDB/chrome.storage.local and native SharedPreferences/files/SQLite persistence, including preferences, favourites, FX caches, import drafts, extension audit/status caches and dismissal markers
 - delete legacy application-owned keys/files only after verified backup and explicit migration acceptance
 - retain only Firebase SDK-managed authentication/session storage required by the platform
 - add static checks/tests that fail if app-owned persistence APIs are reintroduced
