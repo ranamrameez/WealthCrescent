@@ -11,7 +11,7 @@ export interface EntryStoreState<TSettings, TEntry extends { id: string }> {
   addEntry: (entry: TEntry) => void;
   /** Adds many entries in one persist/set cycle — for bulk operations like
    * CSV import, where calling `addEntry` in a loop would re-persist to
-   * localStorage once per row. Mirrors `bankWorkbookStore.ts`'s
+   * in-memory state only. The shared cloud sync hook persists the
    * `addTransactions`. */
   addEntries: (entries: TEntry[]) => void;
   updateEntry: (id: string, patch: Partial<TEntry>) => void;
