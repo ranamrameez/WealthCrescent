@@ -4,9 +4,11 @@ import type { User } from 'firebase/auth';
 import { onValue, ref, runTransaction } from 'firebase/database';
 import { useEffect, useRef, useState } from 'react';
 import type { StoreApi, UseBoundStore } from 'zustand';
-import { db, firebaseReady } from './client';
+import { auth, db, firebaseReady } from './client';
 
 const PUSH_DEBOUNCE_MS = 900;
+
+const authCurrentUid = (uid: string) => auth?.currentUser?.uid === uid;
 
 /** The only shape this hook actually touches — `workbook` and `setWorkbook`
  * — deliberately smaller than the full stock-exchange `WorkbookStoreState`
@@ -34,6 +36,25 @@ export interface MinimalWorkbookStore<TWorkbook> {
  * a note carried `note: undefined`. */
 export function stripUndefinedDeep<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+type ReviewedCommit = (expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => Promise<void>;
+const reviewedCommitters = new Map<string, ReviewedCommit>();
+const reviewedCommitKey = (uid: string, path: string) => uid + ':' + path;
+
+/** Applies a reviewed import directly through the active workbook's RTDB transaction.
+ * The active sync session refreshes its baseline before updating the in-memory store,
+ * so the normal debounced writer cannot replay the same import or overwrite a newer revision. */
+export function commitReviewedCloudWorkbook<T>(
+  uid: string,
+  cloudPathSuffix: string,
+  expected: T,
+  next: T,
+  applyLocal?: (workbook: T) => void,
+): Promise<void> {
+  const commit = reviewedCommitters.get(reviewedCommitKey(uid, cloudPathSuffix));
+  if (!commit) return Promise.reject(new Error('Cloud sync is not ready for this account. Wait for the workbook to finish loading and review the import again.'));
+  return commit(expected, next, applyLocal as ((workbook: unknown) => void) | undefined);
 }
 
 /** Generic per-module Firebase sync, factored out so every module (QSE,
@@ -130,6 +151,55 @@ export function useWorkbookCloudSync<TWorkbook>(
       timer = setTimeout(() => void flush(), PUSH_DEBOUNCE_MS);
     };
 
+
+    const commitReviewed: ReviewedCommit = async (expectedWorkbook, nextWorkbook, applyLocal) => {
+      refreshEpoch();
+      if (closed || workbookSyncPaused(cloudPathSuffix) || writing || pending || conflict || baseline === undefined) {
+        throw new Error('The workbook is busy or has unsaved changes. Wait for cloud sync, then review the import again.');
+      }
+      const expectedKey = fingerprint(expectedWorkbook);
+      const stamp = new Date().toISOString();
+      const active = () => !closed && authCurrentUid(user.uid) && workbookSyncEpochFor(cloudPathSuffix) === sessionEpoch && !workbookSyncPaused(cloudPathSuffix);
+      const result = await runTransaction(workbookRef, (current: unknown) => {
+        if (!active()) return undefined;
+        const remote = current === null ? createEmpty() : (() => {
+          if (!current || typeof current !== 'object' || Array.isArray(current)) return current;
+          const { _updated: _updatedAt, ...value } = current as Record<string, unknown>;
+          return value;
+        })();
+        if (fingerprint(remote) !== expectedKey) return undefined;
+        return stripUndefinedDeep({ ...(nextWorkbook as Record<string, unknown>), _updated: stamp });
+      }, { applyLocally: false });
+      if (!active()) throw new Error('The active account or workbook changed during import.');
+      if (!result.committed) {
+        conflict = true;
+        setStatus('Cloud conflict — the workbook changed after review. Reopen the import and compare the latest cloud data.');
+        throw new Error('Cloud data changed after this import was reviewed. Reopen the review before applying it.');
+      }
+      const committed = (result.snapshot?.val() ?? { ...(nextWorkbook as object), _updated: stamp }) as Snapshot;
+      baseline = committed;
+      latest = committed;
+      pending = undefined;
+      conflict = false;
+      setCloudEmpty(false);
+      setWorkbookOwner(user.uid);
+      setResolvedUid(user.uid);
+      setStatus('Synced');
+      const { _updated: _updatedAt, ...workbook } = committed as Snapshot & Record<string, unknown>;
+      applying = true;
+      try {
+        if (applyLocal) applyLocal(workbook);
+        else useStore.getState().setWorkbook({ ...createEmpty(), ...workbook } as TWorkbook, { skipPersist: true });
+      } catch (error) {
+        applying = false;
+        applyRemote(committed);
+        throw new Error('The cloud import was committed, but this tab could not refresh its view. Reload the account before continuing.', { cause: error });
+      } finally {
+        applying = false;
+      }
+    };
+    const commitKey = reviewedCommitKey(user.uid, cloudPathSuffix);
+    reviewedCommitters.set(commitKey, commitReviewed);
     const persist = async (draft: NonNullable<typeof pending>, expected: Snapshot) => {
       const expectedKey = fingerprint(expected);
       const eventsBeforeWrite = remoteEvents;
@@ -256,6 +326,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       unsubscribeStore();
       unsubscribeMaintenance();
       unsubscribeRemote();
+      if (reviewedCommitters.get(commitKey) === commitReviewed) reviewedCommitters.delete(commitKey);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid, cloudPathSuffix, useStore]);
