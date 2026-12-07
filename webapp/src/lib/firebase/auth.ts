@@ -55,11 +55,15 @@ export async function signOutUser() {
   resetAllLocalWorkbooks({ persistLocal: false });
 
   // This app must not retain financial or account state on the device after
-  // sign-out. Clear the legacy IndexedDB database and the complete origin
-  // local/session storage, including dynamic per-user keys and old snapshots.
-  await deleteLegacyFinancialDatabase();
-  window.localStorage.clear();
-  window.sessionStorage.clear();
+  // sign-out. Attempt every cleanup even if one browser storage API fails.
+  const cleanupErrors: unknown[] = [];
+  try { window.localStorage.clear(); } catch (error) { cleanupErrors.push(error); }
+  try { window.sessionStorage.clear(); } catch (error) { cleanupErrors.push(error); }
+  try { await deleteLegacyFinancialDatabase(); } catch (error) { cleanupErrors.push(error); }
+  if (cleanupErrors.length) {
+    console.error('Signed out, but one or more legacy browser stores could not be cleared.', cleanupErrors);
+    throw new Error('You are signed out, but some legacy device data could not be cleared. Close other WealthCrescent tabs and retry cleanup.');
+  }
 }
 
 export async function resetPassword(email: string) {
