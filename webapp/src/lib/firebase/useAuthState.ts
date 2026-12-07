@@ -52,14 +52,15 @@ export function useAuthState(): AuthState {
       .catch((e) => toast(e instanceof Error ? e.message : 'Google sign-in failed.'));
     onAuthStateChanged(auth, (user) => {
       const uid = user?.uid ?? null;
-      // Every page load starts with untrusted legacy device state. Clear the
-      // in-memory account stores on the first resolved identity as well as
-      // every later UID transition. Keep the old persisted snapshot untouched
-      // for the explicit recovery export; never flush it into the new account.
-      if (lastUid === undefined || uid !== lastUid) {
+      // Hide account pages while switching identity, then clear the
+      // in-memory stores without overwriting legacy device snapshots. Only
+      // after the reset is complete do we resolve auth and reveal cloud data.
+      const identityChanged = lastUid === undefined || uid !== lastUid;
+      lastUid = uid;
+      if (identityChanged) {
+        useAuthStore.setState({ user, authResolved: false });
         resetAllLocalWorkbooks({ persistLocal: false });
       }
-      lastUid = uid;
       useAuthStore.setState({ user, authResolved: true });
     });
   } else if (!started && !firebaseReady) {
