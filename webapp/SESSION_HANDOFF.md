@@ -13,15 +13,22 @@ Confirmed source findings:
 - Firebase profile preferences are cloud-synced, but the Zustand stores still hydrate/persist locally and the initial cloud-missing path can seed cloud from local preference values.
 - Android preview Cash is persisted in SharedPreferences (`local_cash_ledger`). Signed-in Cash/Bank paths are separately UID-scoped RTDB workflows.
 
-Safety: no device-local data has been deleted, migrated or uploaded. First verify recovery exports and classify device-only records. Do not silently clear legacy local data. Firebase SDK-managed authentication/session persistence is a separate platform exception.
+Implemented on `work/cloud-only-persistence` / PR #198 (latest source changes before this handoff update: web sign-out cleanup and Account confirmation; Android sign-out guard; docs updated):
+- Web sign-out runs Firebase sign-out first, resets in-memory workbook stores without scheduling local writes, clears the complete origin localStorage/sessionStorage, and deletes the legacy IndexedDB database `wealthcrescent-finance`. It reports incomplete cleanup if a storage API fails or the database is blocked.
+- Account page confirms that sign-out clears device data while Firebase cloud records remain intact, and tells the user to export device-only recovery data first.
+- Native Android sign-out refuses to proceed while legacy device-only Cash rows remain. The owner must export the JSON recovery archive and explicitly clear the preference file first; sign-out deletes the file again as a final check.
+- Native Cash remains read-only and is not part of the cloud restore flow. Recovery archive import/migration is not implemented.
+- Focused web tests cover sign-out cleanup and failure safety. Exact-head CI is pending; do not claim the full suite/build has passed until Actions completes.
 
-Next actions:
-1. Finish inventory of all browser/native persistence and import/export/reset paths.
-2. Implement and test containment: gate account UI until auth/cloud ownership resolves; reset in-memory state on first auth resolution and UID changes; empty cloud means empty memory; block local-to-cloud writes when cloud is null/unknown/unavailable.
-3. Remove web app-owned persistence and local preference fallbacks incrementally; move account preferences to UID-scoped cloud profile.
-4. Retire persistent Android offline Cash and make offline financial workflows read-only.
-5. Remove legacy storage only after verified export and explicit owner-reviewed migration.
-6. Run web full suite, both TypeScript checks, production build, Android tests/builds and exact-head CI. No source implementation or runtime verification is claimed yet.
+Remaining P0 actions:
+1. Remove web workbook localStorage hydration and `scheduleLocalStorageWrite` writers; replace QSE/PSX import-review local snapshot guards with RTDB revision/transaction guards before deleting those snapshots.
+2. Remove all remaining app-owned browser persistence: preferences, favourites, FX/PSX caches, statement reconciliation/review snapshots, last-used form values, module/sidebar state and dynamic per-user keys. Keep only transient memory and Firebase SDK-managed auth/session persistence.
+3. Finish cloud-only account preference loading/saving with no local fallback on missing cloud values.
+4. Remove or migrate the Chrome extension's local audit/status/preferences and assess its Firebase credential persistence separately.
+5. Complete Android account-switch/sign-out/device acceptance and remove the native recovery-only SharedPreferences feature after owner-reviewed recovery.
+6. Run full web tests, both TypeScript checks, production build, Android unit tests and both APK builds on the exact final PR head. Preserve PR #197 and all recent broker/account-isolation changes.
+
+Web sign-out now intentionally purges local browser recovery keys after explicit confirmation; users must export any device-only records before signing out. Native Android blocks sign-out until the legacy Cash copy is exported and cleared. Firebase SDK-managed authentication/session persistence remains a separate platform exception.
 
 Repository workflow: use the existing claimed branch and draft PR; small commits; update web/Android registers, migration plan and handoff; never push directly to main. Preserve all current financial logic, broker isolation, import/restore behavior and recent changes.
  
