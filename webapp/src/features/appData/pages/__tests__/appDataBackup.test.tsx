@@ -36,8 +36,8 @@ it('shows export progress without mislabeling the import control', async () => {
   render(<MemoryRouter><AppDataPage /></MemoryRouter>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Export full cloud backup' }));
-  expect(await screen.findByRole('button', { name: 'Exporting backup…' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Choose file to import' })).toBeDisabled();
+  expect((await screen.findByRole('button', { name: 'Exporting backup…' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Choose file to import' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('status')).toHaveTextContent('Preparing your full cloud backup');
   expect(screen.getByRole('status')).toHaveTextContent('Keep this page open');
 
