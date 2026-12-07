@@ -166,32 +166,42 @@ it('exposes a workbook owner only after applying that account’s remote data', 
   expect(result.current.workbookOwner).toBe('next-user');
 });
 
-it('invalidates a pending initialization when the signed-in account changes', async () => {
+it('invalidates a pending cloud write when the signed-in account changes', async () => {
+  vi.useFakeTimers();
   let retry: ((current: unknown) => unknown) | undefined;
-  let finish: ((value: { committed: boolean }) => void) | undefined;
+  let finish: ((result: { committed: boolean; snapshot?: { val: () => unknown } }) => void) | undefined;
   mock.transaction.mockImplementation((_ref, update) => {
     retry = update;
     return new Promise(resolve => { finish = resolve; });
   });
-  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({ workbook: { entries: ['local'] }, setWorkbook: workbook => set({ workbook }) }));
+  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({
+    workbook: { entries: ['legacy-device-data'] },
+    setWorkbook: workbook => set({ workbook }),
+  }));
   const { result, rerender } = renderHook(
-    ({ uid }) => useWorkbookCloudSync('cash', store, { uid } as User, () => ({ entries: [] })),
-    { initialProps: { uid: 'owner' } },
+    ({ uid }: { uid: string }) => useWorkbookCloudSync('cash', store, { uid } as User, () => ({ entries: [] })),
+    { initialProps: { uid: 'first-owner' } },
   );
-  act(() => mock.listener?.({ val: () => null }));
-  const startUpload = result.current.uploadLocalToCloud;
-  const upload = startUpload();
-  expect(retry?.(null)).toMatchObject({ entries: [] });
-  rerender({ uid: 'next-user' });
-  expect(retry?.(null)).toBeUndefined();
-  finish?.({ committed: false });
-  await expect(upload).rejects.toThrow('active account or workbook changed');
-  expect(result.current.cloudEmpty).toBe(false);
-  act(() => mock.listener?.({ val: () => null }));
-  await expect(startUpload()).rejects.toThrow('active account changed');
-  expect(mock.transaction).toHaveBeenCalledTimes(1);
-});
 
+  act(() => mock.listener?.({ val: () => null }));
+  expect(store.getState().workbook.entries).toEqual([]);
+  act(() => store.getState().setWorkbook({ entries: ['first-owner-edit'] }));
+  await act(async () => { vi.advanceTimersByTime(1000); });
+  expect(retry?.(null)).toMatchObject({ entries: ['first-owner-edit'] });
+
+  rerender({ uid: 'second-owner' });
+  expect(result.current.cloudReady).toBe(false);
+  expect(retry?.(null)).toBeUndefined();
+  await act(async () => {
+    finish?.({ committed: false, snapshot: { val: () => null } });
+    await Promise.resolve();
+  });
+
+  act(() => mock.listener?.({ val: () => null }));
+  expect(result.current.cloudReady).toBe(true);
+  expect(result.current.workbookOwner).toBe('second-owner');
+  expect(store.getState().workbook.entries).toEqual([]);
+});
 
 it('aborts a routine write on an RTDB retry with competing edits and retains the local draft', async () => {
   vi.useFakeTimers();
