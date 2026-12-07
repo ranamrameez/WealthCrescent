@@ -8,7 +8,7 @@ Claim: [cloud-only-persistence](../../docs/claims/cloud-only-persistence.md) · 
 
 Remove app-owned persistent browser data across all web modules. Financial workbooks and account settings must load from the authenticated UID's cloud paths into memory only. Gate account views until identity/cloud ownership is resolved; clear in-memory state on first auth resolution and every UID transition; treat missing cloud data as empty; block local-to-cloud writes when cloud state is null or unavailable. Preserve local recovery exports until explicit migration is verified. Remove localStorage/sessionStorage/IndexedDB only after safe recovery and migration coverage. Firebase SDK-managed auth/session persistence is a separate exception.
 
-Initial source findings and containment checklist are recorded in the claim. No application source changes or runtime verification are claimed yet.
+Initial containment is implemented in PR #198: auth transitions clear in-memory stores; null cloud paths initialize empty without uploading stale device data; backup export has a dedicated progress state; device recovery export captures legacy snapshots/preferences; and web sign-out confirms and purges browser storage plus the legacy IndexedDB database. Tests and exact-head CI are being verified. Remaining P0 work is to remove every app-owned localStorage hydration/write/cache path, finish cloud-only preference migration, and validate the extension/native clients.
 
 Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
 
