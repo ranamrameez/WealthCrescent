@@ -40,17 +40,18 @@ import { completeGoogleSignInRedirect, signInWithGoogle, signOutUser } from '../
 describe('Google redirect sign-in silent-failure detection', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
     redirectResult = null;
     signInWithRedirect.mockClear();
     getRedirectResult.mockClear();
   });
 
-  it('marks a redirect as pending before navigating away', async () => {
+  it('marks a redirect in the return URL before navigating away', async () => {
     await signInWithGoogle();
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBe('1');
+    expect(new URL(window.location.href).searchParams.get('wcGoogleRedirect')).toBe('1');
   });
 
-  it('clears a rejected redirect start and lets the user retry', async () => {
+  it('clears a rejected redirect URL marker and lets the user retry', async () => {
     const error = new Error('Google sign-in could not start');
     signInWithRedirect.mockRejectedValueOnce(error);
     await expect(signInWithGoogle()).rejects.toBe(error);
@@ -74,16 +75,16 @@ describe('Google redirect sign-in silent-failure detection', () => {
     expect(wasPending).toBe(true);
   });
 
-  it('reports signedIn: true and clears the pending flag on a real successful return', async () => {
+  it('reports signedIn: true and clears the URL marker on a real successful return', async () => {
     await signInWithGoogle();
     redirectResult = { user: { uid: 'abc' } };
     const { signedIn, wasPending } = await completeGoogleSignInRedirect();
     expect(signedIn).toBe(true);
     expect(wasPending).toBe(true);
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBeNull();
+    expect(new URL(window.location.href).searchParams.has('wcGoogleRedirect')).toBe(false);
   });
 
-  it('clears the pending flag after reading it, so a second page load in the same tab is not mistaken for another pending redirect', async () => {
+  it('clears the URL marker after reading it, so a second page load is not mistaken for another pending redirect', async () => {
     await signInWithGoogle();
     await completeGoogleSignInRedirect();
     const second = await completeGoogleSignInRedirect();
