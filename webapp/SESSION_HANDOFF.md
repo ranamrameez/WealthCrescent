@@ -1,3 +1,30 @@
+## 2026-12-07 — P0 cloud-only persistence claim
+
+User priority: remove app-owned persistent local storage across web and native Android because stale device data can pollute accounts and real financial records. [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198), branch `work/cloud-only-persistence`, claims this cross-platform work. Scope and phased acceptance: [cloud-only persistence claim](../docs/claims/cloud-only-persistence.md).
+
+Current main baseline: `431665f184575e2092a6ea52942dbdd7450082ce`. Existing open PR #197 (UBL Bank PDF import) is unrelated and must remain untouched.
+
+Confirmed source findings:
+- Eleven web store/factory files use `scheduleLocalStorageWrite`; workbook factories hydrate data from localStorage. Other app-owned local keys include appearance, currencies/onboarding, FX, last-used form values, favourites, dismissal state and UI preferences.
+- An IndexedDB repository exists (`wealthcrescent-finance`) and the old migration plan proposed IndexedDB as durable local storage. The new cloud-only decision supersedes that plan; do not migrate app financial data into IndexedDB.
+- `useAuthState.ts` skips reset on the first auth callback and resets only after a previously known non-null UID changes.
+- `App.tsx` renders the app shell without gating pages on `authResolved`.
+- `useWorkbookCloudSync.ts` leaves a local workbook intact when the remote snapshot is null. Since null is a defined baseline, a subsequent local edit can be queued for upload to that account. This is the first containment target.
+- Firebase profile preferences are cloud-synced, but the Zustand stores still hydrate/persist locally and the initial cloud-missing path can seed cloud from local preference values.
+- Android preview Cash is persisted in SharedPreferences (`local_cash_ledger`). Signed-in Cash/Bank paths are separately UID-scoped RTDB workflows.
+
+Safety: no device-local data has been deleted, migrated or uploaded. First verify recovery exports and classify device-only records. Do not silently clear legacy local data. Firebase SDK-managed authentication/session persistence is a separate platform exception.
+
+Next actions:
+1. Finish inventory of all browser/native persistence and import/export/reset paths.
+2. Implement and test containment: gate account UI until auth/cloud ownership resolves; reset in-memory state on first auth resolution and UID changes; empty cloud means empty memory; block local-to-cloud writes when cloud is null/unknown/unavailable.
+3. Remove web app-owned persistence and local preference fallbacks incrementally; move account preferences to UID-scoped cloud profile.
+4. Retire persistent Android offline Cash and make offline financial workflows read-only.
+5. Remove legacy storage only after verified export and explicit owner-reviewed migration.
+6. Run web full suite, both TypeScript checks, production build, Android tests/builds and exact-head CI. No source implementation or runtime verification is claimed yet.
+
+Repository workflow: use the existing claimed branch and draft PR; small commits; update web/Android registers, migration plan and handoff; never push directly to main. Preserve all current financial logic, broker isolation, import/restore behavior and recent changes.
+ 
 ## 2026-11-22 — PR #51 merged and follow-up ownership
 
 [PR #51](https://github.com/ranamrameez/WealthCrescent/pull/51) is on `main` as `6dda934`. [Actions 569](https://github.com/ranamrameez/WealthCrescent/actions/runs/44551173630) passed before merge. Desktop/mobile and emulator acceptance remain open. Scheduled payments remain inactive.
