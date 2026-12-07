@@ -21,6 +21,7 @@ export function AppDataPage() {
   const { user } = useAuthState();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<'export' | 'import' | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
@@ -40,6 +41,7 @@ export function AppDataPage() {
   const exportAll = async () => {
     if (busy || deleting) return;
     setBusy(true);
+    setOperation('export');
     try {
       if (!(await ensureSignedIn('Sign in to export your full cloud backup.'))) return;
       const current = getCurrentUser();
@@ -47,11 +49,12 @@ export function AppDataPage() {
       downloadBackup(await exportFullCloudBackup(current.uid), 'full-backup');
       toast('Full cloud backup downloaded, including payment execution history.');
     } catch (error) { toast(error instanceof Error ? error.message : 'Could not export the cloud backup.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setOperation(null); }
   };
   const importAll = async (file: File) => {
     if (busy || deleting) return;
     setBusy(true);
+    setOperation('import');
     try {
       let parsed: unknown;
       try { parsed = JSON.parse(await file.text()); }
@@ -69,7 +72,7 @@ export function AppDataPage() {
       await restoreReviewedFullBackup(preview);
       toast('Backup restored. Selected workbooks are syncing.');
     } catch (error) { toast(error instanceof Error ? error.message : 'Could not restore the backup.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setOperation(null); }
   };
 
   const removeAll = async () => {
@@ -95,7 +98,8 @@ export function AppDataPage() {
       <Card className="mb-md">
         <h3 className="mt-0">Export everything</h3>
         <p className="text-muted">Full cloud backup downloads one account snapshot, including payment execution history. Finish syncing edits first. Local workbooks export this device’s current data, including unsynced edits, without cloud payment history.</p>
-        <div className="row gap-sm"><button className="btn" disabled={busy || deleting} onClick={exportAll}>Export full cloud backup</button>
+        {operation === 'export' && <p role="status" aria-live="polite" className="text-muted">Preparing your full cloud backup. This may take some time depending on the amount of data. Keep this page open until the download starts.</p>}
+        <div className="row gap-sm"><button className="btn" disabled={busy || deleting} onClick={exportAll}>{operation === 'export' ? 'Exporting backup…' : 'Export full cloud backup'}</button>
           <button className="btn" disabled={busy || deleting} onClick={exportLocal}>Export local workbooks</button></div>
       </Card>
       <Card>
@@ -104,7 +108,7 @@ export function AppDataPage() {
           Restore replaces the selected modules together after review and refreshes the selected workbooks. Backups with payment history must contain every module. Older backups remain usable when they do not overwrite active payment history. Export a backup first.
         </Notice>
         <button className="btn secondary" disabled={busy || deleting} onClick={() => fileInput.current?.click()}>
-          {busy ? 'Importing…' : 'Choose file to import'}
+          {operation === 'import' ? 'Importing…' : 'Choose file to import'}
         </button>
         <input
           ref={fileInput}
