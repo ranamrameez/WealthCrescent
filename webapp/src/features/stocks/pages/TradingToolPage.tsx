@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { PageHeading } from '../../../components/PageHeading';
 import { StandardCard } from '../../../components/StandardCard';
 import { useAppearanceStore } from '../../../store/appearanceStore';
+import { get, ref as databaseRef, update } from 'firebase/database';
+import { auth, db } from '../../../lib/firebase/client';
+import { getCurrentUser } from '../../../lib/firebase/useAuthState';
 
 const upstream = 'https://ranamrameez.github.io/Translation-Helper/';
 const keys = new Set([
@@ -56,7 +59,7 @@ export function TradingToolPage({ tool }: { tool: 'journal-qse' | 'journal-psx' 
   }, [journal]);
 
 
-  function connect() {
+  async function connect() {
     port.current?.close();
     const target = frame.current?.contentWindow;
     if (!target) return;
@@ -64,26 +67,46 @@ export function TradingToolPage({ tool }: { tool: 'journal-qse' | 'journal-psx' 
     port.current = port1;
     const values: Record<string, string> = {};
     let error = false;
+    const user = journal ? getCurrentUser() : null;
+    const path = user ? `users/${user.uid}/tradeJournal` : '';
+
     if (journal) {
-      try {
-        for (const key of keys) {
-          const value = localStorage.getItem(keyPrefix + key);
-          if (value !== null) values[key] = value;
-        }
-      } catch {
-        error = true;
-      }
-      port1.onmessage = ({ data }) => {
-        if (!data || typeof data.key !== 'string' || !keys.has(data.key) || typeof data.value !== 'string') return;
+      if (!user || !db) error = true;
+      else {
         try {
-          localStorage.setItem(keyPrefix + data.key, data.value);
+          const snapshot = await get(databaseRef(db, path));
+          if (auth?.currentUser?.uid !== user.uid || port.current !== port1) {
+            port1.close();
+            return;
+          }
+          const saved = snapshot.val();
+          if (saved && typeof saved === 'object') {
+            for (const key of keys) {
+              const value = saved[encodeURIComponent(key)];
+              if (typeof value === 'string') values[key] = value;
+            }
+          }
+        } catch {
+          error = true;
+        }
+      }
+      port1.onmessage = async ({ data }) => {
+        if (!data || typeof data.key !== 'string' || !keys.has(data.key) || typeof data.value !== 'string') return;
+        if (!user || !db || auth?.currentUser?.uid !== user.uid) {
+          port1.postMessage({ error: true });
+          return;
+        }
+        try {
+          await update(databaseRef(db, path), { [encodeURIComponent(data.key)]: data.value });
         } catch {
           port1.postMessage({ error: true });
         }
       };
     }
-    // The sandbox intentionally gives the frame an opaque origin. The port
-    // is transferred only to the local document loaded by this iframe.
+    if (port.current !== port1 || frame.current?.contentWindow !== target) {
+      port1.close();
+      return;
+    }
     target.postMessage({
       type: 'wealth-crescent-trading-tool', values, error, ...appearance(theme),
       spreadsheetReader: journal ? new URL(spreadsheetReaderUrl, document.baseURI).href : undefined,
@@ -100,7 +123,7 @@ export function TradingToolPage({ tool }: { tool: 'journal-qse' | 'journal-psx' 
         : <a href="https://ahcml.com/assets/uploads/Normal_AOF.pdf" target="_blank" rel="noreferrer">Al Habib brokerage schedule</a>}
     </div>
     <p className="text-muted">{journal
-      ? 'Journal datasets stay in this browser and are separate from Wealth Crescent broker records. To bring in your original Journal data, export its JSON backup and restore it here.'
+      ? 'Journal datasets sync to the signed-in Firebase account and remain separate from WealthCrescent broker records. Sign in to load and save this journal.'
       : 'November 2026 watchlist and returns snapshot. The fee guide models Al Habib estimates.'}</p>
     <StandardCard title={title}>
       <iframe key={tool} ref={frame} onLoad={connect} title={title} sandbox="allow-scripts allow-downloads"
