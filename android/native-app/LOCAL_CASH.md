@@ -1,3 +1,5 @@
+> **Superseded 2026-12-07 — P0 cloud-only persistence:** The local-only Cash ledger described below is being retired. WealthCrescent must not keep user financial records in Android SharedPreferences or other app-owned device storage. The target is authenticated UID-scoped cloud Cash; offline financial workflows are read-only. Existing local entries must remain recoverable through an explicit export and owner-reviewed migration before the app clears the legacy preference file. Do not add features to or expand the local ledger. See [cloud-only persistence claim](../../docs/claims/cloud-only-persistence.md) and [cross-platform delivery register](../DELIVERY_REGISTER.md).
+
 # Native Android local cash ledger
 
 Requested November 29, 2026. The native APK must deliver real, usable workflows on the way to web parity. Fixture balances and build success alone do not satisfy release acceptance.
