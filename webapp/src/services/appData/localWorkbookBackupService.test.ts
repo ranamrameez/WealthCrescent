@@ -17,6 +17,20 @@ it('exports every registered native workbook and isolates recovery data from sub
   } finally { useCashWorkbookStore.setState({ workbook: original }); }
 });
 
+it('includes legacy FX and account preference snapshots in the device recovery archive', () => {
+  const key = 'WealthCrescent_fx_rates_v1';
+  const legacy = { base: 'USD', rates: { USD: 1, QAR: 3.64 }, fetchedAt: '2026-12-07T00:00:00Z', source: 'manual' };
+  const previous = localStorage.getItem(key);
+  try {
+    localStorage.setItem(key, JSON.stringify(legacy));
+    const backup = exportLocalWorkbookBackup();
+    expect(backup._legacyLocalPreferences).toMatchObject({ fxRates: legacy });
+    expect(backup._backup).toMatchObject({ includesLegacyDevicePreferences: true });
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});
 it('preserves legacy device snapshots in a separate recovery section after cloud initialization clears memory', () => {
   const key = 'WealthCrescent_qse_workbook_v1';
   const legacy = { transactions: [{ id: 'legacy-device-trade', ticker: 'IQCD', action: 'BUY', shares: 10, price: 10 }] };
