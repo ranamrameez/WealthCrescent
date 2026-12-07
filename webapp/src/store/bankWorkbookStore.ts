@@ -5,7 +5,6 @@ import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../li
 import { normalizeBankWorkbook, withBankTransactionFields } from '../lib/bankWorkbookNormalization';
 import { createEmptyBankWorkbook } from './defaultBankWorkbook';
 import type { Bank, BankAccount, BankTransaction, BankWorkbook } from '../types/bankWorkbook';
-import { migrateBankWorkbook } from '../lib/persistence/bankMigration';
 
 const STORAGE_KEY = 'WealthCrescent_bank_workbook_v1';
 
@@ -54,12 +53,7 @@ function persist(workbook: BankWorkbook) {
 }
 
 const initialBankWorkbook = loadFromLocalStorage();
-// Phase 2 migration: copy the legacy workbook into individually-addressable
-// repository records. This never removes or rewrites the legacy blob; a
-// failed migration therefore leaves the user's recovery data untouched.
-void migrateBankWorkbook(initialBankWorkbook).catch((error) => {
-  console.warn('Bank repository migration deferred; legacy data remains available.', error);
-});
+// Legacy localStorage remains read-only recovery input until the owner has exported it.
 
 export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   const mutate = (updater: (wb: BankWorkbook) => BankWorkbook) => {
