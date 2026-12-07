@@ -45,3 +45,18 @@ it('preserves legacy device snapshots in a separate recovery section after cloud
     else localStorage.setItem(key, previous);
   }
 });
+
+it('includes legacy embedded Trade Journal keys only in the explicit device recovery archive', () => {
+  const key = 'WealthCrescent.tradeJournal.tj.data';
+  const previous = localStorage.getItem(key);
+  try {
+    localStorage.setItem(key, JSON.stringify({ trades: [{ ticker: 'OGDC' }] }));
+    const backup = exportLocalWorkbookBackup();
+    expect(backup._legacyLocalPreferences).toMatchObject({
+      tradeJournal: { 'tj.data': JSON.stringify({ trades: [{ ticker: 'OGDC' }] }) },
+    });
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});
