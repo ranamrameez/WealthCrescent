@@ -1,15 +1,12 @@
 import { removeCardPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { assignSeqForEntities, nextSeqForEntity } from '../lib/seq';
 import { createEmptyCreditCardWorkbook, hydrateCreditCardWorkbook, withCreditCardTransactionTimestamp } from './defaultCreditCardWorkbook';
 import type { CreditCard, CreditCardTransaction, CreditCardWorkbook } from '../types/creditCard';
 
-const STORAGE_KEY = 'WealthCrescent_credit_card_workbook_v1';
-
 interface CreditCardStoreState {
   workbook: CreditCardWorkbook;
-  setWorkbook: (wb: CreditCardWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: CreditCardWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addCard: (card: CreditCard) => void;
   updateCard: (id: string, patch: Partial<CreditCard>) => void;
   deleteCard: (id: string) => void;
@@ -18,21 +15,6 @@ interface CreditCardStoreState {
   deleteTransaction: (id: string) => void;
 }
 
-function loadFromLocalStorage(): CreditCardWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return hydrateCreditCardWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load credit card workbook from localStorage', e);
-  }
-  return createEmptyCreditCardWorkbook();
-}
-
-function persist(workbook: CreditCardWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save credit card workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get) => {
   const mutate = (updater: (wb: CreditCardWorkbook) => CreditCardWorkbook) => {
@@ -42,12 +24,11 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: hydrateCreditCardWorkbook(createEmptyCreditCardWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = hydrateCreditCardWorkbook(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     addCard: (card) => mutate((wb) => ({ ...wb, cards: [...wb.cards, card] })),
