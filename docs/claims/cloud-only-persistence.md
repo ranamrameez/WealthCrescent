@@ -26,6 +26,12 @@ Remove application-owned persistent local storage as a source of financial or ac
 5. **Cleanup:** remove app-owned legacy storage keys/files after verified migration and backup; add startup cleanup for obsolete keys that cannot contain the only copy of unverified user data.
 6. **Verification:** test same-browser account A → sign-out → account B, same email with a recreated UID, empty cloud, slow/failed network, reload, import/export/restore/reset, two-device edits, and Android account switching. Verify no stale data is rendered or uploaded. Run web full suite, both TypeScript projects, production build, Android unit tests and CI on exact PR heads.
 
+## Sign-out cleanup contract — 2026-12-07
+
+- Web sign-out is an explicit device-data purge: after Firebase Auth sign-out succeeds, reset all in-memory workbook stores, clear the complete app-origin localStorage and sessionStorage (including dynamic per-user keys), and delete the legacy IndexedDB database `wealthcrescent-finance`. If any browser store cannot be cleared, report the cleanup failure rather than claiming success. The Account page must explain that Firebase cloud records remain intact and that device-only recovery data should be exported first.
+- Native Android sign-out is blocked while legacy device-only Cash entries remain. The owner must save the recovery JSON and explicitly clear the legacy SharedPreferences file in Accounts first; sign-out then deletes the preference file again as a final cleanup check. Do not silently discard the only copy of device-only financial data.
+- This is a cleanup safeguard, not completion of the cloud-only migration. Remove the remaining localStorage writers/hydration paths and verify the extension/native clients separately.
+
 ## Safety constraints
 
 - Do not mass-delete device data before a verified full backup and explicit migration decision.
