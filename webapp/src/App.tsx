@@ -104,7 +104,7 @@ function useApplyAppearance() {
 // feedback_cloud_sync_safety memory.
 function App() {
   useApplyAppearance();
-  const { user, status, cloudEmpty, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
+  const { user, authResolved, status, cloudEmpty, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
   // Same account, separate cloud path — see usePSXFirebaseSync. Both syncs
   // run all the time (not just while their routes are active) so a PSX
   // trade logged, say, right before switching to QSE has already started
@@ -177,7 +177,39 @@ function App() {
     { name: 'Subscriptions', status: subscriptionsSync.status },
     { name: 'Net Worth Snapshots', status: netWorthSnapshotsSync.status },
     { name: 'Categories', status: categorySync.status },
+    { name: 'Category groups', status: categoryGroupSync.status },
+    { name: 'Cash planning', status: plannedCashSync.status },
+    { name: 'Bank planning', status: plannedBankSync.status },
+    { name: 'Credit card planning', status: plannedCreditCardSync.status },
+    { name: 'Rentals planning', status: plannedRentalsSync.status },
   ];
+
+  // Account-owned pages remain hidden until every module has either loaded
+  // this UID's cloud snapshot or received an explicit empty-cloud snapshot.
+  // A stale local workbook is never a substitute for an unresolved cloud read.
+  const cloudStates = [
+    { owner: qseOwner, empty: cloudEmpty },
+    { owner: psxSync.workbookOwner, empty: psxSync.cloudEmpty },
+    { owner: cashSync.workbookOwner, empty: cashSync.cloudEmpty },
+    { owner: personalLoansSync.workbookOwner, empty: personalLoansSync.cloudEmpty },
+    { owner: bankSync.workbookOwner, empty: bankSync.cloudEmpty },
+    { owner: creditCardSync.workbookOwner, empty: creditCardSync.cloudEmpty },
+    { owner: emiSync.workbookOwner, empty: emiSync.cloudEmpty },
+    { owner: fundsSync.workbookOwner, empty: fundsSync.cloudEmpty },
+    { owner: rentalsSync.workbookOwner, empty: rentalsSync.cloudEmpty },
+    { owner: transfersSync.workbookOwner, empty: transfersSync.cloudEmpty },
+    { owner: subscriptionsSync.workbookOwner, empty: subscriptionsSync.cloudEmpty },
+    { owner: netWorthSnapshotsSync.workbookOwner, empty: netWorthSnapshotsSync.cloudEmpty },
+    { owner: categorySync.workbookOwner, empty: categorySync.cloudEmpty },
+    { owner: categoryGroupSync.workbookOwner, empty: categoryGroupSync.cloudEmpty },
+    { owner: plannedCashSync.workbookOwner, empty: plannedCashSync.cloudEmpty },
+    { owner: plannedBankSync.workbookOwner, empty: plannedBankSync.cloudEmpty },
+    { owner: plannedCreditCardSync.workbookOwner, empty: plannedCreditCardSync.cloudEmpty },
+    { owner: plannedRentalsSync.workbookOwner, empty: plannedRentalsSync.cloudEmpty },
+  ];
+  const accountDataReady = !user || cloudStates.every(state => state.owner === user.uid || state.empty);
+  const pendingCloudModule = syncStatuses.find(item => item.status === 'Syncing…' || item.status === 'Not signed in');
+  const failedCloudModule = user ? syncStatuses.find(item => /sync error|unavailable|failed/i.test(item.status)) : undefined;
 
   return (
     <ErrorBoundary>
@@ -187,6 +219,15 @@ function App() {
       <LinkedEditChoiceDialogHost />
       <SignInModalHost />
       <HashRouter useTransitions={false}>
+        {!authResolved ? (
+          <div className="standard-page" role="status" aria-live="polite"><h1 className="pagetitle">Checking sign-in…</h1><p className="text-muted">Resolving your WealthCrescent account before showing financial data.</p></div>
+        ) : user && !accountDataReady ? (
+          <div className="standard-page" role={failedCloudModule ? 'alert' : 'status'} aria-live="polite">
+            <h1 className="pagetitle">{failedCloudModule ? 'Cloud data unavailable' : 'Loading your cloud data…'}</h1>
+            <p className="text-muted">{failedCloudModule ? `${failedCloudModule.name}: ${failedCloudModule.status}. Financial data remains hidden until the cloud snapshot is confirmed.` : `Waiting for ${pendingCloudModule?.name ?? 'your account'} to confirm its cloud snapshot. This may take a moment.`}</p>
+          </div>
+        ) : (
+        <>
         <SuggestedLinksProvider key={user?.uid ?? 'guest'} owner={user?.uid} owners={{ ...searchWorkbookOwners, categories: categorySync.workbookOwner }}>
         <AppShell user={user}>
           <ErrorBoundary>
@@ -384,6 +425,8 @@ function App() {
         </div>
         <TickerDatalist />
         <PSXTickerDatalist />
+        </>
+        )}
       </HashRouter>
     </ErrorBoundary>
   );
