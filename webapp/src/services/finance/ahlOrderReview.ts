@@ -1,8 +1,8 @@
 import { ahlFillKey, type AhlFill } from '../../lib/ahlOrderHistory';
 import { validateTransactionEdit } from '../../lib/calc/tradeValidation';
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
-import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
-import { PSX_WORKBOOK_STORAGE_KEY, usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { commitReviewedCloudWorkbook } from '../../lib/firebase/useWorkbookCloudSync';
 import { reviewCoveredTrades, saveBrokerReconciliationBackup, type StatementCoverage } from './brokerStatementCoverage';
 import type { Transaction } from '../../types/workbook';
 import { isAhlBroker } from './psxCashTransferReview';
@@ -45,24 +45,21 @@ function context() {
 }
 
 export function prepareAhlOrderReview(fills: AhlFill[], requestedBrokerId: string, requestedOwner?: string, coverage?: StatementCoverage) {
-  flushLocalStorageWrites();
   const { owner, workbook, broker } = context();
   if (broker.id !== requestedBrokerId || (requestedOwner && owner !== requestedOwner)) {
     throw new Error('The account or broker changed. Open a new review.');
   }
   const snapshot = JSON.stringify(workbook);
-  const persisted = localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY);
-  if (persisted !== null && persisted !== snapshot) throw new Error('The saved workbook differs from this tab. Reload and try again.');
   const rows = classifyAhlFills(fills, workbook.transactions, broker.id);
   const removals = coverage ? reviewCoveredTrades(coverage, fills.map(fill => fill.date),
     workbook.transactions, new Set(rows.flatMap(row => row.matchId ? [row.matchId] : []))) : [];
   return {
-    coverage, removals, owner, brokerId: broker.id, brokerName: broker.name, snapshot, persisted,
+    coverage, removals, owner, brokerId: broker.id, brokerName: broker.name, snapshot,
     rows,
   };
 }
 
-export function applyAhlOrderReview(preview: ReturnType<typeof prepareAhlOrderReview>, selected: ReadonlySet<string>) {
+export async function applyAhlOrderReview(preview: ReturnType<typeof prepareAhlOrderReview>, selected: ReadonlySet<string>) {
   const { owner, workbook, broker } = context();
   if (owner !== preview.owner || broker.id !== preview.brokerId || JSON.stringify(workbook) !== preview.snapshot) {
     throw new Error('The account or workbook changed. Open a new review.');
@@ -80,8 +77,10 @@ export function applyAhlOrderReview(preview: ReturnType<typeof prepareAhlOrderRe
   const invalid = validateTransactionEdit(workbook.transactions, transactions);
   if (invalid) throw new Error(`The selection creates ${invalid.additionalUnmatchedShares} unmatched ${invalid.ticker} sell shares. Include the earlier buys or skip those sells.`);
   if (preview.coverage && (additions.length || removedIds.size)) {
-    saveBrokerReconciliationBackup('psx', owner, broker.id, preview.snapshot);
+    await saveBrokerReconciliationBackup('psx', owner, broker.id, preview.snapshot);
   }
-  usePSXWorkbookStore.getState().setWorkbook({ ...workbook, transactions }, { expectedPersistedSnapshot: preview.persisted, replaceActivePortfolio: !!preview.coverage });
+  const nextWorkbook = { ...workbook, transactions };
+  await commitReviewedCloudWorkbook(owner, 'psx', JSON.parse(preview.snapshot), nextWorkbook,
+    saved => usePSXWorkbookStore.getState().setWorkbook(saved as typeof workbook, { skipPersist: true, replaceActivePortfolio: true }));
   return additions.length;
 }
