@@ -2,6 +2,14 @@ See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported
 
 # Web frontend delivery register
 
+## P0 — cloud-only persistence (PR #198)
+
+Claim: [cloud-only-persistence](../../docs/claims/cloud-only-persistence.md) · [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198).
+
+Remove app-owned persistent browser data across all web modules. Financial workbooks and account settings must load from the authenticated UID's cloud paths into memory only. Gate account views until identity/cloud ownership is resolved; clear in-memory state on first auth resolution and every UID transition; treat missing cloud data as empty; block local-to-cloud writes when cloud state is null or unavailable. Preserve local recovery exports until explicit migration is verified. Remove localStorage/sessionStorage/IndexedDB only after safe recovery and migration coverage. Firebase SDK-managed auth/session persistence is a separate exception.
+
+Initial source findings and containment checklist are recorded in the claim. No application source changes or runtime verification are claimed yet.
+
 Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
 
 ## November 29 delivery priority
