@@ -105,7 +105,7 @@ export function AppDataPage() {
       <Card>
         <h3 className="mt-0">Import everything</h3>
         <Notice tone="warning" className="mb-12">
-          Restore replaces the selected modules together after review and refreshes the selected workbooks. Backups with payment history must contain every module. Older backups remain usable when they do not overwrite active payment history. Export a backup first.
+          Restore replaces the selected cloud modules together after review and refreshes the selected workbooks. Backups with payment history must contain every module. Device recovery exports are separate archives and cannot be restored here automatically; review their legacy device snapshots before any migration. Export a full cloud backup first.
         </Notice>
         <button className="btn secondary" disabled={busy || deleting} onClick={() => fileInput.current?.click()}>
           {operation === 'import' ? 'Importing…' : 'Choose file to import'}
