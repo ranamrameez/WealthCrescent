@@ -36,7 +36,7 @@ export function AppDataPage() {
   };
   const exportLocal = () => {
     downloadBackup(exportLocalWorkbookBackup(), 'local-workbooks');
-    toast('Local workbooks downloaded. Payment execution history is included only in a full cloud backup.');
+    toast('Local recovery export downloaded. Review legacy device snapshots before migrating; payment execution history is included only in a full cloud backup.');
   };
   const exportAll = async () => {
     if (busy || deleting) return;
@@ -97,7 +97,7 @@ export function AppDataPage() {
       </p>
       <Card className="mb-md">
         <h3 className="mt-0">Export everything</h3>
-        <p className="text-muted">Full cloud backup downloads one account snapshot, including payment execution history. Finish syncing edits first. Local workbooks export this device’s current data, including unsynced edits, without cloud payment history.</p>
+        <p className="text-muted">Full cloud backup downloads one account snapshot, including payment execution history. Finish syncing edits first. Local recovery export includes current in-memory workbooks and saved legacy device snapshots for review. Payment execution history is included only in the full cloud backup.</p>
         {operation === 'export' && <p role="status" aria-live="polite" className="text-muted">Preparing your full cloud backup. This may take some time depending on the amount of data. Keep this page open until the download starts.</p>}
         <div className="row gap-sm"><button className="btn" disabled={busy || deleting} onClick={exportAll}>{operation === 'export' ? 'Exporting backup…' : 'Export full cloud backup'}</button>
           <button className="btn" disabled={busy || deleting} onClick={exportLocal}>Export local workbooks</button></div>
