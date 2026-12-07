@@ -38,8 +38,8 @@ it('shows export progress without mislabeling the import control', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Export full cloud backup' }));
   expect((await screen.findByRole('button', { name: 'Exporting backup…' }) as HTMLButtonElement).disabled).toBe(true);
   expect((screen.getByRole('button', { name: 'Choose file to import' }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByRole('status')).toHaveTextContent('Preparing your full cloud backup');
-  expect(screen.getByRole('status')).toHaveTextContent('Keep this page open');
+  expect(screen.getByRole('status').textContent).toContain('Preparing your full cloud backup');
+  expect(screen.getByRole('status').textContent).toContain('Keep this page open');
 
   finishExport({ cash: { entries: [] }, paymentExecutions: [] });
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Full cloud backup downloaded, including payment execution history.'));
