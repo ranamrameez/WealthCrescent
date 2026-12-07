@@ -21,6 +21,7 @@ export interface UserProfile {
   /** Account-level UI settings, synced across devices. */
   appearance?: Partial<Appearance>;
   selectedModules?: string[] | null;
+  suggestedLinkPreferences?: { popup: boolean; rejected: string[] };
 }
 
 const DEFAULT_PROFILE: UserProfile = { displayName: '', avatarEmoji: '' };
@@ -30,14 +31,9 @@ function profilePath(uid: string) {
 }
 
 export async function fetchProfile(uid: string): Promise<UserProfile> {
-  if (!db) return DEFAULT_PROFILE;
-  try {
-    const snap = await get(ref(db, profilePath(uid)));
-    return { ...DEFAULT_PROFILE, ...(snap.val() || {}) };
-  } catch (e) {
-    console.warn('Failed to read profile', e);
-    return DEFAULT_PROFILE;
-  }
+  if (!db) throw new Error('Cloud profile is unavailable — Firebase failed to load in this browser.');
+  const snap = await get(ref(db, profilePath(uid)));
+  return { ...DEFAULT_PROFILE, ...(snap.val() || {}) };
 }
 
 export function watchProfile(uid: string, cb: (p: UserProfile) => void) {
