@@ -9,6 +9,29 @@ vi.mock('../client', () => ({ db: {}, firebaseReady: true }));
 import { useWorkbookCloudSync } from '../useWorkbookCloudSync';
 import { beginWorkbookMaintenance } from '../workbookMaintenance';
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+
+it('clears a stale device workbook and blocks implicit upload when the cloud path is empty', async () => {
+  vi.useFakeTimers();
+  type Workbook = { entries: string[] };
+  type State = { workbook: Workbook; setWorkbook: (workbook: Workbook, opts?: { skipPersist?: boolean }) => void };
+  let setWorkbook!: ReturnType<typeof vi.fn>;
+  const store = create<State>(set => {
+    setWorkbook = vi.fn((workbook: Workbook) => set({ workbook }));
+    return { workbook: { entries: ['stale-device-data'] }, setWorkbook };
+  });
+  const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'new-owner' } as User, () => ({ entries: [] })));
+
+  act(() => mock.listener?.({ val: () => null }));
+  expect(store.getState().workbook).toEqual({ entries: [] });
+  expect(setWorkbook).toHaveBeenCalledWith({ entries: [] }, { skipPersist: true });
+  expect(result.current.cloudEmpty).toBe(true);
+
+  act(() => store.getState().setWorkbook({ entries: ['new-edit'] }));
+  await act(async () => { vi.advanceTimersByTime(1000); });
+  expect(mock.transaction).not.toHaveBeenCalled();
+  expect(store.getState().workbook).toEqual({ entries: ['new-edit'] });
+});
+
 it('invalidates pre-reset queued writes and resumes normal writes after maintenance', async () => {
   vi.useFakeTimers();
   mock.transaction.mockImplementation(async (_ref, update) => {
