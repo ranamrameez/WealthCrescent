@@ -2,7 +2,7 @@
 
 [Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../../docs/APP_LINKS.md)
 
-This Compose development build still contains a legacy [offline cash ledger](LOCAL_CASH.md); it is being retired under the P0 cloud-only persistence work. Do not treat device-local Cash as authoritative or add new local financial storage. Existing entries must be exported and reviewed before the legacy SharedPreferences data is cleared.
+This Compose development build retains a read-only [legacy Cash recovery view](LOCAL_CASH.md) only so existing SharedPreferences entries can be exported and explicitly cleared. It no longer supports local financial entry. Cash and Bank records are cloud-only; offline financial editing is disabled.
 
 Build with `./gradlew :native-app:assembleDebug` from `android/`. The Android workflow publishes its APK as the `WealthCrescent-native-preview-apk` artifact.
 
