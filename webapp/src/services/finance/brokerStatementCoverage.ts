@@ -1,4 +1,7 @@
 import type { Transaction } from '../../types/workbook';
+import { ref, set } from 'firebase/database';
+import { getCurrentUser } from '../../lib/firebase/useAuthState';
+import { db } from '../../lib/firebase/client';
 
 export interface StatementCoverage {
   from: string;
@@ -28,7 +31,12 @@ export function reviewCoveredTrades(
   return removals;
 }
 
-export function saveBrokerReconciliationBackup(module: string, owner: string, brokerId: string, snapshot: string) {
-  const key = `wc:statement-reconciliation:${module}:${encodeURIComponent(owner)}:${encodeURIComponent(brokerId)}:${new Date().toISOString()}`;
-  localStorage.setItem(key, snapshot);
+export async function saveBrokerReconciliationBackup(module: string, owner: string, brokerId: string, snapshot: string): Promise<void> {
+  if (getCurrentUser()?.uid !== owner) throw new Error('The signed-in account changed before the reconciliation backup was saved.');
+  if (!db) throw new Error('Cloud storage is unavailable. The reconciliation was not applied.');
+  const id = `${Date.now()}_${crypto.randomUUID()}`;
+  await set(ref(db, `users/${owner}/statementReconciliationBackups/${id}`), {
+    module, brokerId, snapshot, createdAt: new Date().toISOString(),
+  });
+  if (getCurrentUser()?.uid !== owner) throw new Error('The account changed while saving the reconciliation backup. Review the original account before continuing.');
 }
