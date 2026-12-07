@@ -74,5 +74,4 @@ it('leaves a stale bank review open and preserves both ledgers', async () => {
     { type: 'DEPOSIT', gross: 15000, cashSourceIds: ['bank:eligible'] },
   ]);
   expect(useBankWorkbookStore.getState().workbook).toEqual(bankBefore);
-    if (localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY) === '{}') localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, snapshot);
 });
