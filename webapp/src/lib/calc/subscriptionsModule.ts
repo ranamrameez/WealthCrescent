@@ -115,7 +115,7 @@ export interface DueAlert {
 /** Every active subscription's alert whose trigger instant has already
  * passed, and hasn't been dismissed for its current occurrence yet
  * (`isDismissed` is injected so this stays a pure function — the actual
- * dismissal state lives in a small localStorage-backed store, see
+ * dismissal state lives in a small in-memory store, see
  * `store/subscriptionAlertDismissalStore.ts`). A cancelled subscription's
  * alerts never fire — nothing left to renew. */
 export function dueSubscriptionAlerts(
