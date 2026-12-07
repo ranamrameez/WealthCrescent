@@ -79,3 +79,25 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
     _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true, includesLegacyDevicePreferences: true },
   }));
 }
+
+/** Clears only legacy app-owned browser data after an explicitly confirmed cloud reset.
+ * Firebase SDK authentication persistence is intentionally not touched. */
+export async function clearLegacyDeviceStorage(): Promise<void> {
+  try {
+    const prefixes = ['WealthCrescent_', 'WealthCrescent.tradeJournal.', 'qse-market-favourites:', 'psx-market-favourites:', 'wc:suggested-links:'];
+    for (const key of Object.values(LEGACY_LOCAL_STORAGE_KEYS)) localStorage.removeItem(key);
+    for (const key of Object.values(LEGACY_LOCAL_PREFERENCE_KEYS)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) {
+      if (prefixes.some(prefix => key.startsWith(prefix))) localStorage.removeItem(key);
+    }
+  } catch {
+    throw new Error('Could not clear legacy browser financial data. Allow browser storage access and retry cleanup.');
+  }
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('wealthcrescent-finance');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(new Error('Could not delete the legacy browser finance database.'));
+    request.onblocked = () => reject(new Error('The legacy finance database is still open in another tab. Close other WealthCrescent tabs and retry cleanup.'));
+  });
+}
