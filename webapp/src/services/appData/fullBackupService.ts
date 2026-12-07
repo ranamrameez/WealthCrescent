@@ -106,6 +106,9 @@ const reviews = new WeakMap<FullBackupPreview, ReviewedRestore>();
 export async function reviewFullBackup(uid: string, input: unknown): Promise<FullBackupPreview> {
   if (!object(input)) throw new Error('The backup must contain workbook data.');
   const file = clone(input);
+  if (object(file._backup) && file._backup.scope === 'local-workbooks') {
+    throw new Error('This is a device recovery export, not a cloud backup. Review its legacy device snapshots separately; do not restore it over an account automatically.');
+  }
   if (object(file._backup) && typeof file._backup.version === 'number' && file._backup.version > 2) {
     throw new Error('This backup was created by a newer format. Update the app before restoring it.');
   }
