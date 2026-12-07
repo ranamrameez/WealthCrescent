@@ -1,10 +1,10 @@
 # Data Persistence Migration Plan
 
+> **Superseding decision — 2026-12-07, P0 cloud-only persistence:** The earlier IndexedDB target and the allowance for app-owned localStorage recovery/cache are superseded by the user's explicit direction. WealthCrescent must not persist app-owned financial or account data on the device in browser storage or native Android storage. Firebase Realtime Database data under the authenticated UID is the persistent source of truth; clients hold only transient in-memory state. Offline financial workflows are read-only. Firebase SDK-managed authentication/session storage is a separate platform requirement and is not an application financial-data store. Existing device-local data must be backed up and owner-reviewed before legacy keys/files are deleted. See [cloud-only persistence claim](../docs/claims/cloud-only-persistence.md).
+
 ## Decision
 
-All user-owned state, including account settings such as appearance (theme, font, font size, density, number/date display), enabled currencies, onboarding state and layout preferences, must be persisted to the account database and synchronized across devices. `localStorage` is retained only as a temporary recovery/cache layer during migration and for non-account browser mechanics such as auth handoff tokens. It is no longer the source of truth for financial data or account settings.
-
-The current React application rewrites entire workbook JSON blobs on mutations, while Firebase also synchronizes whole module documents. That design originated in the single-HTML prototype and now creates avoidable main-thread work, storage-size pressure, weak queryability and coarse cloud updates.
+All user-owned state, including account settings such as appearance (theme, font, font size, density, number/date display), enabled currencies, onboarding state and layout preferences, must be persisted to the account database and synchronized across devices. App-owned localStorage, sessionStorage, IndexedDB and native persistent storage are not permitted for financial/account data. Only transient in-memory state is allowed. Firebase SDK-managed authentication/session persistence is a separate exception.
 
 ## Target architecture
 
