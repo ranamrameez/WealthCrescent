@@ -62,6 +62,17 @@ export const LEGACY_LOCAL_STORAGE_KEYS = {
   categoryGroups: 'WealthCrescent_category_groups_v1',
 } as const satisfies Record<WorkbookModuleKey, string>;
 
+/** Non-workbook app-owned keys included in the device recovery archive. */
+export const LEGACY_LOCAL_PREFERENCE_KEYS = {
+  fxRates: 'WealthCrescent_fx_rates_v1',
+  appearance: 'WealthCrescent_appearance_v1',
+  enabledCurrencies: 'WealthCrescent_enabled_currencies_v1',
+  currencyOnboardingSeen: 'WealthCrescent_currency_onboarding_seen_v1',
+  termsAccepted: 'WealthCrescent_terms_accepted_v1',
+  partialTradeAlertDismissals: 'WealthCrescent_partial_trade_alert_dismissals_v1',
+  subscriptionAlertDismissals: 'WealthCrescent_subscription_alert_dismissals_v1',
+} as const;
+
 export const APP_DATA_MODULE_LABELS = {
   qse: 'QSE stocks', psx: 'PSX stocks', bank: 'Banking', creditCards: 'Credit Cards', cash: 'Cash', emiLoans: 'EMI/Loans',
   funds: 'Funds', personalLoans: 'Personal Loans', rentals: 'Rentals', subscriptions: 'Subscriptions',
