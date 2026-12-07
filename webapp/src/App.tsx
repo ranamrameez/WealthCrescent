@@ -222,10 +222,17 @@ function App() {
         {!authResolved ? (
           <div className="standard-page" role="status" aria-live="polite"><h1 className="pagetitle">Checking sign-in…</h1><p className="text-muted">Resolving your WealthCrescent account before showing financial data.</p></div>
         ) : user && !accountDataReady ? (
-          <div className="standard-page" role={failedCloudModule ? 'alert' : 'status'} aria-live="polite">
-            <h1 className="pagetitle">{failedCloudModule ? 'Cloud data unavailable' : 'Loading your cloud data…'}</h1>
-            <p className="text-muted">{failedCloudModule ? `${failedCloudModule.name}: ${failedCloudModule.status}. Financial data remains hidden until the cloud snapshot is confirmed.` : `Waiting for ${pendingCloudModule?.name ?? 'your account'} to confirm its cloud snapshot. This may take a moment.`}</p>
-          </div>
+          failedCloudModule ? (
+            <div className="standard-page">
+              <p role="alert" className="notice notice-warning">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</p>
+              <AppDataPage />
+            </div>
+          ) : (
+            <div className="standard-page" role="status" aria-live="polite">
+              <h1 className="pagetitle">Loading your cloud data…</h1>
+              <p className="text-muted">Waiting for {pendingCloudModule?.name ?? 'your account'} to confirm its cloud snapshot. This may take a moment.</p>
+            </div>
+          )
         ) : (
         <>
         <SuggestedLinksProvider key={user?.uid ?? 'guest'} owner={user?.uid} owners={{ ...searchWorkbookOwners, categories: categorySync.workbookOwner }}>
