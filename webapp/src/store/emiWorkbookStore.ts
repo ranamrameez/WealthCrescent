@@ -7,7 +7,7 @@ import { isEmiReversalProtected, type EMILoan, type EMIRepayment, type EMIWorkbo
 /** EMI gained a second array (`repayments`, README Pending items 21/62's
  * repayment-ledger gap) — like Personal Loans before it, two related
  * arrays don't fit `createEntryStore`'s single-array shape, so this is now
- * hand-written following the exact same idiom (mutate/persist/localStorage,
+ * hand-written following the exact same idiom (mutate/in-memory,
  * `{workbook, setWorkbook}` satisfying `useWorkbookCloudSync`'s
  * `MinimalWorkbookStore`). `addEntry`/`updateEntry`/`deleteEntry` (the loan
  * CRUD) keep their exact old names/signatures from the `createEntryStore`
@@ -45,7 +45,6 @@ export const useEMIWorkbookStore = create<EMIStoreState>((set, get) => {
   const mutate = (updater: (wb: EMIWorkbook) => EMIWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
