@@ -158,16 +158,15 @@ export function useWorkbookCloudSync<TWorkbook>(
         throw new Error('The workbook is busy or has unsaved changes. Wait for cloud sync, then review the import again.');
       }
       const expectedKey = fingerprint(expectedWorkbook);
+      const expectedCloudKey = fingerprint(baseline);
+      if (fingerprint(useStore.getState().workbook) !== expectedKey) {
+        throw new Error('The in-memory workbook changed after review. Reopen the import before applying it.');
+      }
       const stamp = new Date().toISOString();
       const active = () => !closed && authCurrentUid(user.uid) && workbookSyncEpochFor(cloudPathSuffix) === sessionEpoch && !workbookSyncPaused(cloudPathSuffix);
       const result = await runTransaction(workbookRef, (current: unknown) => {
         if (!active()) return undefined;
-        const remote = current === null ? createEmpty() : (() => {
-          if (!current || typeof current !== 'object' || Array.isArray(current)) return current;
-          const { _updated: _updatedAt, ...value } = current as Record<string, unknown>;
-          return value;
-        })();
-        if (fingerprint(remote) !== expectedKey) return undefined;
+        if (fingerprint(current === null ? createEmpty() : current) !== expectedCloudKey) return undefined;
         return stripUndefinedDeep({ ...(nextWorkbook as Record<string, unknown>), _updated: stamp });
       }, { applyLocally: false });
       if (!active()) throw new Error('The active account or workbook changed during import.');
