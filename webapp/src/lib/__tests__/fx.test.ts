@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertAmount, effectiveRate, isFxStale, setCrossRate, setManualRate, type FxRates } from '../fx';
+import { clearCachedFxRates, convertAmount, effectiveRate, isFxStale, loadCachedFxRates, resetCachedFxRatesInMemory, saveFxRates, setCrossRate, setManualRate, type FxRates } from '../fx';
 
 const rates: FxRates = {
   base: 'USD',
@@ -7,6 +7,20 @@ const rates: FxRates = {
   fetchedAt: new Date().toISOString(),
   source: 'api',
 };
+
+describe('account-scoped FX cache', () => {
+  it('does not reuse a previous account cache after an in-memory identity reset', () => {
+    const key = 'WealthCrescent_fx_rates_v1';
+    localStorage.setItem(key, JSON.stringify(rates));
+    saveFxRates(rates);
+
+    resetCachedFxRatesInMemory();
+
+    expect(loadCachedFxRates()).toBeNull();
+    expect(localStorage.getItem(key)).toBe(JSON.stringify(rates));
+    clearCachedFxRates();
+  });
+});
 
 describe('convertAmount', () => {
   it('returns the same amount when currencies match, even with no rates', () => {
