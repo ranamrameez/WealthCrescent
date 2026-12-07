@@ -64,6 +64,11 @@ import { discardPendingLocalStorageWrites, flushLocalStorageWrites } from './loc
  * new stores from today, rather than letting the gap grow further; if a
  * future module adds a new per-account local store, it belongs in this
  * list too. */
+function setStoreStateInMemory(store: unknown, partial: Record<string, unknown>) {
+  const setState = (store as { setState?: (value: Record<string, unknown>) => void }).setState;
+  setState?.(partial);
+}
+
 function resetStoreInMemory<T>(store: unknown, workbook: T, opts: { skipPersist: boolean }) {
   const getState = (store as {
     getState?: () => { setWorkbook?: (value: T, options?: { skipPersist?: boolean }) => void };
@@ -99,7 +104,7 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
   // across accounts on a shared browser, same reasoning as everything else
   // in this function.
   if (persistLocal) clearCachedFxRates();
-  else useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } });
+  else setStoreStateInMemory(useAppearanceStore, { appearance: { ...DEFAULT_APPEARANCE } });
   // User-reported (2026-09-14): the enabled-currencies picker/onboarding
   // dismissal are account-specific preference too (now cloud-synced via
   // `useSyncCurrencyPreference.ts`) — same leak-prevention reasoning as
@@ -109,8 +114,8 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
     useEnabledCurrenciesStore.getState().setEnabledCodes(null);
     useCurrencyOnboardingStore.getState().reset();
   } else {
-    useEnabledCurrenciesStore.setState({ enabledCodes: null });
-    useCurrencyOnboardingStore.setState({ seen: false });
+    setStoreStateInMemory(useEnabledCurrenciesStore, { enabledCodes: null });
+    setStoreStateInMemory(useCurrencyOnboardingStore, { seen: false });
   }
   // Logout/account-switch resets must be durable before the caller proceeds;
   // queued idle writes from the old account must not repopulate cleared data.
