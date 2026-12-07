@@ -1,12 +1,9 @@
 import { removeAccountPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../lib/financeSerial';
 import { normalizeBankWorkbook, withBankTransactionFields } from '../lib/bankWorkbookNormalization';
 import { createEmptyBankWorkbook } from './defaultBankWorkbook';
 import type { Bank, BankAccount, BankTransaction, BankWorkbook } from '../types/bankWorkbook';
-
-const STORAGE_KEY = 'WealthCrescent_bank_workbook_v1';
 
 /** Banking has accounts (nested under settings) plus transactions — a
  * different shape again from Cash's single entries array and Personal
@@ -18,7 +15,7 @@ const STORAGE_KEY = 'WealthCrescent_bank_workbook_v1';
  * throughout. */
 interface BankStoreState {
   workbook: BankWorkbook;
-  setWorkbook: (wb: BankWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: BankWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addAccount: (account: BankAccount) => void;
   updateAccount: (id: string, patch: Partial<BankAccount>) => void;
   deleteAccount: (id: string) => void;
@@ -36,24 +33,6 @@ interface BankStoreState {
   setBudget: (category: string, amount: number) => void;
 }
 
-function loadFromLocalStorage(): BankWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeBankWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyBankWorkbook();
-}
-
-function persist(workbook: BankWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
-
-const initialBankWorkbook = loadFromLocalStorage();
-// The IndexedDB copy path is retired. The legacy localStorage workbook remains active until the cloud-only store migration is complete.
 
 export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   const mutate = (updater: (wb: BankWorkbook) => BankWorkbook) => {
@@ -63,12 +42,11 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   };
 
   return {
-    workbook: initialBankWorkbook,
+    workbook: createEmptyBankWorkbook(),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = normalizeBankWorkbook(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     addAccount: (account) =>
