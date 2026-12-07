@@ -55,19 +55,20 @@ export function useAuthState(): AuthState {
       .catch((e) => toast(e instanceof Error ? e.message : 'Google sign-in failed.'));
     onAuthStateChanged(auth, (user) => {
       const uid = user?.uid ?? null;
-      // Critical fix: a sign-out (or switching to a different account)
-      // used to leave every module's local data sitting in memory and in
-      // localStorage — see resetAllLocalWorkbooks()'s own doc comment.
-      // Only reset on an actual uid change away from a *known* previous
-      // uid, never on the first callback of a page load (that's just this
-      // session finding out what the already-resumed auth state is, not a
-      // transition away from one).
-      if (lastUid !== undefined && lastUid !== null && uid !== lastUid) {
-        resetAllLocalWorkbooks();
+      // Every page load starts with untrusted legacy device state. Clear the
+      // in-memory account stores on the first resolved identity as well as
+      // every later UID transition. Keep the old persisted snapshot untouched
+      // for the explicit recovery export; never flush it into the new account.
+      if (lastUid === undefined || uid !== lastUid) {
+        resetAllLocalWorkbooks({ persistLocal: false });
       }
       lastUid = uid;
       useAuthStore.setState({ user, authResolved: true });
     });
+  } else if (!started && !firebaseReady) {
+    // Cloud is unavailable: do not expose workbooks hydrated from this device.
+    started = true;
+    resetAllLocalWorkbooks({ persistLocal: false });
   }
   return useAuthStore();
 }
