@@ -53,7 +53,7 @@ function persist(workbook: BankWorkbook) {
 }
 
 const initialBankWorkbook = loadFromLocalStorage();
-// Legacy localStorage remains read-only recovery input until the owner has exported it.
+// The IndexedDB copy path is retired. The legacy localStorage workbook remains active until the cloud-only store migration is complete.
 
 export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   const mutate = (updater: (wb: BankWorkbook) => BankWorkbook) => {
