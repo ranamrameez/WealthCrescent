@@ -67,7 +67,7 @@ export function AppDataPage() {
       const history = preview.includesPaymentHistory ? ` Payment execution history (${preview.executionCount} records) is restored with the workbooks.` : '';
       const restoreCount = preview.modules.length + (preview.includesAuxiliaryData ? 1 : 0);
       if (!(await confirmDialog(
-        `Signed-in account: ${current.email ?? current.uid}. This replaces cloud and device data for: ${details}.${history} The selected workbooks will refresh after the restore. Export a backup first; this cannot be undone here.`,
+        `Signed-in account: ${current.email ?? current.uid}. This replaces cloud and device data for: ${details}.${history} The selected workbooks will refresh after the restore. Download both the full cloud backup and the Local recovery export first if you need legacy device-only data; this permanently clears those old browser copies too.`,
         `Restore ${restoreCount} data group${restoreCount > 1 ? 's' : ''}?`,
       ))) return;
       await restoreReviewedFullBackup(preview);
