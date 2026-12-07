@@ -39,6 +39,8 @@ import { usePSXStrategicDerived } from '../hooks/usePSXStrategicDerived';
 import { usePSXStockData } from '../hooks/usePSXStockData';
 import { gridAutoStyle } from '../../../lib/gridStyle';
 
+const shownAlertPopups = new Set<string>();
+
 const INVEST_PALETTE = ['#3d4b58', '#c9a227', '#34c77b', '#3b6bd6', '#8a97a3', '#e5484d', '#7b5cd6', '#2ea3a3'];
 
 type PositionsViewProps = Pick<
@@ -342,8 +344,8 @@ export function DashboardPage() {
   usePageTopBarRightSlot(<TopBarControls><EntityScopeMenu label="PSX tickers" options={tickerOptions.map((ticker) => ({ value: ticker, label: ticker }))} /><TransactionFilterMenu value={filters} categories={[]} activeCount={activeCount} onChange={setFilters} onClear={resetFilters} /></TopBarControls>);
 
   useEffect(() => {
-    if (alerts.length && !sessionStorage.getItem('psx-alerts-shown')) {
-      sessionStorage.setItem('psx-alerts-shown', '1');
+    if (alerts.length && !shownAlertPopups.has('psx')) {
+      shownAlertPopups.add('psx');
       toast(`${alerts.length} alert${alerts.length > 1 ? 's' : ''} need your attention — see Alerts below.`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
