@@ -22,6 +22,7 @@ import { createEmptySubscriptionsWorkbook } from '../store/defaultSubscriptionsW
 import { createEmptyWorkbook } from '../store/defaultWorkbook';
 import { clearCachedFxRates } from './fx';
 import { useCurrencyOnboardingStore } from '../store/currencyOnboardingStore';
+import { DEFAULT_APPEARANCE, useAppearanceStore } from '../store/appearanceStore';
 import { useEnabledCurrenciesStore } from '../store/enabledCurrenciesStore';
 import { useEMIWorkbookStore } from '../store/emiWorkbookStore';
 import { useFundsWorkbookStore } from '../store/fundsWorkbookStore';
@@ -91,6 +92,7 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
   // across accounts on a shared browser, same reasoning as everything else
   // in this function.
   if (persistLocal) clearCachedFxRates();
+  else useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } });
   // User-reported (2026-09-14): the enabled-currencies picker/onboarding
   // dismissal are account-specific preference too (now cloud-synced via
   // `useSyncCurrencyPreference.ts`) — same leak-prevention reasoning as
