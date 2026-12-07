@@ -149,7 +149,64 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
   if (includesHistory) payload[PAYMENT_EXECUTIONS_PATH] = clone(history);
   for (const path of includedAuxiliary) {
     const raw = file[path];
-    if (!object(raw) || Object.keys(raw).some(key => /[.#$\[\]/]/.test(key) || [...key].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
+    if (!object(raw) || Object.keys(raw).some(key => ['.', '#', ') {
+      throw new Error(`Invalid account data in backup: ${path}.`);
+    }
+    if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
+      throw new Error('Invalid Trade Journal data in the backup.');
+    }
+    if (path === 'statementReconciliationBackups' && Object.values(raw).some(value =>
+      !object(value) || typeof value.snapshot !== 'string' || typeof value.brokerId !== 'string' ||
+      !['qse', 'psx'].includes(String(value.module)) || typeof value.createdAt !== 'string')) {
+      throw new Error('Invalid statement reconciliation recovery data in the backup.');
+    }
+    payload[path] = clone(raw);
+    expected[path] = fingerprint(account[path] ?? null);
+  }
+  const preview = Object.freeze({ owner: uid, modules: Object.freeze([...modules]), includesPaymentHistory: includesHistory, executionCount: history.length, includesAuxiliaryData: includedAuxiliary.length > 0 });
+  reviews.set(preview, { user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory, auxiliaryPaths: [...includedAuxiliary] });
+  return preview;
+}
+
+/** The acknowledged account-root transaction replaces every selected workbook and history together.
+ * Scoped maintenance refreshes only restored workbooks; unrelated queued drafts remain intact. */
+export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
+  const reviewed = reviews.get(preview);
+  if (!reviewed || identity(preview.owner) !== reviewed.user || workbookSyncEpoch() !== reviewed.epoch) {
+    throw new Error('Review this backup again before restoring.');
+  }
+  const restoredPaths = [...reviewed.modules.map(key => CLOUD_PATH_SUFFIX[key]), ...reviewed.auxiliaryPaths];
+  const finish = beginWorkbookMaintenance(restoredPaths);
+  const epoch = workbookSyncEpoch();
+  const active = () => auth?.currentUser === reviewed.user && workbookSyncEpoch() === epoch;
+  const stamp = new Date().toISOString();
+  const payload = clone(reviewed.payload);
+  for (const key of reviewed.modules) payload[CLOUD_PATH_SUFFIX[key]] = { ...(payload[CLOUD_PATH_SUFFIX[key]] as object), _updated: stamp };
+  let rejection: Error | undefined;
+  try {
+    const result = await runTransaction(ref(db!, 'users/' + preview.owner), (value: Account | null) => {
+      if (!active()) return undefined;
+      if (value === null && !reviewed.wasEmpty) return null;
+      const account = value ?? {};
+      if (Object.entries(reviewed.expected).some(([path, expected]) => fingerprint(account[path] ?? null) !== expected)) {
+        rejection = new Error('Cloud data or payment history changed. Review the backup again before restoring.');
+        return undefined;
+      }
+      return { ...account, ...clone(payload) };
+    }, { applyLocally: false });
+    if (!active()) throw new Error('Your sign-in changed during restore. Check the original account before continuing.');
+    if (!result.committed) throw rejection ?? new Error('The backup was not restored. Review it again.');
+    const saved = result.snapshot.val() as Account | null;
+    if (!saved || reviewed.modules.some(key => (saved[CLOUD_PATH_SUFFIX[key]] as Account | undefined)?._updated !== stamp) ||
+      reviewed.includesHistory && fingerprint(saved[PAYMENT_EXECUTIONS_PATH] ?? []) !== fingerprint(payload[PAYMENT_EXECUTIONS_PATH]) ||
+      reviewed.auxiliaryPaths.some(path => fingerprint(saved[path] ?? null) !== fingerprint(payload[path]))) {
+      throw new Error('Could not verify the restored snapshot. Reload the original account before retrying.');
+    }
+    reviews.delete(preview);
+    finish(Object.fromEntries(restoredPaths.map(path => [path, saved[path] ?? null])));
+  } finally { finish(); }
+}
+, '[', ']', '/'].some(char => key.includes(char)) || [...key].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
       throw new Error(`Invalid account data in backup: ${path}.`);
     }
     if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
