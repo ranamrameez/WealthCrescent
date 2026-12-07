@@ -56,11 +56,13 @@ export function useWorkbookCloudSync<TWorkbook>(
   const [status, setStatus] = useState('Not signed in');
   const [cloudEmpty, setCloudEmpty] = useState(false);
   const [workbookOwner, setWorkbookOwner] = useState<string>();
+  const [resolvedUid, setResolvedUid] = useState<string>();
   const upload = useRef<{ uid: string; run: () => Promise<void> } | null>(null);
 
   useEffect(() => {
     setCloudEmpty(false);
     setWorkbookOwner(undefined);
+    setResolvedUid(undefined);
     if (!firebaseReady || !db) {
       setStatus('Cloud sync unavailable — Firebase failed to load');
       return;
@@ -86,6 +88,7 @@ export function useWorkbookCloudSync<TWorkbook>(
 
     const applyRemote = (remote: Snapshot) => {
       baseline = remote;
+      setResolvedUid(user.uid);
       setCloudEmpty(remote === null);
       if (remote === null) {
         // A null cloud snapshot is not permission to keep or later upload a
@@ -263,5 +266,5 @@ export function useWorkbookCloudSync<TWorkbook>(
     await upload.current.run();
   };
 
-  return { status, cloudEmpty, uploadLocalToCloud, workbookOwner: user?.uid === workbookOwner ? workbookOwner : undefined };
+  return { status, cloudEmpty, cloudReady: !user || resolvedUid === user.uid, uploadLocalToCloud, workbookOwner: user?.uid === workbookOwner ? workbookOwner : undefined };
 }
