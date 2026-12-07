@@ -20,7 +20,6 @@ export const useCreditCardWorkbookStore = create<CreditCardStoreState>((set, get
   const mutate = (updater: (wb: CreditCardWorkbook) => CreditCardWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
