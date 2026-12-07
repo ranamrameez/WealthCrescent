@@ -245,7 +245,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       if (baseline !== null || latest !== null || conflict) throw new Error('Cloud storage must be confirmed empty before upload.');
       clearTimeout(timer);
       pending = undefined;
-      await persist({ workbook: useStore.getState().workbook, epoch: sessionEpoch }, null);
+      await persist({ workbook: useStore.getState().workbook, epoch: sessionEpoch }, createEmpty() as Snapshot);
     };
     upload.current = { uid: user.uid, run: initialize };
 
