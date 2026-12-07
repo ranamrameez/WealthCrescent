@@ -1,13 +1,10 @@
 import { removePropertyPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { toInstantMs } from '../lib/datetime';
 import { assignSerialNumbersForEntities, backfillSerialNumber, nextSerialNumberForEntity } from '../lib/financeSerial';
 import { resolveIsDeposit, resolveLegacyCategoryId } from '../lib/financeMigration';
 import { createEmptyRentalsWorkbook } from './defaultRentalsWorkbook';
 import type { Property, RentalEntry, RentalsWorkbook } from '../types/rentalsWorkbook';
-
-const STORAGE_KEY = 'WealthCrescent_rentals_workbook_v1';
 
 /** `RentalEntry` extends `Finance` (2026-09-03 restructure) — `isDeposit`
  * is the real, authoritative field here (RENT_INCOME → true, EXPENSE →
@@ -46,7 +43,7 @@ function normalize(wb: RentalsWorkbook): RentalsWorkbook {
  * useMemo, never inside the selector) — followed here throughout. */
 interface RentalsStoreState {
   workbook: RentalsWorkbook;
-  setWorkbook: (wb: RentalsWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: RentalsWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addProperty: (property: Property) => void;
   updateProperty: (id: string, patch: Partial<Property>) => void;
   deleteProperty: (id: string) => void;
@@ -56,21 +53,6 @@ interface RentalsStoreState {
   deleteEntry: (id: string) => void;
 }
 
-function loadFromLocalStorage(): RentalsWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyRentalsWorkbook(), ...JSON.parse(raw) });
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyRentalsWorkbook();
-}
-
-function persist(workbook: RentalsWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 export const useRentalsWorkbookStore = create<RentalsStoreState>((set, get) => {
   const mutate = (updater: (wb: RentalsWorkbook) => RentalsWorkbook) => {
@@ -80,12 +62,11 @@ export const useRentalsWorkbookStore = create<RentalsStoreState>((set, get) => {
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: normalize(createEmptyRentalsWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = normalize(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     addProperty: (property) =>
