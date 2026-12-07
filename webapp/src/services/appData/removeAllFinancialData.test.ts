@@ -12,8 +12,10 @@ it('atomically resets all module paths and payment history under only the confir
   expect(mocks.update).toHaveBeenCalledTimes(1);
   const [path, data] = mocks.update.mock.calls[0];
   expect(path).toBe('users/owner');
-  expect(Object.keys(data)).toHaveLength(19);
+  expect(Object.keys(data)).toHaveLength(21);
   expect(data.paymentExecutions).toBeNull();
+  expect(data.tradeJournal).toBeNull();
+  expect(data.statementReconciliationBackups).toBeNull();
   expect(data.workbook.transactions).toEqual([]);
   expect(data.plannedCash.entries).toEqual([]);
   expect(data.bank.transactions).toEqual([]);
