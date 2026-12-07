@@ -7,7 +7,7 @@ import { fmtMoney } from '../../lib/format';
 import { useTablePagination } from '../../hooks/useTablePagination';
 import { acceptSuggestedLink, canScanSuggestedLinks, getReviewedSubscriptionPayments, scanSuggestedLinks, subscribeSuggestedLinkSources, type SuggestedLink, type SuggestedLinkOwners } from '../../services/finance/suggestedLinksService';
 
-import { readSuggestedLinkPreferences, saveSuggestedLinkPreferences, type SuggestedLinkPreferences } from '../../services/finance/suggestedLinkPreferencesService';
+import { loadSuggestedLinkPreferences, readSuggestedLinkPreferences, saveSuggestedLinkPreferences, type SuggestedLinkPreferences } from '../../services/finance/suggestedLinkPreferencesService';
 
 interface Inbox {
   owner?: string;
@@ -34,6 +34,17 @@ export function useRepeatTransferReadiness() {
 export function SuggestedLinksProvider({ owner, owners, children }: { owner?: string; owners: SuggestedLinkOwners; children: ReactNode }) {
   const { cash, bank, cards, subscriptions, categories, qse, psx, funds, transfers } = owners;
   const [prefs, setPrefs] = useState(() => readSuggestedLinkPreferences(owner));
+  useEffect(() => {
+    let active = true;
+    setPrefs(readSuggestedLinkPreferences(owner));
+    if (!owner) return () => { active = false; };
+    void loadSuggestedLinkPreferences(owner).then(value => {
+      if (active) setPrefs(value);
+    }).catch(error => {
+      if (active) setStatus(error instanceof Error ? error.message : 'Review preferences could not be loaded from cloud.');
+    });
+    return () => { active = false; };
+  }, [owner]);
   const [rows, setRows] = useState<SuggestedLink[]>([]);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState('');
@@ -42,17 +53,18 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
     if (!owner) return [];
     return scanSuggestedLinks(owner, { cash, bank, cards, subscriptions, categories, qse, psx, funds, transfers }).filter(row => !prefs.rejected.includes(row.id));
   }, [owner, cash, bank, cards, subscriptions, categories, qse, psx, funds, transfers, prefs.rejected]);
-  const updatePrefs = (next: SuggestedLinkPreferences) => {
+  const updatePrefs = async (next: SuggestedLinkPreferences) => {
     if (!owner) return false;
     try {
-      saveSuggestedLinkPreferences(owner, next);
+      await saveSuggestedLinkPreferences(owner, next);
       setPrefs(next);
       return true;
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Preferences could not be saved.');
+      setStatus(error instanceof Error ? error.message : 'Preferences could not be saved to cloud.');
       return false;
     }
   };
+
   useEffect(() => {
     const initial = scan();
     setRows(initial);
@@ -74,13 +86,13 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
     repeatTransferCategoriesReady: !!owner && categories === owner, rows: ready ? rows : [], status,
     reviewed: ready && owner ? getReviewedSubscriptionPayments(owner, owners) : [],
     autoPopup: prefs.popup, open: () => setOpen(true), close: () => setOpen(false),
-    setAutoPopup: popup => updatePrefs({ ...prefs, popup }),
+    setAutoPopup: popup => { void updatePrefs({ ...prefs, popup }); },
     scan: () => {
       const next = scan();
       setRows(next);
       setStatus(next.length ? `${next.length} suggestions to review.` : 'No matching payments found.');
     },
-    decide: (row, accept) => {
+    decide: async (row, accept) => {
       if (!ready || row.owner !== owner) return;
       setStatus('');
       try {
@@ -89,7 +101,7 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
           setRows(scan());
           setStatus(row.kind === 'transfer' ? 'Linked the existing transfer records.' : 'Linked the existing payment to the subscription.');
         } else {
-          if (!updatePrefs({ ...prefs, rejected: [...new Set([...prefs.rejected, row.id])] })) return;
+          if (!await updatePrefs({ ...prefs, rejected: [...new Set([...prefs.rejected, row.id])] })) return;
           setRows(current => current.filter(item => item.id !== row.id));
           setStatus('Suggestion rejected.');
         }
