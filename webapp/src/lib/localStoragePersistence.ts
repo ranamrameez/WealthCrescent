@@ -29,6 +29,14 @@ export function flushLocalStorageWrites() {
   if (pending.size) flush();
 }
 
+/** Drop queued writes from the previous account without touching the
+ * persisted legacy snapshot. Used during auth transitions so an idle
+ * callback cannot re-save an old account's workbook after the in-memory
+ * stores have been reset. */
+export function discardPendingLocalStorageWrites() {
+  pending.clear();
+}
+
 if (typeof window !== 'undefined') window.addEventListener('pagehide', flushLocalStorageWrites);
 
 /** Commit a reviewed snapshot before notifying subscribers or discarding queued writes. */
