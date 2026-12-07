@@ -87,7 +87,7 @@ export function useWorkbookCloudSync<TWorkbook>(
     let sessionEpoch = workbookSyncEpochFor(cloudPathSuffix);
 
     const applyRemote = (remote: Snapshot) => {
-      baseline = remote === null ? createEmpty() : remote;
+      baseline = remote === null ? createEmpty() as Snapshot : remote;
       setResolvedUid(user.uid);
       setCloudEmpty(false);
       if (remote === null) {
@@ -122,7 +122,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       sessionEpoch = epoch;
       pending = undefined;
       conflict = false;
-      baseline = latest === null ? createEmpty() : latest;
+      baseline = latest === null ? createEmpty() as Snapshot : latest;
     };
 
     const schedule = () => {
