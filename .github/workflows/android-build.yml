@@ -96,7 +96,7 @@ jobs:
         run: |
           tag=android-preview
           apk=WealthCrescent-native-preview.apk
-          notes="Development APK with an offline cash ledger. Built from $GITHUB_SHA."
+          notes="Development APK with cloud-only account data and a read-only legacy Cash recovery export. Built from $GITHUB_SHA."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
             gh release edit "$tag" --notes "$notes"
