@@ -10,7 +10,7 @@ type PlannedCashState = Omit<EntryStoreState<PlannedCashSettings, PlannedCashEnt
 };
 
 /** Cash's "what if" scenario planner (user request 2026-08-23) — a
- * separate store, own localStorage key/Firebase path, deliberately not
+ * separate store, own Firebase path, deliberately not
  * bolted onto `cashWorkbookStore.ts`'s existing `CashWorkbook` shape
  * (which only has room for one `entries` array via `createEntryStore`'s
  * generic factory). Keeping it independent means zero migration risk to
