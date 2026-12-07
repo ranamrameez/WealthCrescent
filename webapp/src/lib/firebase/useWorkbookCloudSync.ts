@@ -88,6 +88,16 @@ export function useWorkbookCloudSync<TWorkbook>(
       baseline = remote;
       setCloudEmpty(remote === null);
       if (remote === null) {
+        // A null cloud snapshot is not permission to keep or later upload a
+        // workbook hydrated from this device. Clear the in-memory state without
+        // persisting the empty workbook to legacy local storage. Local-to-cloud
+        // migration remains available only through the explicit reviewed upload.
+        applying = true;
+        try {
+          useStore.getState().setWorkbook(createEmpty(), { skipPersist: true });
+        } finally {
+          applying = false;
+        }
         setWorkbookOwner(undefined);
         setStatus('No cloud data found for this account yet');
         return;
@@ -187,7 +197,9 @@ export function useWorkbookCloudSync<TWorkbook>(
         return;
       }
       refreshEpoch();
-      if (baseline === undefined || conflict) return;
+      // Do not turn a device-local draft into an implicit first upload.
+      // A null/unknown cloud baseline requires explicit owner-reviewed upload.
+      if (baseline === undefined || baseline === null || conflict) return;
       pending = { workbook: state.workbook, epoch: sessionEpoch };
       schedule();
     });
