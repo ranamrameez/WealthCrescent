@@ -10,7 +10,7 @@ import { PageFabGroup } from './PageFabGroup';
  * the fixed 250px column overflowing a phone-width viewport, plus a
  * separate desktop collapse ("save space and focus" — user request):
  * above 860px the sidebar is open by default and can be slid off-screen
- * on demand, remembered across reloads via localStorage. Distinct from
+ * on demand for the current page session only. Distinct from
  * the mobile drawer, which is closed by default and opens on demand. */
 export function AppShell({ user, children }: { user: User | null; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
