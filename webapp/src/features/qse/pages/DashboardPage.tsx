@@ -39,6 +39,8 @@ import { useQSEStockData } from '../hooks/useQSEStockData';
 import { useAppearanceStore } from '../../../store/appearanceStore';
 import { gridAutoStyle } from '../../../lib/gridStyle';
 
+const shownAlertPopups = new Set<string>();
+
 const INVEST_PALETTE = ['#3d4b58', '#c9a227', '#34c77b', '#3b6bd6', '#8a97a3', '#e5484d', '#7b5cd6', '#2ea3a3'];
 
 type PositionsViewProps = Pick<
@@ -364,8 +366,8 @@ export function DashboardPage() {
   // summarizing alerts — the persistent Alerts card further down stays
   // available any time after that.
   useEffect(() => {
-    if (alerts.length && !sessionStorage.getItem('qse-alerts-shown')) {
-      sessionStorage.setItem('qse-alerts-shown', '1');
+    if (alerts.length && !shownAlertPopups.has('qse')) {
+      shownAlertPopups.add('qse');
       toast(`${alerts.length} alert${alerts.length > 1 ? 's' : ''} need your attention — see Alerts below.`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
