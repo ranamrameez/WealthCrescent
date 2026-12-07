@@ -14,6 +14,9 @@ type AuxiliaryPath = typeof auxiliaryPaths[number];
 const paymentModules: ModuleKey[] = ['cash', 'bank', 'plannedCash', 'plannedBank', 'interEntityTransfers'];
 const object = (value: unknown): value is Account => !!value && typeof value === 'object' && !Array.isArray(value);
 const clone = <T>(value: T): T => value === undefined ? value : JSON.parse(JSON.stringify(value));
+const safeRtdbKey = (key: string) =>
+  !['.', '#', '$', '[', ']', '/'].some(char => key.includes(char)) &&
+  ![...key].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
 
 function identity(uid: string) {
   const user = auth?.currentUser;
@@ -36,7 +39,7 @@ async function readAccount(uid: string) {
   return { user, epoch, account: (value ?? {}) as Account, wasEmpty: value === null };
 }
 
-/** A single account snapshot keeps native pending records, plans and history together. */
+/** A single account snapshot keeps workbooks, journal data and recovery history together. */
 export async function exportFullCloudBackup(uid: string) {
   const { account } = await readAccount(uid);
   const result: Account = {};
@@ -44,7 +47,7 @@ export async function exportFullCloudBackup(uid: string) {
   result[PAYMENT_EXECUTIONS_PATH] = account[PAYMENT_EXECUTIONS_PATH] ?? [];
   for (const path of auxiliaryPaths) {
     const value = account[path];
-    if (value != null && !object(value)) throw new Error(`Invalid account data at ${path}; review the cloud account before exporting.`);
+    if (value != null && !object(value)) throw new Error('Invalid account data at ' + path + '; review the cloud account before exporting.');
     result[path] = value ?? {};
   }
   result._backup = { version: 2, scope: 'cloud', owner: uid, createdAt: new Date().toISOString() };
@@ -54,18 +57,18 @@ export async function exportFullCloudBackup(uid: string) {
 function workbookShape(defaults: unknown, value: unknown, path: string): unknown {
   if (value === undefined || value === null) return clone(defaults);
   if (Array.isArray(defaults)) {
-    if (!Array.isArray(value)) throw new Error(`Invalid backup list: ${path}.`);
-    if (path.split('.').length === 2 && value.some(row => !object(row))) throw new Error(`Invalid backup record: ${path}.`);
+    if (!Array.isArray(value)) throw new Error('Invalid backup list: ' + path + '.');
+    if (path.split('.').length === 2 && value.some(row => !object(row))) throw new Error('Invalid backup record: ' + path + '.');
     return value;
   }
   if (object(defaults)) {
-    if (!object(value)) throw new Error(`Invalid backup workbook: ${path}.`);
+    if (!object(value)) throw new Error('Invalid backup workbook: ' + path + '.');
     const merged = { ...value };
     for (const [key, fallback] of Object.entries(defaults)) merged[key] = workbookShape(fallback, value[key], path + '.' + key);
     return merged;
   }
   if (typeof value !== typeof defaults || typeof value === 'number' && !Number.isFinite(value)) {
-    throw new Error(`Invalid backup value: ${path}.`);
+    throw new Error('Invalid backup value: ' + path + '.');
   }
   return value;
 }
@@ -113,7 +116,7 @@ interface ReviewedRestore {
 const reviews = new WeakMap<FullBackupPreview, ReviewedRestore>();
 
 export async function reviewFullBackup(uid: string, input: unknown): Promise<FullBackupPreview> {
-  if (!object(input)) throw new Error('The backup must contain workbook data.');
+  if (!object(input)) throw new Error('The backup must contain workbook or account data.');
   const file = clone(input);
   if (object(file._backup) && file._backup.scope === 'local-workbooks') {
     throw new Error('This is a device recovery export, not a cloud backup. Review its legacy device snapshots separately; do not restore it over an account automatically.');
@@ -140,17 +143,17 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
   const payload: Account = {};
   const expected: Record<string, string> = { [PAYMENT_EXECUTIONS_PATH]: fingerprint(account[PAYMENT_EXECUTIONS_PATH] ?? null) };
   for (const key of modules) {
-    const path = CLOUD_PATH_SUFFIX[key];
+    const cloudPath = CLOUD_PATH_SUFFIX[key];
     const raw = file[key] ?? file.workbook;
-    if (!object(raw)) throw new Error(`Invalid backup workbook: ${key}.`);
-    payload[path] = workbookShape(CREATE_EMPTY[key](), raw, key);
-    expected[path] = fingerprint(account[path] ?? null);
+    if (!object(raw)) throw new Error('Invalid backup workbook: ' + key + '.');
+    payload[cloudPath] = workbookShape(CREATE_EMPTY[key](), raw, key);
+    expected[cloudPath] = fingerprint(account[cloudPath] ?? null);
   }
   if (includesHistory) payload[PAYMENT_EXECUTIONS_PATH] = clone(history);
   for (const path of includedAuxiliary) {
     const raw = file[path];
-    if (!object(raw) || Object.keys(raw).some(key => ['.', '#', ') {
-      throw new Error(`Invalid account data in backup: ${path}.`);
+    if (!object(raw) || Object.keys(raw).some(key => !safeRtdbKey(key))) {
+      throw new Error('Invalid account data in backup: ' + path + '.');
     }
     if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
       throw new Error('Invalid Trade Journal data in the backup.');
@@ -163,13 +166,21 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
     payload[path] = clone(raw);
     expected[path] = fingerprint(account[path] ?? null);
   }
-  const preview = Object.freeze({ owner: uid, modules: Object.freeze([...modules]), includesPaymentHistory: includesHistory, executionCount: history.length, includesAuxiliaryData: includedAuxiliary.length > 0 });
-  reviews.set(preview, { user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory, auxiliaryPaths: [...includedAuxiliary] });
+  const preview = Object.freeze({
+    owner: uid,
+    modules: Object.freeze([...modules]),
+    includesPaymentHistory: includesHistory,
+    executionCount: history.length,
+    includesAuxiliaryData: includedAuxiliary.length > 0,
+  });
+  reviews.set(preview, {
+    user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory,
+    auxiliaryPaths: [...includedAuxiliary],
+  });
   return preview;
 }
 
-/** The acknowledged account-root transaction replaces every selected workbook and history together.
- * Scoped maintenance refreshes only restored workbooks; unrelated queued drafts remain intact. */
+/** One acknowledged account-root transaction replaces reviewed workbooks and auxiliary data together. */
 export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
   const reviewed = reviews.get(preview);
   if (!reviewed || identity(preview.owner) !== reviewed.user || workbookSyncEpoch() !== reviewed.epoch) {
@@ -188,64 +199,7 @@ export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
       if (!active()) return undefined;
       if (value === null && !reviewed.wasEmpty) return null;
       const account = value ?? {};
-      if (Object.entries(reviewed.expected).some(([path, expected]) => fingerprint(account[path] ?? null) !== expected)) {
-        rejection = new Error('Cloud data or payment history changed. Review the backup again before restoring.');
-        return undefined;
-      }
-      return { ...account, ...clone(payload) };
-    }, { applyLocally: false });
-    if (!active()) throw new Error('Your sign-in changed during restore. Check the original account before continuing.');
-    if (!result.committed) throw rejection ?? new Error('The backup was not restored. Review it again.');
-    const saved = result.snapshot.val() as Account | null;
-    if (!saved || reviewed.modules.some(key => (saved[CLOUD_PATH_SUFFIX[key]] as Account | undefined)?._updated !== stamp) ||
-      reviewed.includesHistory && fingerprint(saved[PAYMENT_EXECUTIONS_PATH] ?? []) !== fingerprint(payload[PAYMENT_EXECUTIONS_PATH]) ||
-      reviewed.auxiliaryPaths.some(path => fingerprint(saved[path] ?? null) !== fingerprint(payload[path]))) {
-      throw new Error('Could not verify the restored snapshot. Reload the original account before retrying.');
-    }
-    reviews.delete(preview);
-    finish(Object.fromEntries(restoredPaths.map(path => [path, saved[path] ?? null])));
-  } finally { finish(); }
-}
-, '[', ']', '/'].some(char => key.includes(char)) || [...key].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
-      throw new Error(`Invalid account data in backup: ${path}.`);
-    }
-    if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
-      throw new Error('Invalid Trade Journal data in the backup.');
-    }
-    if (path === 'statementReconciliationBackups' && Object.values(raw).some(value =>
-      !object(value) || typeof value.snapshot !== 'string' || typeof value.brokerId !== 'string' ||
-      !['qse', 'psx'].includes(String(value.module)) || typeof value.createdAt !== 'string')) {
-      throw new Error('Invalid statement reconciliation recovery data in the backup.');
-    }
-    payload[path] = clone(raw);
-    expected[path] = fingerprint(account[path] ?? null);
-  }
-  const preview = Object.freeze({ owner: uid, modules: Object.freeze([...modules]), includesPaymentHistory: includesHistory, executionCount: history.length, includesAuxiliaryData: includedAuxiliary.length > 0 });
-  reviews.set(preview, { user, epoch, wasEmpty, expected, payload: clone(payload), modules, includesHistory, auxiliaryPaths: [...includedAuxiliary] });
-  return preview;
-}
-
-/** The acknowledged account-root transaction replaces every selected workbook and history together.
- * Scoped maintenance refreshes only restored workbooks; unrelated queued drafts remain intact. */
-export async function restoreReviewedFullBackup(preview: FullBackupPreview) {
-  const reviewed = reviews.get(preview);
-  if (!reviewed || identity(preview.owner) !== reviewed.user || workbookSyncEpoch() !== reviewed.epoch) {
-    throw new Error('Review this backup again before restoring.');
-  }
-  const restoredPaths = [...reviewed.modules.map(key => CLOUD_PATH_SUFFIX[key]), ...reviewed.auxiliaryPaths];
-  const finish = beginWorkbookMaintenance(restoredPaths);
-  const epoch = workbookSyncEpoch();
-  const active = () => auth?.currentUser === reviewed.user && workbookSyncEpoch() === epoch;
-  const stamp = new Date().toISOString();
-  const payload = clone(reviewed.payload);
-  for (const key of reviewed.modules) payload[CLOUD_PATH_SUFFIX[key]] = { ...(payload[CLOUD_PATH_SUFFIX[key]] as object), _updated: stamp };
-  let rejection: Error | undefined;
-  try {
-    const result = await runTransaction(ref(db!, 'users/' + preview.owner), (value: Account | null) => {
-      if (!active()) return undefined;
-      if (value === null && !reviewed.wasEmpty) return null;
-      const account = value ?? {};
-      if (Object.entries(reviewed.expected).some(([path, expected]) => fingerprint(account[path] ?? null) !== expected)) {
+      if (Object.entries(reviewed.expected).some(([cloudPath, expected]) => fingerprint(account[cloudPath] ?? null) !== expected)) {
         rejection = new Error('Cloud data or payment history changed. Review the backup again before restoring.');
         return undefined;
       }
