@@ -11,14 +11,18 @@ const rates: FxRates = {
 describe('account-scoped FX cache', () => {
   it('does not reuse a previous account cache after an in-memory identity reset', () => {
     const key = 'WealthCrescent_fx_rates_v1';
-    localStorage.setItem(key, JSON.stringify(rates));
-    saveFxRates(rates);
+    const previous = localStorage.getItem(key);
+    try {
+      localStorage.setItem(key, JSON.stringify(rates));
+      saveFxRates(rates);
+      resetCachedFxRatesInMemory();
 
-    resetCachedFxRatesInMemory();
-
-    expect(loadCachedFxRates()).toBeNull();
-    expect(localStorage.getItem(key)).toBe(JSON.stringify(rates));
-    clearCachedFxRates();
+      expect(loadCachedFxRates()).toBeNull();
+      expect(localStorage.getItem(key)).toBe(JSON.stringify(rates));
+    } finally {
+      clearCachedFxRates();
+      if (previous !== null) localStorage.setItem(key, previous);
+    }
   });
 });
 
