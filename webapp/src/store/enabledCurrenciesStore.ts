@@ -4,7 +4,7 @@ import { CURRENCIES } from '../lib/currencies';
 /** User-requested (2026-09-08): "App setting should let the user choose his
  * currencies. and rest of the app use only those... this app supports
  * multiple currencies but not all users are multi-currency!" A global,
- * non-financial preference (same "own localStorage key, not part of any
+ * non-financial preference (now cloud-owned, not part of any
  * module's workbook" shape as `appearanceStore`) — this is a UI convenience
  * (which currencies clutter a picker), not financial data, so it doesn't
  * belong in any per-module workbook or sync to Firebase.
