@@ -1,5 +1,15 @@
 # Current delivery status
 
+## P0 — cloud-only persistence (2026-12-07)
+
+[Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198) claims the cross-platform `cloud-only-persistence` work. The user has directed that app-owned local storage be removed as the top data-integrity priority because stale device data can pollute other accounts and real financial data, including on mobile.
+
+**Target:** Firebase RTDB data under the authenticated UID is the only persistent source for account-owned financial data and account settings. Web and Android hold transient in-memory state only. Offline financial operations are read-only. Firebase SDK-managed auth/session persistence is a platform exception, not an app-owned financial-data store.
+
+**Confirmed risks from source review:** web workbooks hydrate from localStorage; `useAuthState` skips reset on the first auth callback; `App.tsx` does not gate account pages on auth resolution; and `useWorkbookCloudSync` leaves the in-memory workbook intact when a cloud path is null while its subscription can queue a subsequent local edit. Native preview Cash persists in SharedPreferences. The full inventory and phased acceptance are in [the claim](../../docs/claims/cloud-only-persistence.md).
+
+**Migration safety:** no existing device data is to be silently deleted or uploaded. First verify a full recovery export, identify device-only records, and obtain explicit owner review before migrating or removing legacy storage. No application source changes, local tests, device tests or deployed-rule changes are claimed at this checkpoint.
+
 [Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../../docs/APP_LINKS.md)
 
 ## Main baseline — 2026-11-22
