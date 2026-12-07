@@ -38,7 +38,6 @@ import { usePSXWorkbookStore } from '../store/psxWorkbookStore';
 import { useRentalsWorkbookStore } from '../store/rentalsWorkbookStore';
 import { useSubscriptionsWorkbookStore } from '../store/subscriptionsWorkbookStore';
 import { useWorkbookStore } from '../store/workbookStore';
-import { discardPendingLocalStorageWrites, flushLocalStorageWrites } from './localStoragePersistence';
 
 /** Clears every account-owned workbook from memory. Auth initialization
  * and UID transitions call this with persistLocal=false: queued device writes
@@ -60,7 +59,6 @@ function resetStoreInMemory<T>(store: unknown, workbook: T, opts: { skipPersist:
 
 export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {}) {
   const persistLocal = options.persistLocal !== false;
-  if (!persistLocal) discardPendingLocalStorageWrites();
   const opts = { skipPersist: !persistLocal };
   resetStoreInMemory(useWorkbookStore, createEmptyWorkbook(), opts);
   resetStoreInMemory(usePSXWorkbookStore, createEmptyPSXWorkbook(), opts);
@@ -103,5 +101,4 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
   }
   // Explicit local resets flush their cleared snapshot. Auth transitions
   // instead discard queued writes above and preserve legacy keys for export.
-  if (persistLocal) flushLocalStorageWrites();
 }
