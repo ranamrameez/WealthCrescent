@@ -2,13 +2,13 @@ import { act, renderHook, cleanup } from '@testing-library/react';
 import { create } from 'zustand';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { User } from 'firebase/auth';
-const mock = vi.hoisted(() => ({ set: vi.fn(), transaction: vi.fn(), listener: undefined as undefined | ((snapshot: { val: () => unknown }) => void), listeners: new Map<string, (snapshot: { val: () => unknown }) => void>() }));
+const mock = vi.hoisted(() => ({ authUid: 'owner' as string | undefined, set: vi.fn(), transaction: vi.fn(), listener: undefined as undefined | ((snapshot: { val: () => unknown }) => void), listeners: new Map<string, (snapshot: { val: () => unknown }) => void>() }));
 vi.mock('firebase/database', () => ({ ref: (_db: unknown, path: string) => path, set: mock.set, runTransaction: mock.transaction,
   onValue: (path: string, listener: typeof mock.listener) => { mock.listener = listener; if (listener) mock.listeners.set(path, listener); return () => { mock.listeners.delete(path); }; } }));
-vi.mock('../client', () => ({ db: {}, firebaseReady: true }));
-import { useWorkbookCloudSync } from '../useWorkbookCloudSync';
+vi.mock('../client', () => ({ db: {}, firebaseReady: true, auth: { get currentUser() { return mock.authUid ? { uid: mock.authUid } : null; } } }));
+import { commitReviewedCloudWorkbook, useWorkbookCloudSync } from '../useWorkbookCloudSync';
 import { beginWorkbookMaintenance } from '../workbookMaintenance';
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); mock.authUid = 'owner'; });
 
 it('clears stale device data and syncs new edits against a confirmed empty cloud baseline', async () => {
   vi.useFakeTimers();
@@ -343,4 +343,29 @@ it('preserves edits entered during restore and exposes a conflict instead of upl
   expect(result.current.status).toContain('newer local edits kept');
   expect(store.getState().workbook.entries).toEqual(['new edit during restore']);
   expect(mock.transaction).not.toHaveBeenCalled();
+});
+
+it('commits a reviewed import through RTDB and advances the active sync baseline before applying it locally', async () => {
+  mock.authUid = 'owner';
+  const store = create<{ workbook: { entries: string[] }; setWorkbook: (workbook: { entries: string[] }, opts?: { skipPersist?: boolean }) => void }>(set => ({
+    workbook: { entries: [] }, setWorkbook: (workbook) => set({ workbook }),
+  }));
+  renderHook(() => useWorkbookCloudSync('psx', store, { uid: 'owner' } as User, () => ({ entries: [] })));
+  const baseline = { entries: ['cloud'] };
+  act(() => mock.listener?.({ val: () => baseline }));
+  const next = { entries: ['imported'] };
+  mock.transaction.mockImplementation(async (path, update, options) => {
+    expect(path).toBe('users/owner/psx');
+    expect(options).toEqual({ applyLocally: false });
+    const payload = update(baseline);
+    expect(payload).toMatchObject({ entries: ['imported'], _updated: expect.any(String) });
+    return { committed: true, snapshot: { val: () => payload } };
+  });
+  const applyLocal = vi.fn((workbook: unknown) => store.getState().setWorkbook(workbook as { entries: string[] }, { skipPersist: true }));
+  await act(async () => {
+    await commitReviewedCloudWorkbook('owner', 'psx', baseline, next, applyLocal);
+  });
+  expect(applyLocal).toHaveBeenCalledWith(next);
+  expect(store.getState().workbook).toEqual(next);
+  expect(mock.transaction).toHaveBeenCalledOnce();
 });
