@@ -1,5 +1,13 @@
 # Native Android delivery register
 
+## P0 — cloud-only persistence (shared claim, PR #198)
+
+Cross-platform claim: [cloud-only-persistence](../docs/claims/cloud-only-persistence.md) · [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198).
+
+Retire the app-owned persistent offline Cash ledger in SharedPreferences and prevent device-local financial records in preview or signed-in builds. Signed-in Cash and Bank must use authenticated UID-scoped cloud repositories; offline financial state is read-only. Clear in-memory account state and listeners on auth transitions. Do not delete existing device records until a verified export and explicit owner-reviewed migration is complete. Firebase SDK-managed auth persistence is separate from app financial storage.
+
+No Android source changes or device verification are claimed yet.
+
 Replace the legacy wrapper with a full-featured Kotlin and Jetpack Compose client. Use the [claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md). Each row is independently claimable. Split feature waves into one named module or workflow per PR.
 
 ## November 29 delivery priority
