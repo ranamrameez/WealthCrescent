@@ -1,5 +1,4 @@
 import { create, type UseBoundStore, type StoreApi } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 
 export interface BaseEntryWorkbook<TSettings, TEntry extends { id: string }> {
   settings: TSettings;
@@ -8,7 +7,7 @@ export interface BaseEntryWorkbook<TSettings, TEntry extends { id: string }> {
 
 export interface EntryStoreState<TSettings, TEntry extends { id: string }> {
   workbook: BaseEntryWorkbook<TSettings, TEntry>;
-  setWorkbook: (wb: BaseEntryWorkbook<TSettings, TEntry>, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: BaseEntryWorkbook<TSettings, TEntry>, _opts?: { skipPersist?: boolean }) => void;
   addEntry: (entry: TEntry) => void;
   /** Adds many entries in one persist/set cycle — for bulk operations like
    * CSV import, where calling `addEntry` in a loop would re-persist to
@@ -58,11 +57,11 @@ function nextSeqOf(entries: { seq?: number }[]): number {
  * (transactions/transfers/watchlist/...); forcing a module like Cash
  * through that shape would mean carrying a pile of irrelevant empty arrays
  * just to satisfy the type, which isn't real reuse. This factory shares
- * the same local-first, cloud-sync-compatible design (see
+ * the same memory-only, cloud-sync-compatible design (see
  * `useWorkbookCloudSync`'s `MinimalWorkbookStore` — this store's shape
  * satisfies it structurally) without forcing the stock-specific fields. */
 export function createEntryStore<TSettings, TEntry extends { id: string }>(
-  storageKey: string,
+  _storageKey: string,
   createEmpty: () => BaseEntryWorkbook<TSettings, TEntry>,
   lifecycle?: {
     onDelete?: (id: string) => void;
@@ -74,36 +73,19 @@ export function createEntryStore<TSettings, TEntry extends { id: string }>(
     return { ...wb, entries: ensureSeq(withIds as unknown as { seq?: number }[]) as unknown as TEntry[] };
   }
 
-  function loadFromLocalStorage(): BaseEntryWorkbook<TSettings, TEntry> {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) return normalize({ ...createEmpty(), ...JSON.parse(raw) });
-    } catch (e) {
-      console.warn(`Failed to load workbook from localStorage (${storageKey})`, e);
-    }
-    return createEmpty();
-  }
-
-  function persist(workbook: BaseEntryWorkbook<TSettings, TEntry>) {
-    scheduleLocalStorageWrite(storageKey, workbook, (e) => {
-      console.error(`Failed to save workbook to localStorage (${storageKey}) — your last change may not have persisted.`, e);
-    });
-  }
 
   return create<EntryStoreState<TSettings, TEntry>>((set, get) => {
     const mutate = (updater: (wb: BaseEntryWorkbook<TSettings, TEntry>) => BaseEntryWorkbook<TSettings, TEntry>) => {
       const next = updater(get().workbook);
       set({ workbook: next });
-      persist(next);
     };
 
     return {
-      workbook: loadFromLocalStorage(),
+      workbook: normalize(createEmpty()),
 
-      setWorkbook: (wb, opts) => {
+      setWorkbook: (wb) => {
         const next = normalize(wb);
         set({ workbook: next });
-        if (!opts?.skipPersist) persist(next);
       },
 
       addEntry: (entry) =>
