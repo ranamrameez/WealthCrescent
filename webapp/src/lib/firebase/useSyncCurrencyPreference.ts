@@ -52,6 +52,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
     if (!user) return;
     let cancelled = false;
     (async () => {
+      try {
       const cloud = await fetchProfile(user.uid);
       if (cancelled) return;
       if (cloud.enabledCurrencies !== undefined) {
@@ -71,6 +72,9 @@ export function useSyncCurrencyPreference(user: User | null): void {
         saveAppearancePreference(user.uid, useAppearanceStore.getState().appearance).catch(() => {});
       }
       readyForUid.current = user.uid;
+      } catch (error) {
+        console.warn('Account preferences were not synchronized; device defaults will not be written to cloud.', error);
+      }
     })();
     return () => {
       cancelled = true;
