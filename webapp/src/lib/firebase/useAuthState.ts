@@ -17,14 +17,11 @@ interface AuthState {
 const useAuthStore = create<AuthState>(() => ({ user: null, authResolved: !firebaseReady }));
 
 let started = false;
-/** Tracks the previously-seen uid so a sign-out (or switching to a
- * different account) can be told apart from a page-load resume of an
- * already-signed-in session. `undefined` means "no callback has fired
- * yet in this page load" — deliberately distinct from `null` (signed
- * out), so the very first callback never triggers a reset even when it
- * reports a signed-out state (there's nothing to reset yet, and a
- * returning signed-in user's local data must not be wiped just because
- * this is the first callback). */
+/** Tracks the previously-seen uid. `undefined` means no auth callback
+ * has fired in this page load and is deliberately distinct from `null`
+ * (confirmed signed out). The first callback always clears untrusted
+ * in-memory device workbooks before the active account's cloud snapshots
+ * are applied; later callbacks clear them only when the uid changes. */
 let lastUid: string | null | undefined;
 
 /** A single, app-wide Firebase auth listener — both QSE and PSX workbook
