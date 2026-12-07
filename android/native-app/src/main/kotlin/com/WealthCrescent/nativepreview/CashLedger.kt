@@ -15,7 +15,7 @@ internal data class CashEntry(
 
 internal fun parseCashAmount(input: String): BigDecimal? {
     val normalized = input.trim().replace(',', '.')
-    if (!Regex("""[0-9]{1,12}(\\.[0-9]{1,2})?""").matches(normalized)) return null
+    if (!Regex("""[0-9]{1,12}(\.[0-9]{1,2})?""").matches(normalized)) return null
     return normalized.toBigDecimal().setScale(2).takeIf { it.signum() > 0 }
 }
 
