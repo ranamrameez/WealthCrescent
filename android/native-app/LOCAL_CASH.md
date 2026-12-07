@@ -31,3 +31,7 @@ Use the [Google sign-in test build](GOOGLE_SIGN_IN.md#prepare-a-test-build) and 
 3. Reset the filters and confirm the full history returns. Sign in with a second approved account and verify the first account's Cash history and export selection are cleared.
 
 Live verification remains pending a configured auth APK, a device with Google Play services, and approved test accounts.
+
+## Retirement implementation (2026-12-07)
+
+The native preview no longer permits creating, editing or deleting Cash entries in the device ledger. Existing SharedPreferences entries are shown read-only in the Accounts tab. The user must save a JSON recovery file through Android's document picker; only after a successful export can they explicitly confirm clearing the old device copy. The overview no longer presents the device ledger as an account balance. The signed-in account experience remains cloud-backed. The legacy preference file is not cleared automatically.
