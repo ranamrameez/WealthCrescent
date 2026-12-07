@@ -4,9 +4,30 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CashLedgerTest {
+
+    @Test
+    fun exportsLegacyDeviceCashAsSeparateRecoveryArchive() {
+        val entry = CashEntry(
+            id = "legacy-entry",
+            description = "Cash \"box\"\nnotes",
+            amount = BigDecimal("-12.50"),
+            date = LocalDate.of(2026, 12, 7),
+        )
+        val json = encodeLegacyCashRecovery(listOf(entry), "2026-12-07T00:00:00Z")
+
+        assertTrue(json.contains("\"scope\":\"legacy-device-recovery\""))
+        assertTrue(json.contains("\"id\":\"legacy-entry\""))
+        assertTrue(json.contains("\"description\":\"Cash \\\"box\\\"\\nnotes\""))
+        assertTrue(json.contains("\"amount\":\"-12.50\""))
+        assertTrue(json.contains("\"date\":\"2026-12-07\""))
+        assertFalse(json.contains("\"uid\""))
+    }
+
     @Test
     fun acceptsExactPositiveAmounts() {
         assertEquals(BigDecimal("12.30"), parseCashAmount("12,3"))
