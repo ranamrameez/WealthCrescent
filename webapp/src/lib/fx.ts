@@ -22,50 +22,25 @@
 import type { FxRates } from './calc/currencyConversion';
 export type { FxRates } from './calc/currencyConversion';
 export { convertAmount, effectiveRate } from './calc/currencyConversion';
-const FX_CACHE_KEY = 'WealthCrescent_fx_rates_v1';
 const FX_API_URL = 'https://open.er-api.com/v6/latest/USD';
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 let cachedRates: FxRates | null | undefined;
 
 export function loadCachedFxRates(): FxRates | null {
-  if (cachedRates !== undefined) return cachedRates;
-  try {
-    const raw = localStorage.getItem(FX_CACHE_KEY);
-    if (!raw) return (cachedRates = null);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.rates || typeof parsed.rates !== 'object') return (cachedRates = null);
-    return (cachedRates = parsed as FxRates);
-  } catch {
-    return (cachedRates = null);
-  }
+  return cachedRates ?? null;
 }
 
 export function saveFxRates(rates: FxRates): void {
   cachedRates = rates;
-  try {
-    localStorage.setItem(FX_CACHE_KEY, JSON.stringify(rates));
-  } catch {
-    /* ignore — a failed persist just means it re-fetches/re-asks next time */
-  }
 }
 
-/** Called on sign-out / account switch (see `resetLocalData.ts`) so a
- * previous account's manually-entered or auto-fetched rates never leak
- * into the next signed-in account on the same browser. */
+/** Account transitions clear the in-memory FX value so no previous user's manual rate can leak. */
 export function resetCachedFxRatesInMemory(): void {
-  // Preserve the legacy key for the explicit device recovery export, but
-  // never let its previous owner's rates be used after an auth transition.
   cachedRates = null;
 }
 
-/** Explicit full reset after the owner has chosen to clear the legacy cache. */
 export function clearCachedFxRates(): void {
   cachedRates = null;
-  try {
-    localStorage.removeItem(FX_CACHE_KEY);
-  } catch {
-    /* ignore */
-  }
 }
 
 export function isFxStale(rates: FxRates | null, maxAgeMs: number = STALE_AFTER_MS): boolean {
