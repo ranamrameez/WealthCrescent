@@ -81,5 +81,5 @@ it('exports device-local recovery without reading the cloud snapshot', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Export local workbooks' }));
   expect(create).toHaveBeenCalledOnce();
   expect(mocks.export).not.toHaveBeenCalled();
-  expect(mocks.toast).toHaveBeenCalledWith('Local workbooks downloaded. Payment execution history is included only in a full cloud backup.');
+  expect(mocks.toast).toHaveBeenCalledWith('Local recovery export downloaded. Review legacy device snapshots before migrating; payment execution history is included only in a full cloud backup.');
 });
