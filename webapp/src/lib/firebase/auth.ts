@@ -123,64 +123,50 @@ export async function resetPassword(email: string) {
  * already depends on to work at all), so if it's STILL missing on return,
  * the redirect genuinely failed to complete, not just "this is an
  * unrelated page load." */
-const GOOGLE_REDIRECT_PENDING_KEY = 'WealthCrescent_google_redirect_pending';
+const GOOGLE_REDIRECT_QUERY = 'wcGoogleRedirect';
+
+function clearGoogleRedirectMarker() {
+  const url = new URL(window.location.href);
+  const wasPending = url.searchParams.get(GOOGLE_REDIRECT_QUERY) === '1';
+  if (wasPending) {
+    url.searchParams.delete(GOOGLE_REDIRECT_QUERY);
+    window.history.replaceState(window.history.state, '', url);
+  }
+  return wasPending;
+}
 
 export async function signInWithGoogle() {
-  try { window.sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, '1'); } catch { /* ignore — worst case, a failed redirect just goes unexplained like before this fix */ }
+  const url = new URL(window.location.href);
+  url.searchParams.set(GOOGLE_REDIRECT_QUERY, '1');
+  window.history.replaceState(window.history.state, '', url);
   try {
     await signInWithRedirect(requireAuth(), new GoogleAuthProvider());
   } catch (error) {
-    try {
-      window.sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-    } catch {
-      // Preserve the original sign-in error if session storage is unavailable.
-    }
+    clearGoogleRedirectMarker();
     throw error;
   }
 }
 
-/** Call once on app load (see `signInWithGoogle`'s own doc comment for
- * why this exists) — resolves the pending Google redirect sign-in, if
- * the current page load is a return from one. `onAuthStateChanged`
- * (the app's single global auth listener, `useAuthState.ts`) fires
- * independently once the SDK processes this, so this function's own
- * job is just: surface clear feedback either way. `wasPending` (see
- * `GOOGLE_REDIRECT_PENDING_KEY`'s own doc comment above) is what lets the
- * caller tell "signedIn: false because this isn't a redirect return at
- * all" (the common case, stay silent) apart from "signedIn: false even
- * though we WERE expecting to come back signed in" (a real, previously-
- * silent failure worth surfacing). */
+/** Resolves the Firebase redirect result and removes the transient URL marker without browser storage. */
 export async function completeGoogleSignInRedirect(): Promise<{ signedIn: boolean; wasPending: boolean }> {
-  let wasPending = false;
-  try {
-    wasPending = window.sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === '1';
-    window.sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
-  } catch { /* ignore — treat as "not pending," same as before this fix */ }
+  const wasPending = clearGoogleRedirectMarker();
   const result = await getRedirectResult(requireAuth());
   return { signedIn: result !== null, wasPending };
 }
-
-const EMAIL_LINK_STORAGE_KEY = 'WealthCrescent_email_for_link';
 
 export async function sendEmailLink(email: string) {
   const a = requireAuth();
   const actionCodeSettings = { url: window.location.href, handleCodeInApp: true };
   await sendSignInLinkToEmail(a, email, actionCodeSettings);
-  window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email);
 }
 
-/** Call once on app load — completes a passwordless email-link sign-in if
- * the current URL is one of those links. */
+/** Completes a passwordless email-link sign-in. Without device storage, the user confirms the email again. */
 export async function completeEmailLinkSignInIfPresent() {
   const a = requireAuth();
   if (!isSignInWithEmailLink(a, window.location.href)) return;
-  let email = window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY);
-  if (!email) {
-    email = window.prompt('Confirm your email to complete sign-in') || '';
-  }
+  const email = window.prompt('Confirm your email to complete sign-in') || '';
   if (!email) return;
   await signInWithEmailLink(a, email, window.location.href);
-  window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
 }
 
 let recaptchaVerifier: RecaptchaVerifier | null = null;
