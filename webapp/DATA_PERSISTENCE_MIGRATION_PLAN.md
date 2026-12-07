@@ -71,6 +71,12 @@ Keep persistence behind a shared application-service/repository boundary. Web an
 - continue backend migration through the separately claimed backend workstream; never change deployed RTDB rules without verified emulator/staging evidence
 - move from whole-workbook writes to record-oriented cloud paths only through a separately tested schema migration
 
+### Sign-out cleanup
+
+- Web sign-out must clear all in-memory account workbooks, all origin localStorage/sessionStorage, and the legacy `wealthcrescent-finance` IndexedDB database after Firebase Auth successfully signs out. If cleanup is blocked or fails, tell the user that sign-out succeeded but device cleanup is incomplete.
+- The Account page must confirm the device purge and explain that Firebase cloud records are not deleted; device-only recovery data must be exported first.
+- Native Android sign-out must not leave the retired `local_cash_ledger` SharedPreferences file behind. If legacy entries exist, require recovery export and explicit clearing before sign-out; otherwise delete the empty/legacy preference file before completing sign-out.
+
 ## Safety rules
 
 - Never silently overwrite cloud data because a local store appears empty.
