@@ -80,11 +80,10 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
   resetStoreInMemory(useNetWorthSnapshotsWorkbookStore, createEmptyNetWorthSnapshotsWorkbook(), opts);
   resetStoreInMemory(useCategoryStore, createEmptyCategoriesWorkbook(), opts);
   resetStoreInMemory(useCategoryGroupStore, createEmptyCategoryGroupsWorkbook(), opts);
-  // User-reported (2026-09-09): "saving currency rates should belong that
-  // user only" — the FX rate cache (lib/fx.ts) isn't a per-account
-  // workbook, but it's still personal preference data that must not leak
-  // across accounts on a shared browser, same reasoning as everything else
-  // in this function.
+  // FX rates are account-specific preferences. On an auth transition,
+  // reset only the in-memory cache so the previous owner's rates cannot be
+  // used by the next account; preserve the old key for the device recovery
+  // export. An explicit full local reset removes the key.
   if (persistLocal) clearCachedFxRates();
   else {
     resetCachedFxRatesInMemory();
