@@ -12,7 +12,17 @@ vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn
 vi.mock('../../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'test' }) }));
 vi.mock('../../../../components/ConfirmDialog', () => ({ confirmDialog: vi.fn(async () => true) }));
 vi.mock('../../../../components/Toast', () => ({ toast: vi.fn() }));
+const cloud = vi.hoisted(() => ({ commit: vi.fn(), backup: vi.fn() }));
+vi.mock('../../../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
+vi.mock('../../../../services/finance/brokerStatementCoverage', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../../services/finance/brokerStatementCoverage')>();
+  return { ...actual, saveBrokerReconciliationBackup: (...args: unknown[]) => cloud.backup(...args) };
+});
 beforeEach(() => {
+  cloud.commit.mockReset().mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
+  cloud.backup.mockReset().mockResolvedValue(undefined);
   vi.mocked(confirmDialog).mockReset().mockResolvedValue(true);
   const workbook = createEmptyWorkbook();
   workbook.transactions = [{ id: 'buy', seq: 1, perTickerIndex: 1, globalTransactionIndex: 1, transactionIndex: 1, date: '2026-10-01', ticker: 'QNBK', action: 'BUY', shares: 10, price: 12, feeOverride: 3 }, { id: 'sell', seq: 2, perTickerIndex: 2, globalTransactionIndex: 2, transactionIndex: 2, date: '2026-10-02', ticker: 'QNBK', action: 'SELL', shares: 2, price: 13 }];
@@ -347,8 +357,9 @@ it('reconciles only a confirmed complete range and preserves consecutive identic
   const trades = useWorkbookStore.getState().workbook.transactions;
   expect(trades.map(trade => trade.id)).toEqual(['buy', 'sell', 'first', 'wrong', 'later']);
   expect(trades.find(trade => trade.id === 'wrong')).toMatchObject({ date: '2026-11-12', shares: 20, price: 21.75 });
-  const backup = Object.keys(localStorage).find(key => key.startsWith('wc:statement-reconciliation:qse:test:'));
-  expect(JSON.parse(localStorage.getItem(backup!)!).transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
+  expect(cloud.backup).toHaveBeenCalledWith('qse', 'test', expect.any(String), expect.any(String));
+  const backup = JSON.parse(cloud.backup.mock.calls[0][3] as string);
+  expect(backup.transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
 });
 
 it('flags malformed statement dates before allowing any complete-range removals', async () => {
