@@ -1,123 +1,89 @@
 # Data Persistence Migration Plan
 
-> **Superseding decision — 2026-12-07, P0 cloud-only persistence:** The earlier IndexedDB target and the allowance for app-owned localStorage recovery/cache are superseded by the user's explicit direction. WealthCrescent must not persist app-owned financial or account data on the device in browser storage or native Android storage. Firebase Realtime Database data under the authenticated UID is the persistent source of truth; clients hold only transient in-memory state. Offline financial workflows are read-only. Firebase SDK-managed authentication/session storage is a separate platform requirement and is not an application financial-data store. Existing device-local data must be backed up and owner-reviewed before legacy keys/files are deleted. See [cloud-only persistence claim](../docs/claims/cloud-only-persistence.md).
+> **Superseding decision — 2026-12-07, P0 cloud-only persistence:** The earlier IndexedDB target and the allowance for app-owned localStorage recovery/cache are superseded by the user's explicit direction. WealthCrescent must not persist app-owned financial or account data on the device in browser storage or native Android storage. Firebase Realtime Database data under the authenticated UID is the persistent source of truth; clients hold only transient in-memory state. Offline financial workflows are read-only. Firebase SDK-managed authentication/session persistence is a separate platform requirement and is not an application financial-data store. Existing device-local data must be backed up and owner-reviewed before legacy keys/files are deleted. See [cloud-only persistence claim](../docs/claims/cloud-only-persistence.md).
 
 ## Decision
 
-All user-owned state, including account settings such as appearance (theme, font, font size, density, number/date display), enabled currencies, onboarding state and layout preferences, must be persisted to the account database and synchronized across devices. App-owned localStorage, sessionStorage, IndexedDB and native persistent storage are not permitted for financial/account data. Only transient in-memory state is allowed. Firebase SDK-managed authentication/session persistence is a separate exception.
+All user-owned state, including financial workbooks, account settings (appearance, font, density, number/date display, enabled currencies, onboarding state and layout preferences), and review preferences must be persisted to the account database and synchronized across devices. App-owned localStorage, sessionStorage, IndexedDB, Cache API, SharedPreferences, local files and SQLite are not permitted for financial/account data. Only transient in-memory state is allowed. Firebase SDK-managed authentication/session persistence is a separate exception.
 
 ## Target architecture
 
 ```
-React UI
+React / Compose UI
   ↓
-Zustand/application state
+in-memory feature state and view models
   ↓
-shared repository interface
+application services / repositories
   ↓
-IndexedDB (local durable store/cache)
-  ↕
-Firebase (cloud sync)
+Firebase Realtime Database (users/{uid}/...)
 ```
 
-### localStorage after migration
-
-Keep only lightweight preferences such as appearance/theme/density, sidebar/UI preferences and harmless dismissal flags. Do not keep growing transaction/trade/history datasets there.
-
-### IndexedDB responsibilities
-
-Use IndexedDB behind a shared repository abstraction. Dexie is the preferred candidate unless implementation testing reveals a reason not to use it.
-
-Store major records individually and index fields used by filters/queries, including accounts, banks, credit cards, transactions, QSE/PSX trades, plans, categories, loans/repayments, rentals, funds, subscriptions and appropriate market/dividend history.
-
-Representative indexes:
-- entity/account/ticker id
-- date/timestamp
-- category id
-- direction/type
-- source
-- currency
-
-The UI should request the records it needs instead of loading lifetime workbooks and repeatedly filtering giant arrays.
+- The authenticated Firebase UID is the owner boundary. Never derive ownership from email, display name, device ID or a cached UID.
+- A client must resolve auth and load the active UID's cloud snapshot before rendering account-owned data or enabling writes.
+- A missing cloud record means an empty workbook for that UID; it never means "upload whatever is on this device".
+- Offline or signed-out clients are read-only for financial/account data. Do not queue writes locally for later replay.
+- Account preferences are stored in the UID-scoped profile/settings path. Ephemeral presentation state stays in memory.
+- Keep current RTDB workbook schemas and guarded transaction semantics during the transition. A later record-oriented cloud schema or backend API is a separate migration and must preserve existing IDs, broker/account boundaries and financial semantics.
 
 ## Repository contract
 
-Introduce a module-neutral persistence boundary first:
-
-```ts
-repository.get(...)
-repository.query(...)
-repository.add(...)
-repository.update(...)
-repository.delete(...)
-repository.bulkPut(...)
-repository.transaction(...)
-```
-
-React pages and calculation layers must not depend directly on IndexedDB APIs.
+Keep persistence behind a shared application-service/repository boundary. Web and Android repositories must derive the owner from the current verified Firebase user, validate that the owner is unchanged before committing, and use the existing cloud transaction/conflict protections. UI components must not write directly to storage.
 
 ## Safe migration phases
 
-### Phase 0 — inventory and invariants
-- enumerate every localStorage key and Firebase path
-- record workbook schemas and normalization/backfill behavior
-- define record-count/checksum validation
-- add backup/export recovery tests
+### Phase 0 — inventory and containment (P0)
+- enumerate every browser storage key, persistence middleware, Android persistent store, Firebase path and write entry point
+- classify Firebase SDK-managed auth persistence separately
+- gate account data until auth and cloud ownership are resolved
+- clear in-memory account state on the first resolved auth identity and every later UID transition
+- prevent writes while the cloud baseline is missing, null, stale or unavailable
+- add same-device two-account and recreated-UID regression tests
 
-### Phase 1 — shared IndexedDB/repository layer
-- add database schema/versioning
-- implement repository primitives
-- add migration journal/version marker
-- test upgrades, rollback-safe failures and duplicate prevention
+### Phase 1 — recover and verify existing device data
+- export all local workbooks and legacy preferences through an explicit recovery workflow
+- distinguish data already acknowledged in cloud from device-only or unsynced records
+- verify counts, stable IDs, sequence/serial fields, checksums and financial totals
+- present device-only records for explicit owner review; never silently upload them into a newly signed-in account
+- retain a user-controlled recovery export until migration acceptance is complete
 
-### Phase 2 — Banking reference migration
-- accounts/banks become individual records
-- transactions become individually queryable rows
-- page filters query by account/date/category/source/direction
-- pagination reads only requested rows
-- summaries/charts consume the same query/filter contract
-- imports use bulk transactions
-- verify exact totals against the user's real backup before removing the old local path
+### Phase 2 — web cloud-only state
+- remove local workbook hydration and all app-owned local workbook writes
+- load account workbooks only from the active UID's RTDB paths into memory
+- move account preferences to UID-scoped cloud profile/settings and remove local fallbacks
+- keep import/restore/export operations cloud-scoped and explicit
+- remove the IndexedDB repository and any unused browser-durable financial cache; do not replace localStorage with another browser persistence technology
 
-### Phase 3 — localStorage one-time migration
-On first run of a migrated module:
-1. detect the legacy workbook key
-2. parse and normalize it with existing normalization logic
-3. write records into IndexedDB in one transaction
-4. verify counts/checksum/invariants
-5. mark migration complete
-6. retain the legacy blob temporarily as recovery data
-7. only remove/archive that recovery blob after a later verified release
+### Phase 3 — native Android cloud-only state
+- retire the persistent offline Cash ledger and device-owned SharedPreferences records
+- use the authenticated UID-scoped cloud repositories for Cash and Bank
+- disable financial mutations when offline; communicate that changes require a connection
+- clear account-scoped in-memory data and listeners on sign-out/account switch
+- verify account APK and preview APK both avoid persistent app-owned financial records
 
-A failed migration must leave original localStorage data untouched.
+### Phase 4 — remove app-owned local storage
+- remove all app-owned localStorage/sessionStorage/IndexedDB and native SharedPreferences/files/SQLite persistence, including preferences, favourites, FX caches, import drafts and dismissal markers
+- delete legacy application-owned keys/files only after verified backup and explicit migration acceptance
+- retain only Firebase SDK-managed authentication/session storage required by the platform
+- add static checks/tests that fail if app-owned persistence APIs are reintroduced
 
-### Phase 4 — migrate all existing modules
-Move Cash, Personal Loans, EMI/Loans, Funds, Rentals, Subscriptions, QSE, PSX, Credit Cards, plans and shared datasets incrementally. Do not run a big-bang migration.
-
-### Phase 5 — cloud schema migration
-Only after local IndexedDB persistence is stable, migrate Firebase from whole-workbook writes toward record-oriented paths such as:
-
-```
-users/{uid}/bank/accounts/{accountId}
-users/{uid}/bank/transactions/{transactionId}
-users/{uid}/bank/banks/{bankId}
-```
-
-Use explicit schema versions and compatibility reads during transition.
-
-### Phase 6 — remove legacy persistence
-Remove workbook writes to localStorage only after migration verification, recovery testing, backup compatibility checks and at least one release retaining recovery blobs.
+### Phase 5 — cloud repository hardening
+- keep every write owner-scoped, stale-safe and transactionally guarded
+- continue backend migration through the separately claimed backend workstream; never change deployed RTDB rules without verified emulator/staging evidence
+- move from whole-workbook writes to record-oriented cloud paths only through a separately tested schema migration
 
 ## Safety rules
 
 - Never silently overwrite cloud data because a local store appears empty.
-- Never delete legacy financial data before verification succeeds.
-- Migration must be idempotent.
-- Bulk imports/migrations use database transactions.
-- Preserve IDs, sequence/serial fields and timestamps.
-- Existing JSON backup/import remains a recovery path throughout migration.
-- Validate real user backups before declaring a module migrated.
+- Never delete device-local financial data before a verified backup and explicit owner-reviewed migration.
+- Never upload a device-local workbook automatically on sign-in, UID recreation or a null cloud snapshot.
+- A cloud read failure is an error state, not an empty account and not permission to use stale device data.
+- Preserve stable IDs, broker/account ownership, sequence/serial fields, timestamps, fee/currency semantics and all calculation behavior.
+- Import, restore, reset and export must remain explicit, account-scoped and recoverable.
+- Test two accounts on the same browser/device, including the same email with a newly created Firebase UID.
 
-## Performance goals
+## Required verification
 
-Adding/editing one transaction should not require serializing an entire module workbook. Pagination/filtering should be query-driven, and large historical datasets should not be loaded/rendered solely to show the current page.
+- Web: full Vitest suite, both TypeScript projects and production build.
+- Android: unit tests, preview and signed-account builds, account switching and clean install.
+- Cross-platform: two-account isolation, empty cloud, slow/failed network, reload, sign-out, recreated UID, restore/reset/import/export, two-device concurrent edits and no stale local replay.
+- Inspect the exact PR head and complete diff; record the tested commit SHA and CI evidence before merge.
