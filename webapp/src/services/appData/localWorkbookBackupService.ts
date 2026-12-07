@@ -16,7 +16,7 @@ import { useInterEntityTransfersStore } from '../../store/interEntityTransfersSt
 import { useNetWorthSnapshotsWorkbookStore } from '../../store/netWorthSnapshotsWorkbookStore';
 import { useCategoryStore } from '../../store/categoryStore';
 import { useCategoryGroupStore } from '../../store/categoryGroupStore';
-import type { WorkbookModuleKey } from './workbookRegistry';
+import { LEGACY_LOCAL_STORAGE_KEYS, type WorkbookModuleKey } from './workbookRegistry';
 
 /** Explicit device recovery export. It must not claim to contain cloud execution history. */
 export function exportLocalWorkbookBackup(): Record<string, unknown> {
@@ -31,5 +31,24 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
     interEntityTransfers: useInterEntityTransfersStore.getState().workbook, netWorthSnapshots: useNetWorthSnapshotsWorkbookStore.getState().workbook,
     categories: useCategoryStore.getState().workbook, categoryGroups: useCategoryGroupStore.getState().workbook,
   } satisfies Record<WorkbookModuleKey, unknown>;
-  return JSON.parse(JSON.stringify({ ...workbooks, _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString() } }));
+
+  // Capture the previous app version's persisted snapshots separately from
+  // the live in-memory stores. Auth/cloud initialization may already have
+  // replaced in-memory state with the active account's data; this explicit
+  // recovery export must still preserve legacy device-only records for review.
+  const legacyLocalStorage: Partial<Record<WorkbookModuleKey, unknown>> = {};
+  for (const [module, key] of Object.entries(LEGACY_LOCAL_STORAGE_KEYS) as [WorkbookModuleKey, string][]) {
+    let raw: string | null;
+    try { raw = localStorage.getItem(key); }
+    catch { throw new Error(`Could not read legacy device data for ${module}. Allow browser storage access and retry the recovery export.`); }
+    if (raw === null) continue;
+    try { legacyLocalStorage[module] = JSON.parse(raw); }
+    catch { throw new Error(`Legacy device data for ${module} is invalid JSON. Do not clear browser storage; preserve it for manual recovery.`); }
+  }
+
+  return JSON.parse(JSON.stringify({
+    ...workbooks,
+    _legacyLocalStorage: legacyLocalStorage,
+    _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true },
+  }));
 }
