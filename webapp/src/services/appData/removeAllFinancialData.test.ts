@@ -5,9 +5,11 @@ vi.mock('../../lib/firebase/client', () => ({ auth: mocks.auth, db: {}, firebase
 vi.mock('../../lib/resetLocalData', () => ({ resetAllLocalWorkbooks: mocks.reset }));
 import { removeAllFinancialData } from './removeAllFinancialData';
 import { workbookSyncEpoch, workbookSyncPaused } from '../../lib/firebase/workbookMaintenance';
-beforeEach(() => { vi.clearAllMocks(); mocks.auth.currentUser = { uid: 'owner' }; mocks.update.mockResolvedValue(undefined); });
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); mocks.auth.currentUser = { uid: 'owner' }; mocks.update.mockResolvedValue(undefined); });
 it('atomically resets all module paths and payment history under only the confirmed user', async () => {
   const epoch = workbookSyncEpoch();
+  localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[{"id":"legacy"}]}');
+  localStorage.setItem('firebase:authUser:test:[DEFAULT]', '{"uid":"owner"}');
   await removeAllFinancialData('owner');
   expect(mocks.update).toHaveBeenCalledTimes(1);
   const [path, data] = mocks.update.mock.calls[0];
@@ -22,7 +24,9 @@ it('atomically resets all module paths and payment history under only the confir
   expect(data.categoryGroups.groups).toEqual([]);
   expect(data).not.toHaveProperty('appearance');
   expect(data).not.toHaveProperty('marketData');
-  expect(mocks.reset).toHaveBeenCalledTimes(1);
+  expect(mocks.reset).toHaveBeenCalledWith({ persistLocal: false });
+  expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).toBeNull();
+  expect(localStorage.getItem('firebase:authUser:test:[DEFAULT]')).not.toBeNull();
   expect(workbookSyncEpoch()).toBeGreaterThan(epoch);
   expect(workbookSyncPaused()).toBe(false);
 });
