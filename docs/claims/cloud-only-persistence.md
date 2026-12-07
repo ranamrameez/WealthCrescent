@@ -34,3 +34,29 @@ Remove application-owned persistent local storage as a source of financial or ac
 - Keep the unrelated open UBL PDF import PR #197 untouched.
 - Use small commits on this branch and keep web, Android, delivery registers, user manual and session handoff synchronized.
 - Never push directly to main; validate exact PR heads before merge.
+
+## Initial source inventory — 2026-12-07
+
+Inspected the current `main` tree at `431665f184575e2092a6ea52942dbdd7450082ce`, the web persistence/auth/sync sources, Firebase profile preferences, and native Android Cash/auth sources.
+
+### Confirmed findings
+
+- Web code search returns 83 `localStorage` references (including docs/tests/skills). Eleven production store/factory files call `scheduleLocalStorageWrite`; workbook stores hydrate from localStorage at module initialization. Other app-owned keys cover appearance, enabled currencies, onboarding, last-used currency/source, FX rates, favourites, dismissal state, sidebar state and other UI/review preferences.
+- An IndexedDB repository exists at `webapp/src/lib/persistence/indexedDbRepository.ts`; it persists records in the browser database `wealthcrescent-finance`. The migration plan also describes IndexedDB as the target local durable store. This claim supersedes that direction: IndexedDB must not become another persistent copy of user financial/account data.
+- `useAuthState.ts` skips reset on the first auth callback and only resets when a previously known non-null UID changes. `App.tsx` renders the app shell without gating page content on `authResolved`, so a locally hydrated workbook can be visible before auth/cloud ownership is resolved.
+- `useWorkbookCloudSync.ts` handles a null cloud snapshot by updating status and returning without clearing the in-memory workbook. Its store subscription treats a defined null baseline as eligible to queue a local edit; after a user edits stale data, that draft can be sent to the newly signed-in UID. This is a confirmed fail-open edge and the first containment target.
+- Firebase profile sync already exists for appearance and enabled-currency/onboarding preferences, but those Zustand stores still hydrate and persist locally. The profile read currently falls back to local values when cloud fields are absent, which is not acceptable under cloud-only ownership.
+- The native offline build persists its QAR Cash ledger in Android `SharedPreferences` under `local_cash_ledger`. The signed-in Android Cash and Bank flows use UID-scoped RTDB paths separately. The native Accounts UI explicitly describes offline Cash as device-owned; this feature must be retired or made a non-persistent demo fixture.
+- Firebase SDK-managed authentication persistence is separate from the app-owned financial stores. It must be treated as an explicit compatibility exception unless the user chooses to require sign-in on every launch.
+
+### Immediate containment requirements
+
+1. Gate account data screens until auth identity is resolved and the active UID's cloud snapshots have been loaded or a clear cloud error is shown.
+2. Clear account-owned in-memory state on the first resolved auth identity as well as every later UID transition, without flushing stale queued writes.
+3. When a cloud path is confirmed empty, set the in-memory workbook to its empty schema with persistence disabled. Never leave the prior hydrated workbook in place.
+4. Do not queue or send a local mutation while the cloud baseline is null/unknown. Explicit, reviewed migration is the only permitted local-to-cloud path during transition.
+5. Keep local legacy data available to the explicit local-workbook export/recovery path until a verified backup and owner-reviewed migration are complete. Do not silently wipe it during containment.
+
+### Current status
+
+Inventory is partial and source-only. No application source has been changed, no local build/tests have been run, and no real user/device data has been touched. Continue the cross-platform inventory, then implement the containment slice with focused regression tests before removing app-owned persistence by module.
