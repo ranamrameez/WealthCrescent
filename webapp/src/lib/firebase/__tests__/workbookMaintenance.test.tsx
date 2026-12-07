@@ -47,6 +47,31 @@ it('applies cloud snapshots without persisting them back to legacy device storag
   expect(capturedOptions).toEqual({ skipPersist: true });
 });
 
+
+it('requires a fresh cloud snapshot after the authenticated UID changes', () => {
+  type Workbook = { entries: string[] };
+  type State = { workbook: Workbook; setWorkbook: (workbook: Workbook, opts?: { skipPersist?: boolean }) => void };
+  const store = create<State>(set => ({
+    workbook: { entries: [] },
+    setWorkbook: workbook => set({ workbook }),
+  }));
+  const { result, rerender } = renderHook(
+    ({ uid }: { uid: string }) => useWorkbookCloudSync('cash', store, { uid } as User, () => ({ entries: [] })),
+    { initialProps: { uid: 'first-owner' } },
+  );
+
+  expect(result.current.cloudReady).toBe(false);
+  act(() => mock.listener?.({ val: () => null }));
+  expect(result.current.cloudReady).toBe(true);
+  expect(result.current.cloudEmpty).toBe(true);
+
+  rerender({ uid: 'second-owner' });
+  expect(result.current.cloudReady).toBe(false);
+  expect(result.current.cloudEmpty).toBe(false);
+  act(() => mock.listener?.({ val: () => null }));
+  expect(result.current.cloudReady).toBe(true);
+});
+
 it('invalidates pre-reset queued writes and resumes normal writes after maintenance', async () => {
   vi.useFakeTimers();
   mock.transaction.mockImplementation(async (_ref, update) => {
