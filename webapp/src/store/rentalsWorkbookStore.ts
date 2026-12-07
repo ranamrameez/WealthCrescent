@@ -37,7 +37,7 @@ function normalize(wb: RentalsWorkbook): RentalsWorkbook {
 
 /** Same shape as Banking (properties nested under settings, entries
  * top-level) — hand-written following the identical idiom (mutate/
- * persist/localStorage, `{workbook, setWorkbook}` satisfying
+ * memory-only state, `{workbook, setWorkbook}` satisfying
  * `useWorkbookCloudSync`'s `MinimalWorkbookStore`). See MODULES_PLAN.md
  * §4 and the zustand-selector rule in §6 (select raw state, derive in
  * useMemo, never inside the selector) — followed here throughout. */
