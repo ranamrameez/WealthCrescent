@@ -36,7 +36,7 @@ it('clears account workbooks in memory while preserving legacy device snapshots 
   expect(localStorage.getItem(key)).toBe(legacy);
 });
 
-  it('clears every per-account module store, in memory and in localStorage', () => {
+  it('clears every per-account module store in memory without writing device data', () => {
     // Seed every store with something that shouldn't survive a reset.
     useWorkbookStore.getState().addTransfer({ id: 'a', date: '2026-01-01', type: 'DEPOSIT', gross: 100, fee: 0 });
     usePSXWorkbookStore.getState().addTransfer({ id: 'b', date: '2026-01-01', type: 'DEPOSIT', gross: 100, fee: 0 });
@@ -108,9 +108,7 @@ it('clears account workbooks in memory while preserving legacy device snapshots 
     expect(useCategoryStore.getState().workbook.categories).toHaveLength(seededCategoryCount);
     expect(useCategoryGroupStore.getState().workbook.groups).toHaveLength(0);
 
-    // Persisted to localStorage too, not just in-memory — a page reload
-    // right after logout must not bring the old data back.
-    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).not.toBeNull();
-    expect(JSON.parse(localStorage.getItem('WealthCrescent_qse_workbook_v1')!).transfers).toHaveLength(0);
+    // The memory-only stores must not recreate any legacy device workbook after reset.
+    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).toBeNull();
   });
 });
