@@ -63,10 +63,13 @@ export function useAuthState(): AuthState {
       }
       useAuthStore.setState({ user, authResolved: true });
     });
-  } else if (!started && !firebaseReady) {
-    // Cloud is unavailable: do not expose workbooks hydrated from this device.
+  } else if (!started) {
+    // Firebase is unavailable or auth could not be initialized: do not expose
+    // workbooks hydrated from this device. Treat this as resolved signed-out
+    // state so the app can show its cloud-unavailable/recovery UI.
     started = true;
     resetAllLocalWorkbooks({ persistLocal: false });
+    useAuthStore.setState({ user: null, authResolved: true });
   }
   return useAuthStore();
 }
