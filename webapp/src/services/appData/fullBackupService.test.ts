@@ -22,6 +22,15 @@ beforeEach(() => {
     return { committed: next !== undefined, snapshot: { val: () => structuredClone(mocks.account) } };
   });
 });
+it('rejects local device recovery archives from the cloud restore path', async () => {
+  const deviceRecovery = {
+    cash: CREATE_EMPTY.cash(),
+    _legacyLocalStorage: { qse: { transactions: [{ id: 'old-device-trade' }] } },
+    _backup: { version: 2, scope: 'local-workbooks', includesLegacyDeviceSnapshots: true },
+  };
+  await expect(reviewFullBackup('owner', deviceRecovery)).rejects.toThrow(/device recovery export/);
+  expect(mocks.transaction).not.toHaveBeenCalled();
+});
 it('exports one consistent account snapshot including history and QSE alias without preferences or other paths', async () => {
   mocks.account!.paymentExecutions = history;
   const backup = await exportFullCloudBackup('owner');
