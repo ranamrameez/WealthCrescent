@@ -14,6 +14,7 @@ import {
   type ConfirmationResult,
 } from 'firebase/auth';
 import { auth } from './client';
+import { resetAllLocalWorkbooks } from '../resetLocalData';
 
 function requireAuth() {
   if (!auth) throw new Error('Cloud sync is unavailable — Firebase failed to load in this browser.');
@@ -28,8 +29,26 @@ export async function signInWithEmail(email: string, password: string) {
   await signInWithEmailAndPassword(requireAuth(), email, password);
 }
 
+/**
+ * Sign out and discard every app-owned browser copy of account data.
+ *
+ * Firebase sign-out runs first so its own auth persistence can be removed by
+ * the SDK. Only after it succeeds do we clear all origin local/session storage
+ * and reset the in-memory workbook stores. WealthCrescent is hosted on its own
+ * origin, so no unrelated application storage is expected to share this
+ * storage namespace. Financial records remain in Firebase and are not deleted.
+ */
 export async function signOutUser() {
   await signOut(requireAuth());
+
+  // Clear Zustand workbooks/preferences without scheduling new device writes.
+  resetAllLocalWorkbooks({ persistLocal: false });
+
+  // This app must not retain financial or account state on the device after
+  // sign-out. Clear the complete origin storage, including legacy keys and
+  // dynamically-named per-user caches that may not be in the current registry.
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 }
 
 export async function resetPassword(email: string) {
