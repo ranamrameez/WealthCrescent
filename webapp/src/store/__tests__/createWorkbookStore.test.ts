@@ -39,6 +39,16 @@ function createEmptyBrokerTestWorkbook(): TestWorkbook {
 }
 
 describe('broker profile isolation', () => {
+  it('ignores legacy device snapshots and never writes a workbook to browser storage', () => {
+    const legacy = JSON.stringify({ ...createEmptyTestWorkbook(), transactions: [{ id: 'device-only', date: '2026-10-01', ticker: 'OLD', action: 'BUY', shares: 1, price: 5 }] });
+    localStorage.setItem('test_cloud_only_workbook', legacy);
+    const useStore = createWorkbookStore('test_cloud_only_workbook', createEmptyTestWorkbook);
+    expect(useStore.getState().workbook.transactions).toEqual([]);
+    useStore.getState().addTransaction({ date: '2026-10-02', ticker: 'NEW', action: 'BUY', shares: 1, price: 6 });
+    expect(useStore.getState().workbook.transactions).toHaveLength(1);
+    expect(localStorage.getItem('test_cloud_only_workbook')).toBe(legacy);
+    localStorage.removeItem('test_cloud_only_workbook');
+  });
   it('keeps trades and settings isolated when switching broker profiles', () => {
     const useStore = createWorkbookStore('test_broker_profile_switch', createEmptyBrokerTestWorkbook);
     // The FAB's Add Trade form uses the bulk-add path, so exercise that path here.
