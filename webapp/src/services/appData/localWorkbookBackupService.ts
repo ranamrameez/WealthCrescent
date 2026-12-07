@@ -47,6 +47,22 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
   }
 
   const legacyLocalPreferences: Record<string, unknown> = {};
+  // The embedded Trade Journal previously proxied its own localStorage keys
+  // through the parent page. Preserve those values in the explicit recovery
+  // archive; they are never read into the live app or auto-uploaded.
+  const legacyTradeJournal: Record<string, string> = {};
+  const tradeJournalPrefix = 'WealthCrescent.tradeJournal.';
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(tradeJournalPrefix)) continue;
+      const value = localStorage.getItem(key);
+      if (value !== null) legacyTradeJournal[key.slice(tradeJournalPrefix.length)] = value;
+    }
+  } catch {
+    throw new Error('Could not read the legacy Trade Journal device data. Allow browser storage access and retry the recovery export.');
+  }
+  if (Object.keys(legacyTradeJournal).length) legacyLocalPreferences.tradeJournal = legacyTradeJournal;
+
   for (const [name, key] of Object.entries(LEGACY_LOCAL_PREFERENCE_KEYS)) {
     let raw: string | null;
     try { raw = localStorage.getItem(key); }
