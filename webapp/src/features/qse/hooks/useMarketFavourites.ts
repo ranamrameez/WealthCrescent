@@ -31,7 +31,6 @@ export function useMarketFavourites(market: 'qse' | 'psx' = 'qse') {
     if (!user || !db) return;
     try {
       await update(ref(db, 'users/' + user.uid + '/extensionConfigs'), { [field]: next });
-      if (user.uid !== useAuthState.getState?.().user?.uid) return;
     } catch (error) {
       setState(current => current.owner === owner ? { ...current, tickers, error: 'Favourites could not be saved to cloud: ' + (error instanceof Error ? error.message : String(error)) } : current);
     }
