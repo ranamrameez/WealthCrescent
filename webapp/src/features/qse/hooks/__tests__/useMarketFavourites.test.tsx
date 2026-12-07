@@ -28,9 +28,9 @@ it('clears favourites on account switches and keeps guest choices local',async()
  state.uid='bob';rerender();expect([...result.current.favourites]).toEqual([]);
  state.uid='';rerender();await act(async()=>result.current.toggle('QIBK'));expect(result.current.favourites.has('QIBK')).toBe(true);expect(state.writes).toHaveLength(0);
 });
-it('retains failed writes per account and retries the pending favourite on a later mount',async()=>{
+it('reverts a failed cloud write and does not cache it on the device',async()=>{
  const hook=renderHook(()=>useMarketFavourites());state.fail=true;
- await act(async()=>hook.result.current.toggle('QNBK'));expect(hook.result.current.favourites.has('QNBK')).toBe(true);expect(hook.result.current.error).toContain('Denied');
+ await act(async()=>hook.result.current.toggle('QNBK'));expect(hook.result.current.favourites.has('QNBK')).toBe(false);expect(hook.result.current.error).toContain('Denied');
  hook.unmount();state.fail=false;
- const retry=renderHook(()=>useMarketFavourites());await waitFor(()=>expect(state.configs.alice.chartFavourites).toEqual(['QFLS','QNBK']));expect(retry.result.current.favourites.has('QNBK')).toBe(true);
+ const retry=renderHook(()=>useMarketFavourites());await waitFor(()=>expect(retry.result.current.favourites.has('QFLS')).toBe(true));expect(state.configs.alice.chartFavourites).toEqual(['QFLS']);expect(retry.result.current.favourites.has('QNBK')).toBe(false);
 });
