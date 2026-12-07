@@ -105,7 +105,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       const { _updated, ...workbook } = remote;
       applying = true;
       try {
-        useStore.getState().setWorkbook({ ...createEmpty(), ...workbook } as TWorkbook);
+        useStore.getState().setWorkbook({ ...createEmpty(), ...workbook } as TWorkbook, { skipPersist: true });
       } finally {
         applying = false;
       }
