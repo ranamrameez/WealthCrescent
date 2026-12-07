@@ -2,7 +2,7 @@
  *
  * Deliberately NOT a live per-page-load API call (the app's locked rule —
  * see CLAUDE.md's Design decisions) — rates are fetched at most once, cached
- * in localStorage with a timestamp, and reused until stale. If the fetch
+ * in memory with a timestamp, and reused until stale. If the fetch
  * ever fails (network error, the provider being unreachable, CORS), the app
  * falls back to whatever's already cached, or to the user typing a rate in
  * by hand — the user explicitly approved this "free API if it works,
@@ -16,7 +16,7 @@
  * leak into the next signed-in account. Fixed via `clearCachedFxRates()`,
  * wired into `resetLocalData.ts`'s `resetAllLocalWorkbooks()` (same
  * clear-on-account-switch mechanism every per-account store already uses) —
- * still plain localStorage, not synced to the cloud, just no longer
+ * still in-memory only, not synced to the cloud, just no longer
  * shared across accounts on one browser. */
 
 import type { FxRates } from './calc/currencyConversion';
