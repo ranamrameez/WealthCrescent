@@ -19,7 +19,6 @@ export const useCashWorkbookStore = create<CashStoreState>((set, get) => {
   const mutate = (updater: (wb: CashWorkbook) => CashWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
