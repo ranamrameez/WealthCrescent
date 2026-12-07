@@ -8,7 +8,7 @@ import type { PersonalLoan, PersonalLoanPlan, PersonalLoanRepayment, PersonalLoa
  * doesn't fit createEntryStore's single-`entries`-array shape any better
  * than it fits createWorkbookStore's stock-exchange shape — rather than
  * add a third generic factory for "two arrays", this is hand-written
- * following the exact same idiom (mutate/persist/localStorage, and a
+ * following the exact same idiom (mutate/in-memory, and a
  * `{workbook, setWorkbook}` shape that structurally satisfies
  * `useWorkbookCloudSync`'s `MinimalWorkbookStore`) so it's still
  * cloud-sync-compatible without inventing a genuinely new pattern. */
@@ -33,7 +33,6 @@ export const usePersonalLoansWorkbookStore = create<PersonalLoansStoreState>((se
   const mutate = (updater: (wb: PersonalLoansWorkbook) => PersonalLoansWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
