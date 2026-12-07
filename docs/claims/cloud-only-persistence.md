@@ -60,6 +60,13 @@ Inspected the current `main` tree at `431665f184575e2092a6ea52942dbdd7450082ce`,
 - `firebase/auth.ts` uses app-owned localStorage/sessionStorage for email-link and Google redirect helper state. These are not financial records, but the strict app-owned browser-storage cleanup must either remove them or document a narrowly scoped auth-flow exception. Firebase SDK-managed auth persistence remains separate.
 - The App Data page has separate full-cloud and local-workbook exports. The local export currently reads in-memory stores, so its implementation must be updated before workbook hydration is removed. The export progress label was also misleading during cloud export; the PR now has a separate operation state and supporting progress message.
 
+
+### Chrome extension storage inventory
+
+- The extension also has persistent local state: an IndexedDB database named `scrape-audit` for audit records and several `chrome.storage.local` keys for extension settings, chart favourites/status, last-push metadata, audit timestamps and Firebase refresh-token persistence.
+- The extension's scraped market prices are written to the shared cloud `QSE` node; personal extension configuration is owner-scoped in cloud. Local audit/status caches must not become financial/account truth and should be removed or moved to cloud as part of the full storage cleanup.
+- Credential persistence is a distinct compatibility decision: removing the extension's refresh token means repeated sign-in when the MV3 service worker restarts; removing Firebase SDK auth persistence likewise changes web/mobile sign-in behavior. Treat these as credential/session exceptions unless the user explicitly wants device sign-in persistence removed too.
+
 ### Immediate containment requirements
 
 1. Gate account data screens until auth identity is resolved and the active UID's cloud snapshots have been loaded or a clear cloud error is shown.
