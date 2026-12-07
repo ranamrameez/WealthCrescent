@@ -149,7 +149,7 @@ export async function reviewFullBackup(uid: string, input: unknown): Promise<Ful
   if (includesHistory) payload[PAYMENT_EXECUTIONS_PATH] = clone(history);
   for (const path of includedAuxiliary) {
     const raw = file[path];
-    if (!object(raw) || Object.keys(raw).some(key => /[.#$\[\]/\\u0000-\\u001f\\u007f]/.test(key))) {
+    if (!object(raw) || Object.keys(raw).some(key => /[.#$\[\]/]/.test(key) || [...key].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) {
       throw new Error(`Invalid account data in backup: ${path}.`);
     }
     if (path === 'tradeJournal' && Object.values(raw).some(value => typeof value !== 'string')) {
