@@ -22,6 +22,20 @@ beforeEach(() => {
 });
 
 describe('resetAllLocalWorkbooks', () => {
+
+it('clears account workbooks in memory while preserving legacy device snapshots for recovery', () => {
+  const key = 'WealthCrescent_qse_workbook_v1';
+  const legacy = JSON.stringify({ transactions: [{ id: 'legacy', ticker: 'IQCD' }] });
+  const current = useWorkbookStore.getState().workbook;
+  localStorage.setItem(key, legacy);
+  useWorkbookStore.setState({ workbook: { ...current, transactions: [{ id: 'stale', ticker: 'IQCD', action: 'BUY', shares: 1, price: 1 }] as typeof current.transactions } });
+
+  resetAllLocalWorkbooks({ persistLocal: false });
+
+  expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(0);
+  expect(localStorage.getItem(key)).toBe(legacy);
+});
+
   it('clears every per-account module store, in memory and in localStorage', () => {
     // Seed every store with something that shouldn't survive a reset.
     useWorkbookStore.getState().addTransfer({ id: 'a', date: '2026-01-01', type: 'DEPOSIT', gross: 100, fee: 0 });
