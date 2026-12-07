@@ -16,7 +16,7 @@ interface CurrencyOnboardingState {
 
 /** User-requested (2026-09-09): "We should ask user about his currencies on
  * signup. then can still customize in settings anytime." Same "global,
- * browser-local, own localStorage key" shape as `termsStore` (not a
+ * transient in-memory" shape as `termsStore` (not a
  * financial preference, so it doesn't sync to Firebase and isn't
  * per-account) — tracks only whether the one-time currency-picker prompt
  * has been shown, never the picked currencies themselves (that's
