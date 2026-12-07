@@ -16,7 +16,7 @@ import { useInterEntityTransfersStore } from '../../store/interEntityTransfersSt
 import { useNetWorthSnapshotsWorkbookStore } from '../../store/netWorthSnapshotsWorkbookStore';
 import { useCategoryStore } from '../../store/categoryStore';
 import { useCategoryGroupStore } from '../../store/categoryGroupStore';
-import { LEGACY_LOCAL_STORAGE_KEYS, type WorkbookModuleKey } from './workbookRegistry';
+import { LEGACY_LOCAL_PREFERENCE_KEYS, LEGACY_LOCAL_STORAGE_KEYS, type WorkbookModuleKey } from './workbookRegistry';
 
 /** Explicit device recovery export. It must not claim to contain cloud execution history. */
 export function exportLocalWorkbookBackup(): Record<string, unknown> {
@@ -46,9 +46,20 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
     catch { throw new Error(`Legacy device data for ${module} is invalid JSON. Do not clear browser storage; preserve it for manual recovery.`); }
   }
 
+  const legacyLocalPreferences: Record<string, unknown> = {};
+  for (const [name, key] of Object.entries(LEGACY_LOCAL_PREFERENCE_KEYS)) {
+    let raw: string | null;
+    try { raw = localStorage.getItem(key); }
+    catch { throw new Error(`Could not read legacy device preference ${name}. Allow browser storage access and retry the recovery export.`); }
+    if (raw === null) continue;
+    try { legacyLocalPreferences[name] = JSON.parse(raw); }
+    catch { legacyLocalPreferences[name] = raw; }
+  }
+
   return JSON.parse(JSON.stringify({
     ...workbooks,
     _legacyLocalStorage: legacyLocalStorage,
-    _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true },
+    _legacyLocalPreferences: legacyLocalPreferences,
+    _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true, includesLegacyDevicePreferences: true },
   }));
 }
