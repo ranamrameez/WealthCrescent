@@ -115,14 +115,10 @@ export async function resetPassword(email: string) {
  * just isn't a redirect return at all" (the normal case for every other
  * page load) — both produced `signedIn: false` with no toast either way,
  * so a genuine failure was silent, giving the user no signal to explain
- * why they're still signed out or what to try next. `GOOGLE_REDIRECT_PENDING_KEY`
- * (own `sessionStorage` key, set right before navigating away) answers
- * "was this page load actually expecting to come back signed in?" —
- * `sessionStorage` survives a normal same-tab top-level navigation away
- * and back (the same mechanism Firebase's own internal redirect-tracking
- * already depends on to work at all), so if it's STILL missing on return,
- * the redirect genuinely failed to complete, not just "this is an
- * unrelated page load." */
+ * A transient URL query marker records whether the current load should
+ * receive a redirect result; it is removed immediately on return. No
+ * app-owned browser storage is needed for this signal.
+ */
 const GOOGLE_REDIRECT_QUERY = 'wcGoogleRedirect';
 
 function clearGoogleRedirectMarker() {
