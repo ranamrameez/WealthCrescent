@@ -58,7 +58,6 @@ export const useRentalsWorkbookStore = create<RentalsStoreState>((set, get) => {
   const mutate = (updater: (wb: RentalsWorkbook) => RentalsWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
