@@ -38,6 +38,16 @@ export async function signInWithEmail(email: string, password: string) {
  * origin, so no unrelated application storage is expected to share this
  * storage namespace. Financial records remain in Firebase and are not deleted.
  */
+async function deleteLegacyFinancialDatabase(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('wealthcrescent-finance');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error('Could not clear the legacy financial database.'));
+    request.onblocked = () => reject(new Error('The legacy financial database is still open in another tab. Close other WealthCrescent tabs and sign out again.'));
+  });
+}
+
 export async function signOutUser() {
   await signOut(requireAuth());
 
@@ -45,8 +55,9 @@ export async function signOutUser() {
   resetAllLocalWorkbooks({ persistLocal: false });
 
   // This app must not retain financial or account state on the device after
-  // sign-out. Clear the complete origin storage, including legacy keys and
-  // dynamically-named per-user caches that may not be in the current registry.
+  // sign-out. Clear the legacy IndexedDB database and the complete origin
+  // local/session storage, including dynamic per-user keys and old snapshots.
+  await deleteLegacyFinancialDatabase();
   window.localStorage.clear();
   window.sessionStorage.clear();
 }
