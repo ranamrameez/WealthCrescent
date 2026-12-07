@@ -64,28 +64,35 @@ import { discardPendingLocalStorageWrites, flushLocalStorageWrites } from './loc
  * new stores from today, rather than letting the gap grow further; if a
  * future module adds a new per-account local store, it belongs in this
  * list too. */
+function resetStoreInMemory<T>(store: unknown, workbook: T, opts: { skipPersist: boolean }) {
+  const getState = (store as {
+    getState?: () => { setWorkbook?: (value: T, options?: { skipPersist?: boolean }) => void };
+  }).getState;
+  getState?.().setWorkbook?.(workbook, opts);
+}
+
 export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {}) {
   const persistLocal = options.persistLocal !== false;
   if (!persistLocal) discardPendingLocalStorageWrites();
   const opts = { skipPersist: !persistLocal };
-  useWorkbookStore.getState().setWorkbook(createEmptyWorkbook(), opts);
-  usePSXWorkbookStore.getState().setWorkbook(createEmptyPSXWorkbook(), opts);
-  useCashWorkbookStore.getState().setWorkbook(createEmptyCashWorkbook(), opts);
-  usePersonalLoansWorkbookStore.getState().setWorkbook(createEmptyPersonalLoansWorkbook(), opts);
-  useBankWorkbookStore.getState().setWorkbook(createEmptyBankWorkbook(), opts);
-  useCreditCardWorkbookStore.getState().setWorkbook(createEmptyCreditCardWorkbook(), opts);
-  useEMIWorkbookStore.getState().setWorkbook(createEmptyEMIWorkbook(), opts);
-  useFundsWorkbookStore.getState().setWorkbook(createEmptyFundsWorkbook(), opts);
-  useRentalsWorkbookStore.getState().setWorkbook(createEmptyRentalsWorkbook(), opts);
-  useInterEntityTransfersStore.getState().setWorkbook(createEmptyInterEntityWorkbook(), opts);
-  useSubscriptionsWorkbookStore.getState().setWorkbook(createEmptySubscriptionsWorkbook(), opts);
-  usePlannedCashWorkbookStore.getState().setWorkbook(createEmptyPlannedCashWorkbook(), opts);
-  usePlannedBankWorkbookStore.getState().setWorkbook(createEmptyPlannedBankWorkbook(), opts);
-  usePlannedCreditCardWorkbookStore.getState().setWorkbook(createEmptyPlannedCreditCardWorkbook(), opts);
-  usePlannedRentalsWorkbookStore.getState().setWorkbook(createEmptyPlannedRentalsWorkbook(), opts);
-  useNetWorthSnapshotsWorkbookStore.getState().setWorkbook(createEmptyNetWorthSnapshotsWorkbook(), opts);
-  useCategoryStore.getState().setWorkbook(createEmptyCategoriesWorkbook(), opts);
-  useCategoryGroupStore.getState().setWorkbook(createEmptyCategoryGroupsWorkbook(), opts);
+  resetStoreInMemory(useWorkbookStore, createEmptyWorkbook(), opts);
+  resetStoreInMemory(usePSXWorkbookStore, createEmptyPSXWorkbook(), opts);
+  resetStoreInMemory(useCashWorkbookStore, createEmptyCashWorkbook(), opts);
+  resetStoreInMemory(usePersonalLoansWorkbookStore, createEmptyPersonalLoansWorkbook(), opts);
+  resetStoreInMemory(useBankWorkbookStore, createEmptyBankWorkbook(), opts);
+  resetStoreInMemory(useCreditCardWorkbookStore, createEmptyCreditCardWorkbook(), opts);
+  resetStoreInMemory(useEMIWorkbookStore, createEmptyEMIWorkbook(), opts);
+  resetStoreInMemory(useFundsWorkbookStore, createEmptyFundsWorkbook(), opts);
+  resetStoreInMemory(useRentalsWorkbookStore, createEmptyRentalsWorkbook(), opts);
+  resetStoreInMemory(useInterEntityTransfersStore, createEmptyInterEntityWorkbook(), opts);
+  resetStoreInMemory(useSubscriptionsWorkbookStore, createEmptySubscriptionsWorkbook(), opts);
+  resetStoreInMemory(usePlannedCashWorkbookStore, createEmptyPlannedCashWorkbook(), opts);
+  resetStoreInMemory(usePlannedBankWorkbookStore, createEmptyPlannedBankWorkbook(), opts);
+  resetStoreInMemory(usePlannedCreditCardWorkbookStore, createEmptyPlannedCreditCardWorkbook(), opts);
+  resetStoreInMemory(usePlannedRentalsWorkbookStore, createEmptyPlannedRentalsWorkbook(), opts);
+  resetStoreInMemory(useNetWorthSnapshotsWorkbookStore, createEmptyNetWorthSnapshotsWorkbook(), opts);
+  resetStoreInMemory(useCategoryStore, createEmptyCategoriesWorkbook(), opts);
+  resetStoreInMemory(useCategoryGroupStore, createEmptyCategoryGroupsWorkbook(), opts);
   // User-reported (2026-09-09): "saving currency rates should belong that
   // user only" — the FX rate cache (lib/fx.ts) isn't a per-account
   // workbook, but it's still personal preference data that must not leak
