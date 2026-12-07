@@ -10,8 +10,13 @@ import { useWorkbookCloudSync } from '../useWorkbookCloudSync';
 import { beginWorkbookMaintenance } from '../workbookMaintenance';
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
-it('clears a stale device workbook and blocks implicit upload when the cloud path is empty', async () => {
+it('clears stale device data and syncs new edits against a confirmed empty cloud baseline', async () => {
   vi.useFakeTimers();
+  mock.transaction.mockImplementation(async (_ref, update) => {
+    const payload = update(null);
+    expect(payload).toMatchObject({ entries: ['new-edit'] });
+    return { committed: true, snapshot: { val: () => payload } };
+  });
   type Workbook = { entries: string[] };
   type State = { workbook: Workbook; setWorkbook: (workbook: Workbook, opts?: { skipPersist?: boolean }) => void };
   let capturedOptions: { skipPersist?: boolean } | undefined;
@@ -24,11 +29,13 @@ it('clears a stale device workbook and blocks implicit upload when the cloud pat
   act(() => mock.listener?.({ val: () => null }));
   expect(store.getState().workbook).toEqual({ entries: [] });
   expect(capturedOptions).toEqual({ skipPersist: true });
-  expect(result.current.cloudEmpty).toBe(true);
+  expect(result.current.cloudReady).toBe(true);
+  expect(result.current.cloudEmpty).toBe(false);
+  expect(result.current.workbookOwner).toBe('new-owner');
 
   act(() => store.getState().setWorkbook({ entries: ['new-edit'] }));
   await act(async () => { vi.advanceTimersByTime(1000); });
-  expect(mock.transaction).not.toHaveBeenCalled();
+  expect(mock.transaction).toHaveBeenCalledTimes(1);
   expect(store.getState().workbook).toEqual({ entries: ['new-edit'] });
 });
 
@@ -63,13 +70,15 @@ it('requires a fresh cloud snapshot after the authenticated UID changes', () => 
   expect(result.current.cloudReady).toBe(false);
   act(() => mock.listener?.({ val: () => null }));
   expect(result.current.cloudReady).toBe(true);
-  expect(result.current.cloudEmpty).toBe(true);
+  expect(result.current.cloudEmpty).toBe(false);
+  expect(result.current.workbookOwner).toBe('first-owner');
 
   rerender({ uid: 'second-owner' });
   expect(result.current.cloudReady).toBe(false);
   expect(result.current.cloudEmpty).toBe(false);
   act(() => mock.listener?.({ val: () => null }));
   expect(result.current.cloudReady).toBe(true);
+  expect(result.current.workbookOwner).toBe('second-owner');
 });
 
 it('invalidates pre-reset queued writes and resumes normal writes after maintenance', async () => {
@@ -93,50 +102,51 @@ it('invalidates pre-reset queued writes and resumes normal writes after maintena
 });
 
 
-it('requires confirmed empty storage before explicit cloud initialization', async () => {
+it('initializes a new cloud path from an empty baseline without migrating device data', async () => {
   vi.useFakeTimers();
-  mock.set.mockResolvedValue(undefined);
   mock.transaction.mockImplementation(async (_ref, update) => {
     const payload = update(null);
-    expect(payload).toMatchObject({ entries: ['local'] });
-    mock.transaction.mockImplementationOnce(async (_ref, push) => {
-      expect(push(payload)).toMatchObject({ entries: ['later'] });
-      return { committed: true };
-    });
-    return { committed: true };
+    expect(payload).toMatchObject({ entries: ['new-account-entry'] });
+    return { committed: true, snapshot: { val: () => payload } };
   });
-  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({ workbook: { entries: [] }, setWorkbook: workbook => set({ workbook }) }));
+  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({
+    workbook: { entries: ['legacy-device-data'] },
+    setWorkbook: workbook => set({ workbook }),
+  }));
   const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'owner' } as User, () => ({ entries: [] })));
-  await expect(result.current.uploadLocalToCloud()).rejects.toThrow('confirmed empty');
+
   act(() => mock.listener?.({ val: () => null }));
-  await act(async () => { vi.advanceTimersByTime(1000); });
-  act(() => store.getState().setWorkbook({ entries: ['local'] }));
-  expect(mock.transaction).not.toHaveBeenCalled();
-  await act(async () => { await result.current.uploadLocalToCloud(); });
-  expect(mock.transaction).toHaveBeenCalledWith('users/owner/cash', expect.any(Function), { applyLocally: false });
+  expect(store.getState().workbook.entries).toEqual([]);
+  expect(result.current.cloudReady).toBe(true);
   expect(result.current.cloudEmpty).toBe(false);
+  act(() => store.getState().setWorkbook({ entries: ['new-account-entry'] }));
   await act(async () => { vi.advanceTimersByTime(1000); });
+
+  expect(mock.transaction).toHaveBeenCalledWith('users/owner/cash', expect.any(Function), { applyLocally: false });
   expect(mock.set).not.toHaveBeenCalled();
-  act(() => store.getState().setWorkbook({ entries: ['later'] }));
-  await act(async () => { vi.advanceTimersByTime(1000); });
-  expect(mock.transaction).toHaveBeenCalledTimes(2);
 });
 
-it('aborts initialization when a second client creates its workbook first', async () => {
+it('keeps a new-account edit when another client initializes the cloud path first', async () => {
+  vi.useFakeTimers();
   mock.transaction.mockImplementation(async (_ref, update) => {
-    expect(update(null)).toMatchObject({ entries: ['local'] });
+    expect(update(null)).toMatchObject({ entries: ['new-account-entry'] });
     expect(update({ entries: ['remote'] })).toBeUndefined();
     return { committed: false };
   });
-  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({ workbook: { entries: ['local'] }, setWorkbook: workbook => set({ workbook }) }));
+  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({
+    workbook: { entries: ['legacy-device-data'] },
+    setWorkbook: workbook => set({ workbook }),
+  }));
   const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'owner' } as User, () => ({ entries: [] })));
+
   act(() => mock.listener?.({ val: () => null }));
   expect(store.getState().workbook.entries).toEqual([]);
-  // Only an explicit post-snapshot user action may create a migration draft.
-  act(() => store.getState().setWorkbook({ entries: ['local'] }));
-  await expect(result.current.uploadLocalToCloud()).rejects.toThrow('Cloud data changed');
-  expect(mock.set).not.toHaveBeenCalled();
-  expect(store.getState().workbook.entries).toEqual(['local']);
+  act(() => store.getState().setWorkbook({ entries: ['new-account-entry'] }));
+  await act(async () => { vi.advanceTimersByTime(1000); });
+
+  expect(mock.transaction).toHaveBeenCalledTimes(1);
+  expect(result.current.status).toContain('Cloud conflict');
+  expect(store.getState().workbook.entries).toEqual(['new-account-entry']);
 });
 
 it('exposes a workbook owner only after applying that account’s remote data', () => {
