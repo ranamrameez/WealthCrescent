@@ -20,7 +20,7 @@ import { createEmptyPSXWorkbook } from '../store/defaultPsxWorkbook';
 import { createEmptyRentalsWorkbook } from '../store/defaultRentalsWorkbook';
 import { createEmptySubscriptionsWorkbook } from '../store/defaultSubscriptionsWorkbook';
 import { createEmptyWorkbook } from '../store/defaultWorkbook';
-import { clearCachedFxRates } from './fx';
+import { clearCachedFxRates, resetCachedFxRatesInMemory } from './fx';
 import { useCurrencyOnboardingStore } from '../store/currencyOnboardingStore';
 import { DEFAULT_APPEARANCE, useAppearanceStore } from '../store/appearanceStore';
 import { useEnabledCurrenciesStore } from '../store/enabledCurrenciesStore';
@@ -104,7 +104,10 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
   // across accounts on a shared browser, same reasoning as everything else
   // in this function.
   if (persistLocal) clearCachedFxRates();
-  else setStoreStateInMemory(useAppearanceStore, { appearance: { ...DEFAULT_APPEARANCE } });
+  else {
+    resetCachedFxRatesInMemory();
+    setStoreStateInMemory(useAppearanceStore, { appearance: { ...DEFAULT_APPEARANCE } });
+  }
   // User-reported (2026-09-14): the enabled-currencies picker/onboarding
   // dismissal are account-specific preference too (now cloud-synced via
   // `useSyncCurrencyPreference.ts`) — same leak-prevention reasoning as
