@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // around real Firebase SDK calls with no existing mock infrastructure in
 // this test suite to build on.
 const signInWithRedirect = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const signOut = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const resetAllLocalWorkbooks = vi.fn();
 let redirectResult: unknown = null;
 const getRedirectResult = vi.fn((..._args: unknown[]) => Promise.resolve(redirectResult));
 
@@ -27,12 +29,13 @@ vi.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: vi.fn(),
   signInWithEmailLink: vi.fn(),
   signInWithPhoneNumber: vi.fn(),
-  signOut: vi.fn(),
+  signOut: (...args: unknown[]) => signOut(...args),
 }));
 
 vi.mock('../client', () => ({ auth: {} }));
+vi.mock('../../resetLocalData', () => ({ resetAllLocalWorkbooks: (...args: unknown[]) => resetAllLocalWorkbooks(...args) }));
 
-import { completeGoogleSignInRedirect, signInWithGoogle } from '../auth';
+import { completeGoogleSignInRedirect, signInWithGoogle, signOutUser } from '../auth';
 
 describe('Google redirect sign-in silent-failure detection', () => {
   beforeEach(() => {
@@ -85,5 +88,41 @@ describe('Google redirect sign-in silent-failure detection', () => {
     await completeGoogleSignInRedirect();
     const second = await completeGoogleSignInRedirect();
     expect(second.wasPending).toBe(false);
+  });
+});
+
+describe('sign out device cleanup', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    signOut.mockClear();
+    resetAllLocalWorkbooks.mockClear();
+    signOut.mockResolvedValue(undefined);
+  });
+
+  it('clears every browser storage key and in-memory workbook after Firebase sign-out', async () => {
+    localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
+    localStorage.setItem('qse-market-favourites:previous-owner', '{"tickers":["ABC"]}');
+    localStorage.setItem('wc:statement-reconciliation:qse:previous-owner:broker:old', '{"data":1}');
+    sessionStorage.setItem('psx-alerts-shown', '1');
+
+    await signOutUser();
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(resetAllLocalWorkbooks).toHaveBeenCalledWith({ persistLocal: false });
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('does not erase local data when Firebase sign-out fails', async () => {
+    localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
+    sessionStorage.setItem('psx-alerts-shown', '1');
+    signOut.mockRejectedValueOnce(new Error('network failure'));
+
+    await expect(signOutUser()).rejects.toThrow('network failure');
+
+    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).not.toBeNull();
+    expect(sessionStorage.getItem('psx-alerts-shown')).toBe('1');
+    expect(resetAllLocalWorkbooks).not.toHaveBeenCalled();
   });
 });
