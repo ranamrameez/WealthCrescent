@@ -101,7 +101,7 @@ export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {})
     setStoreStateInMemory(useEnabledCurrenciesStore, { enabledCodes: null });
     setStoreStateInMemory(useCurrencyOnboardingStore, { seen: false });
   }
-  // Logout/account-switch resets must be durable before the caller proceeds;
-  // queued idle writes from the old account must not repopulate cleared data.
+  // Explicit local resets flush their cleared snapshot. Auth transitions
+  // instead discard queued writes above and preserve legacy keys for export.
   if (persistLocal) flushLocalStorageWrites();
 }
