@@ -5,8 +5,6 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { PageFabGroup } from './PageFabGroup';
 
-const COLLAPSE_KEY = 'WealthCrescent_sidebar_collapsed_v1';
-
 /** App shell: sidebar + main content, with a mobile off-canvas drawer below
  * 860px (see the .sidebar/.mobile-menu-btn rules in main.css) instead of
  * the fixed 250px column overflowing a phone-width viewport, plus a
@@ -16,13 +14,7 @@ const COLLAPSE_KEY = 'WealthCrescent_sidebar_collapsed_v1';
  * the mobile drawer, which is closed by default and opens on demand. */
 export function AppShell({ user, children }: { user: User | null; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(COLLAPSE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const location = useLocation();
 
   // Close the drawer whenever the route changes (tapping a nav link should
@@ -38,17 +30,7 @@ export function AppShell({ user, children }: { user: User | null; children: Reac
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [mobileOpen]);
 
-  const toggleDesktopCollapsed = () => {
-    setDesktopCollapsed((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, String(next));
-      } catch {
-        /* ignore — a failed persist just means it doesn't survive a reload */
-      }
-      return next;
-    });
-  };
+  const toggleDesktopCollapsed = () => setDesktopCollapsed((value) => !value);
 
   return (
     <div className="shell">
