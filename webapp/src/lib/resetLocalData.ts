@@ -40,30 +40,12 @@ import { useSubscriptionsWorkbookStore } from '../store/subscriptionsWorkbookSto
 import { useWorkbookStore } from '../store/workbookStore';
 import { discardPendingLocalStorageWrites, flushLocalStorageWrites } from './localStoragePersistence';
 
-/** Critical fix: signing out used to leave every module's data sitting in
- * memory and in localStorage — the next person to use the browser (or the
- * same person signing into a *different* account) would see the previous
- * account's QSE/PSX/Cash/Bank/etc. data until a cloud pull happened to
- * overwrite it, and could even hit the "cloud looks empty, upload local
- * data?" prompt and push the previous account's data into their own new
- * cloud path. Called from `useAuthState.ts` on any auth transition away
- * from a signed-in uid (sign-out, or switching accounts) — never on a
- * page-load resume of an already-signed-in session, which legitimately
- * still owns its local data.
- *
- * Deliberately does NOT touch `appearanceStore`/`termsStore` — those are
- * global browser preferences (theme, font, terms acceptance), not
- * per-account data, per this app's existing design decision that
- * appearance must never live inside a per-account workbook.
- *
- * Audited 2026-08-26 while adding the EMI repayment ledger and Net Worth
- * snapshot stores: Subscriptions and all three Planned* stores (Cash/Bank/
- * Rentals) had been added to the app after this list was last written and
- * were never added here — the exact class of bug this function exists to
- * prevent, just for those five stores. Fixed by adding them, plus the two
- * new stores from today, rather than letting the gap grow further; if a
- * future module adds a new per-account local store, it belongs in this
- * list too. */
+/** Clears every account-owned workbook from memory. Auth initialization
+ * and UID transitions call this with persistLocal=false: queued device writes
+ * are discarded, in-memory account data/preferences are reset, and legacy
+ * storage keys are left untouched for the explicit recovery export. The
+ * default persistLocal=true remains for an explicit full local-data reset,
+ * where the caller has already chosen to clear the legacy cache. */
 function setStoreStateInMemory(store: unknown, partial: Record<string, unknown>) {
   const setState = (store as { setState?: (value: Record<string, unknown>) => void }).setState;
   setState?.(partial);
