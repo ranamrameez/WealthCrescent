@@ -49,6 +49,17 @@ Inspected the current `main` tree at `431665f184575e2092a6ea52942dbdd7450082ce`,
 - The native offline build persists its QAR Cash ledger in Android `SharedPreferences` under `local_cash_ledger`. The signed-in Android Cash and Bank flows use UID-scoped RTDB paths separately. The native Accounts UI explicitly describes offline Cash as device-owned; this feature must be retired or made a non-persistent demo fixture.
 - Firebase SDK-managed authentication persistence is separate from the app-owned financial stores. It must be treated as an explicit compatibility exception unless the user chooses to require sign-in on every launch.
 
+
+### Additional storage and recovery findings
+
+- The local workbook export service currently serializes Zustand stores, which are hydrated from legacy localStorage. Before removing hydration, the recovery export must be changed to read legacy keys in a clearly labelled, non-cloud backup format; otherwise a migration would silently lose access to device-only records.
+- QSE/PSX statement import and transfer-review workflows use the persisted workbook snapshot as a cross-tab stale-write guard (`expectedPersistedSnapshot`). Removing localStorage must replace this with a cloud revision/fingerprint transaction guard, not simply delete the check.
+- `firebase/client.ts` explicitly logs that it will continue "saving locally only" if Firebase initialization fails. This fallback must be removed and financial writes must fail closed.
+- `useMarketFavourites` stores a local pending flag and retries it to cloud on the next auth snapshot. That hidden local replay must be replaced with cloud-only save/error behavior.
+- Other local keys include statement coverage/review snapshots, PSX API response cache, the legacy Trading Tool state, suggested-link review preferences, module selection, terms acceptance, and sidebar expansion preferences.
+- `firebase/auth.ts` uses app-owned localStorage/sessionStorage for email-link and Google redirect helper state. These are not financial records, but the strict app-owned browser-storage cleanup must either remove them or document a narrowly scoped auth-flow exception. Firebase SDK-managed auth persistence remains separate.
+- The App Data page has separate full-cloud and local-workbook exports. The local export currently reads in-memory stores, so its implementation must be updated before workbook hydration is removed. The export progress label was also misleading during cloud export; the PR now has a separate operation state and supporting progress message.
+
 ### Immediate containment requirements
 
 1. Gate account data screens until auth identity is resolved and the active UID's cloud snapshots have been loaded or a clear cloud error is shown.
