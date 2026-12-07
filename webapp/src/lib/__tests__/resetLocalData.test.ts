@@ -28,11 +28,11 @@ it('clears account workbooks in memory while preserving legacy device snapshots 
   const legacy = JSON.stringify({ transactions: [{ id: 'legacy', ticker: 'IQCD' }] });
   const current = useWorkbookStore.getState().workbook;
   localStorage.setItem(key, legacy);
-  useWorkbookStore.setState({ workbook: { ...current, transactions: [{ id: 'stale', ticker: 'IQCD', action: 'BUY', shares: 1, price: 1 }] as typeof current.transactions } });
+  useWorkbookStore.setState({ workbook: { ...current, transfers: [{ id: 'stale', date: '2026-01-01', type: 'DEPOSIT', gross: 1, fee: 0 }] } });
 
   resetAllLocalWorkbooks({ persistLocal: false });
 
-  expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(0);
+  expect(useWorkbookStore.getState().workbook.transfers).toHaveLength(0);
   expect(localStorage.getItem(key)).toBe(legacy);
 });
 
