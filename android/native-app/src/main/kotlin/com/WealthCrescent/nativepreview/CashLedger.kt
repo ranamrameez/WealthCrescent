@@ -58,7 +58,8 @@ private fun jsonString(value: String): String = buildString {
 }
 
 internal class CashLedger(context: Context) {
-    private val preferences = context.getSharedPreferences("local_cash_ledger", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("local_cash_ledger", Context.MODE_PRIVATE)
 
     /** Read-only access to the pre-cloud local ledger, retained only for recovery. */
     fun load(): List<CashEntry> {
@@ -77,5 +78,5 @@ internal class CashLedger(context: Context) {
     fun exportJson(entries: List<CashEntry>): String = encodeLegacyCashRecovery(entries)
 
     /** Clear only after the user has successfully exported and confirmed the recovery file. */
-    fun clear(): Boolean = preferences.edit().remove("entries").commit()
+    fun clear(): Boolean = appContext.deleteSharedPreferences("local_cash_ledger")
 }
