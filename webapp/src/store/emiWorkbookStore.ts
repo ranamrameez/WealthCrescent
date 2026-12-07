@@ -1,11 +1,8 @@
 import { removeEmiPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
-import { hydrateEmiWorkbook, normalizeEmiWorkbook } from '../lib/persistence/emiWorkbookHydration';
+import { normalizeEmiWorkbook } from '../lib/persistence/emiWorkbookHydration';
 import { createEmptyEMIWorkbook } from './defaultEmiWorkbook';
 import { isEmiReversalProtected, type EMILoan, type EMIRepayment, type EMIWorkbook } from '../types/emiWorkbook';
-
-const STORAGE_KEY = 'WealthCrescent_emi_workbook_v1';
 
 /** EMI gained a second array (`repayments`, README Pending items 21/62's
  * repayment-ledger gap) — like Personal Loans before it, two related
@@ -18,7 +15,7 @@ const STORAGE_KEY = 'WealthCrescent_emi_workbook_v1';
  * keeps working unchanged. */
 interface EMIStoreState {
   workbook: EMIWorkbook;
-  setWorkbook: (wb: EMIWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: EMIWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addEntry: (loan: EMILoan) => void;
   updateEntry: (id: string, patch: Partial<EMILoan>) => void;
   deleteEntry: (id: string) => void;
@@ -43,21 +40,6 @@ function applyOverride(loans: EMILoan[], loanId: string, month: number, amount: 
   });
 }
 
-function loadFromLocalStorage(): EMIWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return hydrateEmiWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyEMIWorkbook();
-}
-
-function persist(workbook: EMIWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 export const useEMIWorkbookStore = create<EMIStoreState>((set, get) => {
   const mutate = (updater: (wb: EMIWorkbook) => EMIWorkbook) => {
@@ -67,12 +49,11 @@ export const useEMIWorkbookStore = create<EMIStoreState>((set, get) => {
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: normalizeEmiWorkbook(createEmptyEMIWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const normalized = normalizeEmiWorkbook(wb);
       set({ workbook: normalized });
-      if (!opts?.skipPersist) persist(normalized);
     },
 
     addEntry: (loan) => mutate((wb) => ({ ...wb, entries: [...wb.entries, loan] })),
