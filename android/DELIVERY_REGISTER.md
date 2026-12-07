@@ -6,7 +6,7 @@ Cross-platform claim: [cloud-only-persistence](../docs/claims/cloud-only-persist
 
 Retire the app-owned persistent offline Cash ledger in SharedPreferences and prevent device-local financial records in preview or signed-in builds. Signed-in Cash and Bank must use authenticated UID-scoped cloud repositories; offline financial state is read-only. Clear in-memory account state and listeners on auth transitions. Do not delete existing device records until a verified export and explicit owner-reviewed migration is complete. Firebase SDK-managed auth persistence is separate from app financial storage.
 
-No Android source changes or device verification are claimed yet.
+Initial Android slice is implemented in PR #198: offline Cash entry/editing is retired; existing SharedPreferences entries are read-only and exportable; native sign-out blocks until legacy entries have been exported and explicitly cleared, then deletes the preference file as a final cleanup check. Android CI is being verified. Full device acceptance and removal of any remaining app-owned native persistence are outstanding.
 
 Replace the legacy wrapper with a full-featured Kotlin and Jetpack Compose client. Use the [claim and merge workflow](../webapp/docs/MULTI_AGENT_WORKFLOW.md). Each row is independently claimable. Split feature waves into one named module or workflow per PR.
 
