@@ -3,11 +3,10 @@ import { normalizeInvestmentWorkbook, type BaseWorkbook } from '../lib/investmen
 export type { BaseWorkbook } from '../lib/investmentWorkbookNormalization';
 import { nextSeq, nextSeqForEntity, syncAccountingEventCollections, syncTransactionIndexes, type AccountingEventOrderPair, type AccountingEventKind } from '../lib/seq';
 import type { Adjustment, BrokerPortfolioData, Dividend, PricePoint, Transaction, TradePlan, Transfer, WatchlistItem } from '../types/workbook';
-import { scheduleLocalStorageWrite, writeLocalStorageSnapshot } from '../lib/localStoragePersistence';
 
 export interface WorkbookStoreState<TWorkbook extends BaseWorkbook<unknown>> {
   workbook: TWorkbook;
-  setWorkbook: (wb: TWorkbook, opts?: { skipPersist?: boolean; replaceActivePortfolio?: boolean; expectedPersistedSnapshot?: string | null }) => void;
+  setWorkbook: (wb: TWorkbook, opts?: { skipPersist?: boolean; replaceActivePortfolio?: boolean }) => void;
   addTransaction: (tx: Transaction) => void;
   addTransactions: (txs: Transaction[]) => void;
   updateTransaction: (index: number, patch: Partial<Transaction>) => void;
@@ -49,27 +48,9 @@ function syncLatestMarketPrice(marketPrices: Record<string, number>, ticker: str
 }
 
 export function createWorkbookStore<TWorkbook extends BaseWorkbook<unknown>>(
-  storageKey: string,
+  _storageKey: string,
   createEmpty: () => TWorkbook,
 ): UseBoundStore<StoreApi<WorkbookStoreState<TWorkbook>>> {
-  function loadFromLocalStorage(): TWorkbook {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return normalizeInvestmentWorkbook({ ...createEmpty(), ...parsed, brokerMigrationVersion: parsed.brokerMigrationVersion ?? 0 });
-      }
-    } catch (e) {
-      console.warn(`Failed to load workbook from localStorage (${storageKey})`, e);
-    }
-    return createEmpty();
-  }
-
-  function persist(workbook: TWorkbook) {
-    scheduleLocalStorageWrite(storageKey, workbook, (e) => {
-      console.error(`Failed to save workbook to localStorage (${storageKey}) — your last change may not have persisted.`, e);
-    });
-  }
 
   return create<WorkbookStoreState<TWorkbook>>((set, get) => {
     const snapshotActiveProfile = (wb: TWorkbook): TWorkbook => {
@@ -106,18 +87,13 @@ export function createWorkbookStore<TWorkbook extends BaseWorkbook<unknown>>(
       const withTradeIndexes = { ...mutated, ...ordered, transactions: syncTransactionIndexes(ordered.transactions) };
       const next = syncProfileEventOrders(snapshotActiveProfile(withTradeIndexes));
       set({ workbook: next });
-      persist(next);
     };
 
     return {
-      workbook: loadFromLocalStorage(),
+      workbook: createEmpty(),
       setWorkbook: (wb, opts) => {
         const next = normalizeInvestmentWorkbook(opts?.replaceActivePortfolio ? snapshotActiveProfile(wb) : wb);
-        if (opts?.expectedPersistedSnapshot !== undefined) {
-          writeLocalStorageSnapshot(storageKey, next, opts.expectedPersistedSnapshot);
-        }
         set({ workbook: next });
-        if (!opts?.skipPersist && opts?.expectedPersistedSnapshot === undefined) persist(next);
       },
       addTransaction: (tx) => mutate((wb) => {
         const perTickerIndex = Number.isInteger(tx.perTickerIndex) ? tx.perTickerIndex! : nextSeqForEntity(wb.transactions, (t) => t.ticker, tx.ticker);
