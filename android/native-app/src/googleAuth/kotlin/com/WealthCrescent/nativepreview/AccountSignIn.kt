@@ -54,7 +54,7 @@ internal fun AccountSignIn() {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Google account", style = MaterialTheme.typography.titleMedium)
-            Text("The offline cash ledger belongs to this device.")
+            Text("Cash and Bank records belong to your authenticated cloud account. Offline financial editing is disabled.")
             if (auth == null) {
                 Text("Google sign-in requires a configured test build.")
             } else {
