@@ -8,8 +8,8 @@ export interface UserProfile {
   avatarEmoji: string;
   /** User-requested (2026-09-14): "the app asks the user on every new
    * device, which is wrong" — `enabledCurrenciesStore`/
-   * `currencyOnboardingStore` used to be localStorage-only (a per-BROWSER
-   * preference, not per-ACCOUNT), so a returning user on a new device saw
+   * `currencyOnboardingStore` used to be browser-local
+   * preferences, not per-ACCOUNT, so a returning user on a new device saw
    * the onboarding prompt again with nothing configured. These two fields
    * mirror those stores' own shape into the account's real cloud profile —
    * see `useSyncCurrencyPreference.ts` for the actual sync logic.
@@ -65,8 +65,7 @@ export async function saveProfile(user: User, profile: Pick<UserProfile, 'displa
   await updateAuthProfile(user, { displayName: profile.displayName || null });
 }
 
-/** Mirrors `enabledCurrenciesStore`/`currencyOnboardingStore`'s local
- * preference into the account's real cloud profile — see `UserProfile`'s
+/** Persists `enabledCurrenciesStore`/`currencyOnboardingStore` preferences into the account's real cloud profile — see `UserProfile`'s
  * own doc comment for why. `enabledCurrencies: null` is written as `null`
  * deliberately (RTDB's `update()` deletes a key written as `null`,
  * matching "not configured" — an absent key and an explicit null mean the
