@@ -38,6 +38,30 @@ export const CREATE_EMPTY = {
 } as const satisfies Record<WorkbookModuleKey, () => unknown>;
 
 
+/** Read-only legacy device keys retained only for the explicit recovery export.
+ * These are not a supported persistence target and must be removed after the
+ * owner has verified the recovery file and cloud migration. */
+export const LEGACY_LOCAL_STORAGE_KEYS = {
+  qse: 'WealthCrescent_qse_workbook_v1',
+  psx: 'WealthCrescent_psx_workbook_v1',
+  bank: 'WealthCrescent_bank_workbook_v1',
+  creditCards: 'WealthCrescent_credit_card_workbook_v1',
+  cash: 'WealthCrescent_cash_workbook_v1',
+  emiLoans: 'WealthCrescent_emi_workbook_v1',
+  funds: 'WealthCrescent_funds_workbook_v1',
+  personalLoans: 'WealthCrescent_personal_loans_workbook_v1',
+  rentals: 'WealthCrescent_rentals_workbook_v1',
+  subscriptions: 'WealthCrescent_subscriptions_workbook_v1',
+  plannedBank: 'WealthCrescent_planned_bank_v1',
+  plannedCash: 'WealthCrescent_planned_cash_v1',
+  plannedCreditCard: 'WealthCrescent_planned_credit_card_v1',
+  plannedRentals: 'WealthCrescent_planned_rentals_v1',
+  interEntityTransfers: 'WealthCrescent_inter_entity_transfers_v1',
+  netWorthSnapshots: 'WealthCrescent_net_worth_snapshots_v1',
+  categories: 'WealthCrescent_categories_v1',
+  categoryGroups: 'WealthCrescent_category_groups_v1',
+} as const satisfies Record<WorkbookModuleKey, string>;
+
 export const APP_DATA_MODULE_LABELS = {
   qse: 'QSE stocks', psx: 'PSX stocks', bank: 'Banking', creditCards: 'Credit Cards', cash: 'Cash', emiLoans: 'EMI/Loans',
   funds: 'Funds', personalLoans: 'Personal Loans', rentals: 'Rentals', subscriptions: 'Subscriptions',
