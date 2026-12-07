@@ -8,7 +8,7 @@ import type { Bank, BankAccount, BankTransaction, BankWorkbook } from '../types/
 /** Banking has accounts (nested under settings) plus transactions — a
  * different shape again from Cash's single entries array and Personal
  * Loans' two top-level arrays, so this is hand-written too, following the
- * same idiom (mutate/persist/localStorage, `{workbook, setWorkbook}`
+ * same idiom (mutate/in-memory, `{workbook, setWorkbook}`
  * satisfying `useWorkbookCloudSync`'s `MinimalWorkbookStore`). See
  * MODULES_PLAN.md §2 and the zustand-selector rule in §6 (select raw
  * state, derive in useMemo, never inside the selector) — followed here
@@ -38,7 +38,6 @@ export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   const mutate = (updater: (wb: BankWorkbook) => BankWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
