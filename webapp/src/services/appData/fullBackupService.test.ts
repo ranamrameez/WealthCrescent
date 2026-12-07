@@ -9,11 +9,11 @@ const history = [{ id: 'payment', module: 'cash', planId: 'plan', occurrenceDate
 function file() {
   return { ...Object.fromEntries(Object.entries(CREATE_EMPTY).map(([key, create]) => [key, create()])), cash: { ...CREATE_EMPTY.cash(), entries: [{ id: 'payment', date: '2026-11-19', currencyCode: 'QAR', amount: 50, isDeposit: false, source: 'manual', isPending: true, planLink: { module: 'cash', planId: 'plan', occurrenceDate: '2026-11-19' } }] },
     bank: CREATE_EMPTY.bank(), plannedCash: { ...CREATE_EMPTY.plannedCash(), entries: [{ id: 'plan', date: '2026-11-19', amount: 50, currencyCode: 'QAR', type: 'OUT' }] },
-    plannedBank: CREATE_EMPTY.plannedBank(), interEntityTransfers: CREATE_EMPTY.interEntityTransfers(), paymentExecutions: history };
+    plannedBank: CREATE_EMPTY.plannedBank(), interEntityTransfers: CREATE_EMPTY.interEntityTransfers(), paymentExecutions: history, tradeJournal: { 'tj%2Edata': '{"trades":[]}' }, statementReconciliationBackups: { qse_backup: { module: 'qse', brokerId: 'broker', snapshot: '{"transactions":[]}', createdAt: '2026-12-07T00:00:00Z' } } };
 }
 beforeEach(() => {
   vi.resetAllMocks(); mocks.auth.currentUser = { uid: 'owner' };
-  mocks.account = { cash: { entries: [{ id: 'old' }] }, preferences: { theme: 'dark' }, workbook: { transactions: [{ id: 'trade' }] }, marketData: { private: 'not a workbook' } };
+  mocks.account = { cash: { entries: [{ id: 'old' }] }, preferences: { theme: 'dark' }, workbook: { transactions: [{ id: 'trade' }] }, marketData: { private: 'not a workbook' }, tradeJournal: { 'tj%2Edata': '{"trades":[{"ticker":"OGDC"}]}' }, statementReconciliationBackups: { qse_backup: { module: 'qse', brokerId: 'broker', snapshot: '{"transactions":[]}', createdAt: '2026-12-07T00:00:00Z' } } };
   mocks.get.mockImplementation(async () => { const value = structuredClone(mocks.account); return { val: () => value }; });
   mocks.transaction.mockImplementation(async (_path, update) => {
     if (mocks.account !== null) expect(update(null)).toBeNull();
@@ -38,9 +38,11 @@ it('exports one consistent account snapshot including history and QSE alias with
   expect(mocks.get).toHaveBeenCalledWith('users/owner');
   expect(backup.qse).toEqual({ transactions: [{ id: 'trade' }] });
   expect(backup.paymentExecutions).toEqual(history);
+  expect(backup.tradeJournal).toEqual(mocks.account!.tradeJournal);
+  expect(backup.statementReconciliationBackups).toEqual(mocks.account!.statementReconciliationBackups);
   expect(backup).not.toHaveProperty('preferences');
   expect(backup).not.toHaveProperty('marketData');
-  expect(Object.keys(backup)).toHaveLength(Object.keys(CLOUD_PATH_SUFFIX).length + 2);
+  expect(Object.keys(backup)).toHaveLength(Object.keys(CLOUD_PATH_SUFFIX).length + 4);
   expect(backup._backup).toMatchObject({ version: 2, owner: 'owner', scope: 'cloud' });
 });
 it('atomically restores pending records, plans, transfer links and history, keeping unrelated account fields', async () => {
@@ -49,7 +51,7 @@ it('atomically restores pending records, plans, transfer links and history, keep
   input.cash.entries[0].amount = 999;
   await restoreReviewedFullBackup(preview);
   expect(mocks.transaction).toHaveBeenCalledWith('users/owner', expect.any(Function), { applyLocally: false });
-  expect(mocks.account).toMatchObject({ cash: { entries: [{ amount: 50, isPending: true, planLink: { planId: 'plan' } }] }, plannedCash: { entries: [{ id: 'plan' }] }, paymentExecutions: history, preferences: { theme: 'dark' } });
+  expect(mocks.account).toMatchObject({ cash: { entries: [{ amount: 50, isPending: true, planLink: { planId: 'plan' } }] }, plannedCash: { entries: [{ id: 'plan' }] }, paymentExecutions: history, preferences: { theme: 'dark' }, tradeJournal: { 'tj%2Edata': '{"trades":[]}' }, statementReconciliationBackups: { qse_backup: { brokerId: 'broker' } } });
   expect(workbookSyncPaused()).toBe(false);
   await expect(restoreReviewedFullBackup(preview)).rejects.toThrow(/Review/);
 });
@@ -140,4 +142,25 @@ it('rejects incomplete cloud metadata, newer formats and malformed native rows',
   await expect(reviewFullBackup('owner', { cash: CREATE_EMPTY.cash(), _backup: { version: 3 } })).rejects.toThrow(/newer format/);
   await expect(reviewFullBackup('owner', { cash: { entries: [null] } })).rejects.toThrow(/Invalid backup record/);
   expect(mocks.transaction).not.toHaveBeenCalled();
+});
+
+it('restores Trade Journal and statement recovery data as account-scoped auxiliary data', async () => {
+  const input = {
+    tradeJournal: { 'tj%2Edata': JSON.stringify({ trades: [{ ticker: 'OGDC' }] }) },
+    statementReconciliationBackups: { backup_1: { module: 'psx', brokerId: 'broker-1', snapshot: JSON.stringify({ transactions: [] }), createdAt: '2026-12-07T00:00:00Z' } },
+  };
+  const preview = await reviewFullBackup('owner', input);
+  expect(preview.modules).toEqual([]);
+  expect(preview.includesAuxiliaryData).toBe(true);
+  await restoreReviewedFullBackup(preview);
+  expect(mocks.account!.tradeJournal).toEqual(input.tradeJournal);
+  expect(mocks.account!.statementReconciliationBackups).toEqual(input.statementReconciliationBackups);
+});
+
+it('rejects a concurrent Trade Journal change after backup review', async () => {
+  const preview = await reviewFullBackup('owner', { tradeJournal: { 'tj%2Edata': 'reviewed' } });
+  mocks.account!.tradeJournal = { 'tj%2Edata': 'changed-on-another-client' };
+  const changed = structuredClone(mocks.account);
+  await expect(restoreReviewedFullBackup(preview)).rejects.toThrow(/changed/);
+  expect(mocks.account).toEqual(changed);
 });
