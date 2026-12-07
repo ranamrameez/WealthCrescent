@@ -1,8 +1,6 @@
 import { create } from 'zustand';
 import { CURRENCIES } from '../lib/currencies';
 
-const STORAGE_KEY = 'WealthCrescent_enabled_currencies_v1';
-
 /** User-requested (2026-09-08): "App setting should let the user choose his
  * currencies. and rest of the app use only those... this app supports
  * multiple currencies but not all users are multi-currency!" A global,
@@ -18,27 +16,6 @@ const STORAGE_KEY = 'WealthCrescent_enabled_currencies_v1';
  * to fall back to for an existing user's own real data. */
 export type EnabledCurrencies = string[] | null;
 
-function load(): EnabledCurrencies {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) return parsed;
-    }
-  } catch {
-    /* ignore, fall through to "not configured" */
-  }
-  return null;
-}
-
-function persist(codes: EnabledCurrencies) {
-  try {
-    if (codes === null) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(codes));
-  } catch (e) {
-    console.warn('Failed to save enabled-currencies preference', e);
-  }
-}
 
 interface EnabledCurrenciesState {
   enabledCodes: EnabledCurrencies;
@@ -51,11 +28,10 @@ interface EnabledCurrenciesState {
 }
 
 export const useEnabledCurrenciesStore = create<EnabledCurrenciesState>((set, get) => ({
-  enabledCodes: load(),
+  enabledCodes: null,
 
   setEnabledCodes: (codes) => {
     set({ enabledCodes: codes });
-    persist(codes);
   },
 
   toggle: (code) => {
