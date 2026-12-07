@@ -12,6 +12,7 @@ import { AppShell } from './components/AppShell';
 import { CalculatorLauncher } from './components/CalculatorLauncher';
 import { ConfirmDialogHost } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Notice } from './components/Notice';
 import { LinkedEditChoiceDialogHost } from './components/LinkedEditChoiceDialog';
 import { PSXTickerDatalist } from './components/PSXTickerDatalist';
 import { SignInModalHost } from './components/SignInModal';
@@ -224,7 +225,7 @@ function App() {
         ) : user && !accountDataReady ? (
           failedCloudModule ? (
             <div className="standard-page">
-              <p role="alert" className="notice notice-warning">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</p>
+              <Notice tone="warning" dismissible={false}><span role="alert">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</span></Notice>
               <AppDataPage />
             </div>
           ) : (
