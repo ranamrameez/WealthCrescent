@@ -163,7 +163,7 @@ it('exposes a workbook owner only after applying that account’s remote data', 
   rerender({ uid: 'next-user' });
   expect(result.current.workbookOwner).toBeUndefined();
   act(() => mock.listener?.({ val: () => null }));
-  expect(result.current.workbookOwner).toBeUndefined();
+  expect(result.current.workbookOwner).toBe('next-user');
 });
 
 it('invalidates a pending initialization when the signed-in account changes', async () => {
