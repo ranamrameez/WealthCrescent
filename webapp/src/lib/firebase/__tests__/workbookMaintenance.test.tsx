@@ -32,6 +32,21 @@ it('clears a stale device workbook and blocks implicit upload when the cloud pat
   expect(store.getState().workbook).toEqual({ entries: ['new-edit'] });
 });
 
+
+it('applies cloud snapshots without persisting them back to legacy device storage', () => {
+  type Workbook = { entries: string[] };
+  type State = { workbook: Workbook; setWorkbook: (workbook: Workbook, opts?: { skipPersist?: boolean }) => void };
+  let capturedOptions: { skipPersist?: boolean } | undefined;
+  const store = create<State>(set => ({
+    workbook: { entries: ['legacy-device-data'] },
+    setWorkbook: (workbook, opts) => { capturedOptions = opts; set({ workbook }); },
+  }));
+  renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'owner' } as User, () => ({ entries: [] })));
+  act(() => mock.listener?.({ val: () => ({ entries: ['cloud-data'] }) }));
+  expect(store.getState().workbook).toEqual({ entries: ['cloud-data'] });
+  expect(capturedOptions).toEqual({ skipPersist: true });
+});
+
 it('invalidates pre-reset queued writes and resumes normal writes after maintenance', async () => {
   vi.useFakeTimers();
   mock.transaction.mockImplementation(async (_ref, update) => {
