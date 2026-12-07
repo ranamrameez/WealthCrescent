@@ -104,7 +104,7 @@ function useApplyAppearance() {
 // feedback_cloud_sync_safety memory.
 function App() {
   useApplyAppearance();
-  const { user, authResolved, status, cloudEmpty, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
+  const { user, authResolved, status, cloudEmpty, cloudReady, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
   // Same account, separate cloud path — see usePSXFirebaseSync. Both syncs
   // run all the time (not just while their routes are active) so a PSX
   // trade logged, say, right before switching to QSE has already started
@@ -187,27 +187,27 @@ function App() {
   // Account-owned pages remain hidden until every module has either loaded
   // this UID's cloud snapshot or received an explicit empty-cloud snapshot.
   // A stale local workbook is never a substitute for an unresolved cloud read.
-  const cloudStates = [
-    { owner: qseOwner, empty: cloudEmpty },
-    { owner: psxSync.workbookOwner, empty: psxSync.cloudEmpty },
-    { owner: cashSync.workbookOwner, empty: cashSync.cloudEmpty },
-    { owner: personalLoansSync.workbookOwner, empty: personalLoansSync.cloudEmpty },
-    { owner: bankSync.workbookOwner, empty: bankSync.cloudEmpty },
-    { owner: creditCardSync.workbookOwner, empty: creditCardSync.cloudEmpty },
-    { owner: emiSync.workbookOwner, empty: emiSync.cloudEmpty },
-    { owner: fundsSync.workbookOwner, empty: fundsSync.cloudEmpty },
-    { owner: rentalsSync.workbookOwner, empty: rentalsSync.cloudEmpty },
-    { owner: transfersSync.workbookOwner, empty: transfersSync.cloudEmpty },
-    { owner: subscriptionsSync.workbookOwner, empty: subscriptionsSync.cloudEmpty },
-    { owner: netWorthSnapshotsSync.workbookOwner, empty: netWorthSnapshotsSync.cloudEmpty },
-    { owner: categorySync.workbookOwner, empty: categorySync.cloudEmpty },
-    { owner: categoryGroupSync.workbookOwner, empty: categoryGroupSync.cloudEmpty },
-    { owner: plannedCashSync.workbookOwner, empty: plannedCashSync.cloudEmpty },
-    { owner: plannedBankSync.workbookOwner, empty: plannedBankSync.cloudEmpty },
-    { owner: plannedCreditCardSync.workbookOwner, empty: plannedCreditCardSync.cloudEmpty },
-    { owner: plannedRentalsSync.workbookOwner, empty: plannedRentalsSync.cloudEmpty },
+  const cloudStatesReady = [
+    cloudReady,
+    psxSync.cloudReady,
+    cashSync.cloudReady,
+    personalLoansSync.cloudReady,
+    bankSync.cloudReady,
+    creditCardSync.cloudReady,
+    emiSync.cloudReady,
+    fundsSync.cloudReady,
+    rentalsSync.cloudReady,
+    transfersSync.cloudReady,
+    subscriptionsSync.cloudReady,
+    netWorthSnapshotsSync.cloudReady,
+    categorySync.cloudReady,
+    categoryGroupSync.cloudReady,
+    plannedCashSync.cloudReady,
+    plannedBankSync.cloudReady,
+    plannedCreditCardSync.cloudReady,
+    plannedRentalsSync.cloudReady,
   ];
-  const accountDataReady = !user || cloudStates.every(state => state.owner === user.uid || state.empty);
+  const accountDataReady = !user || cloudStatesReady.every(Boolean);
   const pendingCloudModule = syncStatuses.find(item => item.status === 'Syncing…' || item.status === 'Not signed in');
   const failedCloudModule = user ? syncStatuses.find(item => /sync error|unavailable|failed/i.test(item.status)) : undefined;
 
