@@ -87,22 +87,22 @@ export function useWorkbookCloudSync<TWorkbook>(
     let sessionEpoch = workbookSyncEpochFor(cloudPathSuffix);
 
     const applyRemote = (remote: Snapshot) => {
-      baseline = remote;
+      baseline = remote === null ? createEmpty() : remote;
       setResolvedUid(user.uid);
-      setCloudEmpty(remote === null);
+      setCloudEmpty(false);
       if (remote === null) {
-        // A null cloud snapshot is not permission to keep or later upload a
-        // workbook hydrated from this device. Clear the in-memory state without
-        // persisting the empty workbook to legacy local storage. Local-to-cloud
-        // migration remains available only through the explicit reviewed upload.
+        // The active UID has a confirmed empty cloud path. Clear any legacy
+        // device workbook first, then use an empty in-memory baseline so the
+        // next user edit initializes this UID's cloud path through the normal
+        // transaction guard. Never upload the previous device snapshot.
         applying = true;
         try {
           useStore.getState().setWorkbook(createEmpty(), { skipPersist: true });
         } finally {
           applying = false;
         }
-        setWorkbookOwner(undefined);
-        setStatus('No cloud data found for this account yet');
+        setWorkbookOwner(user.uid);
+        setStatus('Ready — new cloud workbook');
         return;
       }
       const { _updated, ...workbook } = remote;
@@ -122,7 +122,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       sessionEpoch = epoch;
       pending = undefined;
       conflict = false;
-      baseline = latest;
+      baseline = latest === null ? createEmpty() : latest;
     };
 
     const schedule = () => {
@@ -138,7 +138,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       writing = true;
       try {
         const result = await runTransaction(workbookRef, (current: unknown) =>
-          active() && fingerprint(current) === expectedKey ? payload : undefined, { applyLocally: false });
+          active() && fingerprint(current === null ? createEmpty() : current) === expectedKey ? payload : undefined, { applyLocally: false });
         if (!active()) throw new Error('The active account or workbook changed during upload.');
         if (!result.committed) {
           conflict = true;
