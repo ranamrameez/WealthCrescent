@@ -34,7 +34,10 @@ function show() {
   return render(<QseRecordActions kind="transactions" rows={[useWorkbookStore.getState().workbook.transactions[0]]} modifying={false} onModify={() => {}} />);
 }
 async function confirmColumnsAndReview() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Review mapped statement' }));
+  // The recognized The Group layout may already be in its review state by
+  // the time the test resumes after asynchronous file parsing.
+  const mapped = screen.queryByRole('button', { name: 'Review mapped statement' });
+  if (mapped) fireEvent.click(mapped);
   return screen.findByRole('dialog', { name: 'Review The Group statement' });
 }
 function batch() { fireEvent.click(screen.getByRole('button', { name: 'Card options' })); fireEvent.click(screen.getByText('Batch edit')); }
@@ -279,7 +282,7 @@ it('rejects an import if the broker ledger changes after review', async () => {
   useWorkbookStore.getState().updateTransaction(0, { price: 11 });
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (1)' }));
-  expect(review.getByRole('alert')).toHaveTextContent('broker or its ledger changed');
+  expect(await review.findByRole('alert')).toHaveTextContent('broker or its ledger changed');
   expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(2);
 });
 
