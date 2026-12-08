@@ -21,7 +21,7 @@ it('downloads a complete cloud snapshot through the account service and offers l
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   mocks.export.mockResolvedValue({ cash: { entries: [] }, paymentExecutions: [] });
   render(<MemoryRouter><AppDataPage /></MemoryRouter>);
-  expect(screen.getByRole('button', { name: 'Export local workbooks' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Export device recovery data' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Export full cloud backup' }));
   await waitFor(() => expect(mocks.export).toHaveBeenCalledWith('owner'));
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
@@ -78,7 +78,7 @@ it('exports device-local recovery without reading the cloud snapshot', () => {
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   render(<MemoryRouter><AppDataPage /></MemoryRouter>);
-  fireEvent.click(screen.getByRole('button', { name: 'Export local workbooks' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Export device recovery data' }));
   expect(create).toHaveBeenCalledOnce();
   expect(mocks.export).not.toHaveBeenCalled();
   expect(mocks.toast).toHaveBeenCalledWith('Local recovery export downloaded. Review legacy device snapshots before migrating; payment execution history is included only in a full cloud backup.');
