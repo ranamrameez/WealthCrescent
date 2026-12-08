@@ -10,15 +10,15 @@ See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported
 - **Current client reality:** I currently use WealthCrescent on the **web only**. The mobile/native app is not currently a usable, validated counterpart; treat it as an incomplete preview/illusion, not a production-ready app or evidence of cross-platform parity. Do not claim mobile readiness until real device workflows and data safety are independently verified and I explicitly approve that status.
 - **Change discipline:** Prefer synthetic fixtures and read-only browser/device checks. Preserve live Firebase records, existing account/broker boundaries and recent changes. Never perform destructive or live-data experiments without explicit authorization and a verified recovery path.
 
-## P0 — cloud-only persistence (PR #198)
+## P0 — cloud-only web persistence (PR #198)
 
 Claim: [cloud-only-persistence](../../docs/claims/cloud-only-persistence.md) · [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198).
 
-Remove app-owned persistent browser data across all web modules. Financial workbooks and account settings must load from the authenticated UID's cloud paths into memory only. Gate account views until identity/cloud ownership is resolved; clear in-memory state on first auth resolution and every UID transition; treat missing cloud data as empty; block local-to-cloud writes when cloud state is null or unavailable. Preserve local recovery exports until explicit migration is verified. Remove localStorage/sessionStorage/IndexedDB only after safe recovery and migration coverage. Firebase SDK-managed auth/session persistence is a separate exception.
+The current supported release target is the web app only. Normal web application code now uses authenticated UID-scoped Firebase RTDB as the persistent source for financial workbooks and account settings; workbook stores are memory-only. Missing cloud paths initialize empty, identity changes reset account-owned memory before rendering, and cloud read failures fail closed. QSE/PSX reviewed imports use RTDB transaction/fingerprint guards, not local persisted snapshots. A static regression test blocks new app-owned browser persistence writers/hydration.
 
-Initial containment is implemented in PR #198: auth transitions clear in-memory stores; null cloud paths initialize empty without uploading stale device data; backup export has a dedicated progress state; device recovery export captures legacy snapshots/preferences; and web sign-out confirms and purges browser storage plus the legacy IndexedDB database. Tests and exact-head CI are being verified. Remaining P0 work is to remove every app-owned localStorage hydration/write/cache path, finish cloud-only preference migration, and validate the extension/native clients.
+The explicit device recovery export remains read-only and captures legacy browser snapshots/preferences, including known dynamic keys. Web sign-out removes only WealthCrescent-owned browser keys/prefixes and the legacy `wealthcrescent-finance` database after Firebase Auth sign-out, while preserving unrelated same-origin storage on GitHub Pages. Firebase SDK-managed auth persistence is handled by Firebase.
 
-Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
+Native Android is an incomplete development preview, not a supported financial client; extension storage is also outside this web release. Android preview publication is manual-only. Merge only after exact-head full tests, both TypeScript projects, production build, docs-link checks, required Android CI and a read-only web smoke test all pass. No Firebase production rules or live data were changed.
 
 ## November 29 delivery priority
 
