@@ -25,7 +25,7 @@ it('downloads a complete cloud snapshot through the account service and offers l
   fireEvent.click(screen.getByRole('button', { name: 'Export full cloud backup' }));
   await waitFor(() => expect(mocks.export).toHaveBeenCalledWith('owner'));
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
-  expect(mocks.toast).toHaveBeenCalledWith('Full cloud backup downloaded, including payment execution history.');
+  expect(mocks.toast).toHaveBeenCalledWith('Full cloud backup downloaded, including payment history, Trade Journal and statement recovery backups.');
 });
 it('shows export progress without mislabeling the import control', async () => {
   let finishExport!: (value: Record<string, unknown>) => void;
@@ -42,7 +42,7 @@ it('shows export progress without mislabeling the import control', async () => {
   expect(screen.getByRole('status').textContent).toContain('Keep this page open');
 
   finishExport({ cash: { entries: [] }, paymentExecutions: [] });
-  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Full cloud backup downloaded, including payment execution history.'));
+  await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Full cloud backup downloaded, including payment history, Trade Journal and statement recovery backups.'));
 });
 it('reviews the file under the signed-in owner and respects cancelled restore confirmation', async () => {
   mocks.review.mockResolvedValue({ owner: 'owner', modules: ['cash'], includesPaymentHistory: false, executionCount: 0 });
