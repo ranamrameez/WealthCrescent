@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetAllLocalWorkbooks } from '../resetLocalData';
+import { rememberTransferSource, getLastTransferSource } from '../../hooks/useLastTransferSource';
+import { readCachedSuggestedLinkPreferences, saveCachedSuggestedLinkPreferences } from '../../services/finance/suggestedLinkPreferencesCache';
 import { useBankWorkbookStore } from '../../store/bankWorkbookStore';
 import { useCashWorkbookStore } from '../../store/cashWorkbookStore';
 import { useCategoryStore } from '../../store/categoryStore';
@@ -19,6 +21,20 @@ import { useWorkbookStore } from '../../store/workbookStore';
 
 beforeEach(() => {
   localStorage.clear();
+  it('clears account-scoped in-memory convenience caches during auth reset', () => {
+    const destination = { module: 'bank' as const, ref: 'account-a', currencyCode: 'QAR' };
+    const source = { module: 'cash' as const, ref: 'cash-qar', currencyCode: 'QAR' };
+    rememberTransferSource(destination, source);
+    saveCachedSuggestedLinkPreferences('previous-owner', { popup: true, rejected: ['old-review'] });
+
+    expect(getLastTransferSource(destination)).toEqual(source);
+    expect(readCachedSuggestedLinkPreferences('previous-owner')).toEqual({ popup: true, rejected: ['old-review'] });
+
+    resetAllLocalWorkbooks({ persistLocal: false });
+
+    expect(getLastTransferSource(destination)).toBeNull();
+    expect(readCachedSuggestedLinkPreferences('previous-owner')).toBeUndefined();
+  });
 });
 
 describe('resetAllLocalWorkbooks', () => {
