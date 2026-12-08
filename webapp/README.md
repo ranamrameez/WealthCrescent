@@ -2,7 +2,7 @@ Current implementation and remaining work: [delivery status](docs/CURRENT_DELIVE
 
 # WealthCrescent — Web App
 
-[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Publishing and version details](../docs/APP_LINKS.md)
 
 > **This is the web app's own detailed status/backlog doc** — moved here from the repo
 > root on 2026-09-08 as part of a repo-wide cleanup (see the root `README.md` for the
@@ -15,6 +15,12 @@ Current implementation and remaining work: [delivery status](docs/CURRENT_DELIVE
 > backlog/status doc for the project — keep it in sync with reality, not just with
 > `CLAUDE.md` (which is continuity notes for an AI session, not a substitute for this).
 >
+## Current release boundary — 2026-12-08
+
+The web app is the only currently supported client. Normal financial/account state is loaded from authenticated UID-scoped Firebase paths into memory; the web application no longer writes or hydrates app-owned browser persistence. The explicit **device recovery export** is read-only and exists only to preserve legacy browser snapshots/preferences for review. Firebase SDK-managed authentication persistence is the platform exception.
+
+Native Android is an incomplete development preview, not a supported financial client. Android builds are development checks only; publishing a preview requires manual workflow dispatch. Historical implementation notes below may describe localStorage, offline ledgers, or mobile previews from earlier versions; those are not the current web architecture or release status.
+
 > **Delivery workflow (updated 2026-10-31):** make small, focused commits and push regularly
 > on the active feature branch; keep this README, `USER_MANUAL.md`, `CLAUDE.md`, and
 > `SESSION_HANDOFF.md` current; never push directly to `main`; and do not merge until the
@@ -22,7 +28,7 @@ Current implementation and remaining work: [delivery status](docs/CURRENT_DELIVE
 
 ## Organize and suggested links
 
-Organize contains Categories with management, source/date filters and native transaction drilldown, plus the shared Suggested links inbox. Global controls support manual scans and optional popups; ledger changes trigger scans while the app is open. Account-checked preference persistence keeps a rejection pending if device storage fails. Matching covers recurring subscriptions, including custom 28-day cycles, and supported Bank/Cash/card/investment cash-transfer pairs. Approval preserves native records; uncertain matches wait for review. See [Organize](docs/ORGANIZE.md) and [the user guide](USER_MANUAL.md#review-suggested-links) for conservative matching limits.
+Organize contains Categories with management, source/date filters and native transaction drilldown, plus the shared Suggested links inbox. Global controls support manual scans and optional popups; ledger changes trigger scans while the app is open. Suggested-link preferences are cloud-backed under the signed-in UID; failures remain visible and do not fall back to device storage. Matching covers recurring subscriptions, including custom 28-day cycles, and supported Bank/Cash/card/investment cash-transfer pairs. Approval preserves native records; uncertain matches wait for review. See [Organize](docs/ORGANIZE.md) and [the user guide](USER_MANUAL.md#review-suggested-links) for conservative matching limits.
 
 ## Trade Journal, PSX Profiler and AHL imports
 
@@ -30,7 +36,7 @@ See the [trading tools guide](docs/trading-tools.md) for feature coverage, impor
 
 ## Full cloud backup and reviewed restore
 
-App Data can export a complete cloud account snapshot including payment execution history, or this device's local workbooks separately. Reviewed restore changes the selected cloud workbooks and history in one transaction, rechecks concurrent edits and refreshes selected workbooks without discarding unrelated local drafts. See [the backup guide](USER_MANUAL.md#full-cloud-backup-and-reviewed-restore).
+App Data can export a complete cloud account snapshot including payment execution history, or a separate device recovery archive containing current in-memory workbooks and saved legacy browser snapshots/preferences. Reviewed restore changes the selected cloud workbooks and history in one transaction, rechecks concurrent edits and refreshes selected workbooks without discarding unrelated local drafts. See [the backup guide](USER_MANUAL.md#full-cloud-backup-and-reviewed-restore).
 
 ## QSE statement quick import
 
@@ -53,12 +59,12 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 - Added a data-preserving **Reset all settings to app defaults** action on Account. It resets QSE/PSX broker settings, module preference settings, enabled-currency filters, module visibility, and appearance while preserving financial records and user-created entities; regression test added.
 
 
-- Appearance preferences now include an explicit **Reset appearance to app defaults** action. The reset is persisted locally and restores all appearance fields to `DEFAULT_APPEARANCE`; regression coverage added. This is the first small slice of the broader app-defaults/user-overrides work, not the global settings reset.
+- Appearance preferences now include an explicit **Reset appearance to app defaults** action. The reset is saved to the signed-in account's cloud profile and restores all appearance fields to `DEFAULT_APPEARANCE`; regression coverage added. This is the first small slice of the broader app-defaults/user-overrides work, not the global settings reset.
 
 
 - **PSX Market Prices API integration (2026-10-22, implemented locally).** All documented
   PSX dataset families have lazy sections and paginated reusable tables. Sector cards
-  start closed; favourites start open and reuse the shared cloud/local favourites hook.
+  start closed; favourites start open and load/save through the signed-in account's cloud profile.
   Shared summary controls retain ticker, search, group, index and date state in the URL;
   PSX date presets use Pakistan time. A scheduled Firebase worker owns provider calls,
   writes validated sector/ticker-group reference data and lossless dataset caches, and
