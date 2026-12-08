@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth';
 import { auth } from './client';
 import { resetAllLocalWorkbooks } from '../resetLocalData';
+import { clearLegacyDeviceStorage } from '../../services/appData/localWorkbookBackupService';
 
 function requireAuth() {
   if (!auth) throw new Error('Cloud sync is unavailable — Firebase failed to load in this browser.');
@@ -30,39 +31,23 @@ export async function signInWithEmail(email: string, password: string) {
 }
 
 /**
- * Sign out and discard every app-owned browser copy of account data.
- *
- * Firebase sign-out runs first so its own auth persistence can be removed by
- * the SDK. Only after it succeeds do we clear all origin local/session storage
- * and reset the in-memory workbook stores. WealthCrescent is hosted on its own
- * origin, so no unrelated application storage is expected to share this
- * storage namespace. Financial records remain in Firebase and are not deleted.
+ * Sign out and discard WealthCrescent-owned browser data without touching
+ * unrelated GitHub Pages projects that share this origin. Firebase Auth
+ * removes its own SDK-managed persistence; app-owned legacy keys and the
+ * legacy finance database are cleared separately. Firebase cloud records
+ * remain intact.
  */
-async function deleteLegacyFinancialDatabase(): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase('wealthcrescent-finance');
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error ?? new Error('Could not clear the legacy financial database.'));
-    request.onblocked = () => reject(new Error('The legacy financial database is still open in another tab. Close other WealthCrescent tabs and sign out again.'));
-  });
-}
-
 export async function signOutUser() {
   await signOut(requireAuth());
 
-  // Clear Zustand workbooks/preferences without scheduling new device writes.
+  // Reset account-owned in-memory state without scheduling device writes.
   resetAllLocalWorkbooks({ persistLocal: false });
 
-  // This app must not retain financial or account state on the device after
-  // sign-out. Attempt every cleanup even if one browser storage API fails.
-  const cleanupErrors: unknown[] = [];
-  try { window.localStorage.clear(); } catch (error) { cleanupErrors.push(error); }
-  try { window.sessionStorage.clear(); } catch (error) { cleanupErrors.push(error); }
-  try { await deleteLegacyFinancialDatabase(); } catch (error) { cleanupErrors.push(error); }
-  if (cleanupErrors.length) {
-    console.error('Signed out, but one or more legacy browser stores could not be cleared.', cleanupErrors);
-    throw new Error('You are signed out, but some legacy device data could not be cleared. Close other WealthCrescent tabs and retry cleanup.');
+  try {
+    await clearLegacyDeviceStorage();
+  } catch (error) {
+    console.error('Signed out, but one or more WealthCrescent device stores could not be cleared.', error);
+    throw new Error('You are signed out, but some WealthCrescent device data could not be cleared. Close other WealthCrescent tabs and retry cleanup.');
   }
 }
 
