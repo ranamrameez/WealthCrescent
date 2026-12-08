@@ -36,9 +36,9 @@ Remove application-owned persistent local storage as a source of financial or ac
 
 ## Sign-out cleanup contract — 2026-12-07
 
-- Web sign-out is an explicit device-data purge: after Firebase Auth sign-out succeeds, reset all in-memory workbook stores, clear the complete app-origin localStorage and sessionStorage (including dynamic per-user keys), and delete the legacy IndexedDB database `wealthcrescent-finance`. If any browser store cannot be cleared, report the cleanup failure rather than claiming success. The Account page must explain that Firebase cloud records remain intact and that device-only recovery data should be exported first.
+- Web sign-out is an explicit device-data purge: after Firebase Auth sign-out succeeds, reset all in-memory workbook stores, remove all registered WealthCrescent keys and dynamic app-owned key prefixes from localStorage/sessionStorage, while preserving unrelated same-origin keys because GitHub Pages project sites share an origin, and delete the legacy IndexedDB database `wealthcrescent-finance`. If any browser store cannot be cleared, report the cleanup failure rather than claiming success. The Account page must explain that Firebase cloud records remain intact and that device-only recovery data should be exported first.
 - Native Android sign-out is blocked while legacy device-only Cash entries remain. The owner must save the recovery JSON and explicitly clear the legacy SharedPreferences file in Accounts first; sign-out then deletes the preference file again as a final cleanup check. Do not silently discard the only copy of device-only financial data.
-- This is a cleanup safeguard, not completion of the cloud-only migration. Remove the remaining localStorage writers/hydration paths and verify the extension/native clients separately.
+- The web application now has no normal app-owned localStorage/sessionStorage writers or hydration paths. The explicit device recovery export is the only legacy browser-storage reader; it is read-only and captures registered plus known dynamic legacy keys. Native Android legacy recovery and Chrome-extension storage remain separate follow-up work and do not make the current web client production-ready by themselves.
 
 ## Safety constraints
 
@@ -49,7 +49,7 @@ Remove application-owned persistent local storage as a source of financial or ac
 - Use small commits on this branch and keep web, Android, delivery registers, user manual and session handoff synchronized.
 - Never push directly to main; validate exact PR heads before merge.
 
-## Initial source inventory — 2026-12-07
+## Initial source inventory at baseline — 2026-12-07 (historical; superseded by the current status below)
 
 Inspected the current `main` tree at `431665f184575e2092a6ea52942dbdd7450082ce`, the web persistence/auth/sync sources, Firebase profile preferences, and native Android Cash/auth sources.
 
