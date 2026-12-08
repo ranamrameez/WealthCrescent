@@ -34,8 +34,13 @@ function show() {
   return render(<QseRecordActions kind="transactions" rows={[useWorkbookStore.getState().workbook.transactions[0]]} modifying={false} onModify={() => {}} />);
 }
 async function confirmColumnsAndReview() {
-  // The recognized The Group layout may already be in its review state by
-  // the time the test resumes after asynchronous file parsing.
+  // File parsing is asynchronous. Wait for either the mapping action or a
+  // review dialog if a recognized layout was reviewed automatically.
+  await waitFor(() => {
+    if (screen.queryByRole('button', { name: 'Review mapped statement' }) ||
+        screen.queryByRole('dialog', { name: 'Review The Group statement' })) return;
+    throw new Error('Statement mapping has not finished.');
+  });
   const mapped = screen.queryByRole('button', { name: 'Review mapped statement' });
   if (mapped) fireEvent.click(mapped);
   return screen.findByRole('dialog', { name: 'Review The Group statement' });
