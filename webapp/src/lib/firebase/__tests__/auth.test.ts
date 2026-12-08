@@ -102,29 +102,39 @@ describe('sign out device cleanup', () => {
     signOut.mockResolvedValue(undefined);
   });
 
-  it('clears every browser storage key and in-memory workbook after Firebase sign-out', async () => {
+  it('clears WealthCrescent-owned browser data but preserves unrelated same-origin storage', async () => {
     localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
     localStorage.setItem('qse-market-favourites:previous-owner', '{"tickers":["ABC"]}');
     localStorage.setItem('wc:statement-reconciliation:qse:previous-owner:broker:old', '{"data":1}');
+    localStorage.setItem('psx-api:/v1/quote', '{"data":1}');
+    localStorage.setItem('another-project-key', 'keep-me');
     sessionStorage.setItem('psx-alerts-shown', '1');
+    sessionStorage.setItem('another-project-session', 'keep-me');
 
     await signOutUser();
 
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(resetAllLocalWorkbooks).toHaveBeenCalledWith({ persistLocal: false });
-    expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).toBeNull();
+    expect(localStorage.getItem('qse-market-favourites:previous-owner')).toBeNull();
+    expect(localStorage.getItem('wc:statement-reconciliation:qse:previous-owner:broker:old')).toBeNull();
+    expect(localStorage.getItem('psx-api:/v1/quote')).toBeNull();
+    expect(localStorage.getItem('another-project-key')).toBe('keep-me');
+    expect(sessionStorage.getItem('psx-alerts-shown')).toBeNull();
+    expect(sessionStorage.getItem('another-project-session')).toBe('keep-me');
   });
 
   it('does not erase local data when Firebase sign-out fails', async () => {
     localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
     sessionStorage.setItem('psx-alerts-shown', '1');
+    localStorage.setItem('another-project-key', 'keep-me');
     signOut.mockRejectedValueOnce(new Error('network failure'));
 
     await expect(signOutUser()).rejects.toThrow('network failure');
 
     expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).not.toBeNull();
     expect(sessionStorage.getItem('psx-alerts-shown')).toBe('1');
+    expect(localStorage.getItem('another-project-key')).toBe('keep-me');
     expect(resetAllLocalWorkbooks).not.toHaveBeenCalled();
   });
 });
