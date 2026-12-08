@@ -12,6 +12,12 @@ const normalize = (value: unknown): SuggestedLinkPreferences => ({
 });
 const path = (owner: string) => 'users/' + owner + '/profile/suggestedLinkPreferences';
 
+/** Clear transient preference state between authenticated sessions and tests. */
+export function clearSuggestedLinkPreferencesCache(owner?: string) {
+  if (owner) cache.delete(owner);
+  else cache.clear();
+}
+
 /** Synchronous view of the current account's in-memory preference while its cloud read is pending. */
 export function readSuggestedLinkPreferences(owner?: string): SuggestedLinkPreferences {
   if (!owner || getCurrentUser()?.uid !== owner) return defaults();
