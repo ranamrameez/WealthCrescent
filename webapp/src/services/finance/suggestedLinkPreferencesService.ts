@@ -1,7 +1,7 @@
 import { get, ref, update } from 'firebase/database';
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
 import { db } from '../../lib/firebase/client';
-import { clearSuggestedLinkPreferencesCache, readCachedSuggestedLinkPreferences, saveCachedSuggestedLinkPreferences } from './suggestedLinkPreferencesCache';
+import { readCachedSuggestedLinkPreferences, saveCachedSuggestedLinkPreferences } from './suggestedLinkPreferencesCache';
 export { clearSuggestedLinkPreferencesCache } from './suggestedLinkPreferencesCache';
 
 export interface SuggestedLinkPreferences { popup: boolean; rejected: string[] }
