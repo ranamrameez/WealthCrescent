@@ -11,3 +11,4 @@ export function rememberTransferSource(to: LinkSideConfig, from: LinkSideConfig)
 export function getLastTransferSource(to: LinkSideConfig): Pick<LinkSideConfig, 'module' | 'ref' | 'currencyCode'> | null {
   return remembered.get(entityKey(to)) ?? null;
 }
+\n/** Drop previous-account form defaults during auth transitions and sign-out. */\nexport function clearRememberedTransferSources(): void {\n  remembered.clear();\n}\n
