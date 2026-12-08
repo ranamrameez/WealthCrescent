@@ -1,5 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
+const cloud = vi.hoisted(() => ({ commit: vi.fn() }));
+vi.mock('../../../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
 import { useWorkbookStore } from '../../../../store/workbookStore';
 import { createEmptyWorkbook } from '../../../../store/defaultWorkbook';
 import { QseDashboardQuickImport } from '../QseDashboardQuickImport';
@@ -11,11 +16,13 @@ vi.mock('../../hooks/useQSEStockData', () => ({ useQSEStockData: () => ({ ticker
 const original = useWorkbookStore.getState().workbook;
 afterEach(() => {
   cleanup();
+  cloud.commit.mockReset();
   useWorkbookStore.getState().setWorkbook(original);
 });
 
 it('reviews from the dashboard, saves selected trades, and restores focus', async () => {
   useWorkbookStore.getState().setWorkbook(createEmptyWorkbook());
+  cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
   render(<QseDashboardQuickImport />);
   const shortcut = screen.getByRole('button', { name: 'Import QSE statement' });
   shortcut.focus();
