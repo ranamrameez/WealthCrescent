@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const cloud = vi.hoisted(() => ({ commit: vi.fn() }));
+vi.mock('../../../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
 import { createEmptyPSXWorkbook } from '../../../../store/defaultPsxWorkbook';
 import { usePSXWorkbookStore } from '../../../../store/psxWorkbookStore';
 import { AhlBrokerImports } from '../AhlBrokerImports';
@@ -8,6 +13,9 @@ import { AhlBrokerImports } from '../AhlBrokerImports';
 vi.mock('../../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'ahl-mapping-fixture' }) }));
 vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => true }));
 
+beforeEach(() => {
+  cloud.commit.mockReset().mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
+});
 afterEach(cleanup);
 
 it('maps renamed execution columns after a title row and imports the selected fill', async () => {
