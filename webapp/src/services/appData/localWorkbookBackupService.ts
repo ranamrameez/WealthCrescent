@@ -84,11 +84,21 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
  * Firebase SDK authentication persistence is intentionally not touched. */
 export async function clearLegacyDeviceStorage(): Promise<void> {
   try {
-    const prefixes = ['WealthCrescent_', 'WealthCrescent.tradeJournal.', 'qse-market-favourites:', 'psx-market-favourites:', 'wc:suggested-links:'];
+    const prefixes = [
+      'WealthCrescent_', 'WealthCrescent.tradeJournal.',
+      'qse-market-favourites:', 'psx-market-favourites:',
+      'wc:suggested-links:', 'wc:statement-reconciliation:', 'psx-api:',
+    ];
+    const exactSessionKeys = new Set(['qse-alerts-shown', 'psx-alerts-shown']);
     for (const key of Object.values(LEGACY_LOCAL_STORAGE_KEYS)) localStorage.removeItem(key);
     for (const key of Object.values(LEGACY_LOCAL_PREFERENCE_KEYS)) localStorage.removeItem(key);
     for (const key of Object.keys(localStorage)) {
       if (prefixes.some(prefix => key.startsWith(prefix))) localStorage.removeItem(key);
+    }
+    // GitHub Pages project sites share an origin. Clear only this app's
+    // namespaced session keys; never erase unrelated projects' session data.
+    for (const key of Object.keys(sessionStorage)) {
+      if (exactSessionKeys.has(key) || prefixes.some(prefix => key.startsWith(prefix))) sessionStorage.removeItem(key);
     }
   } catch {
     throw new Error('Could not clear legacy browser financial data. Allow browser storage access and retry cleanup.');
