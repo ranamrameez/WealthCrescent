@@ -48,6 +48,7 @@ it('reviews from the dashboard, saves selected trades, and restores focus', asyn
 
 it('maps a reordered broker export with no known headings before selective review', async () => {
   useWorkbookStore.getState().setWorkbook(createEmptyWorkbook());
+  cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
   render(<QseDashboardQuickImport />);
   fireEvent.click(screen.getByRole('button', { name: 'Import QSE statement' }));
   const file = new File(['Report for QSE\nCash movement,Security,Event,Booked,Rate,Quantity\n-32,GWC,Buy,2026-11-17,8,4'], 'changed.csv');
