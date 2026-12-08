@@ -38,6 +38,8 @@ import { usePSXWorkbookStore } from '../store/psxWorkbookStore';
 import { useRentalsWorkbookStore } from '../store/rentalsWorkbookStore';
 import { useSubscriptionsWorkbookStore } from '../store/subscriptionsWorkbookStore';
 import { useWorkbookStore } from '../store/workbookStore';
+import { clearRememberedTransferSources } from '../hooks/useLastTransferSource';
+import { clearSuggestedLinkPreferencesCache } from '../services/finance/suggestedLinkPreferencesCache';
 
 /** Clears every account-owned workbook from memory. Auth initialization
  * and UID transitions call this with persistLocal=false: queued device writes
