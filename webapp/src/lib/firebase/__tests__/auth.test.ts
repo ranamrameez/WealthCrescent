@@ -58,7 +58,8 @@ describe('Google redirect sign-in silent-failure detection', () => {
     expect(await completeGoogleSignInRedirect()).toEqual({ signedIn: false, wasPending: false });
 
     await signInWithGoogle();
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBe('1');
+    expect(new URL(window.location.href).searchParams.get('wcGoogleRedirect')).toBe('1');
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('reports wasPending: false on an ordinary page load that never attempted a redirect', async () => {
