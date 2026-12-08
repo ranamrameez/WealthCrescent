@@ -2,7 +2,7 @@ import { fingerprint } from './workbookFingerprint';
 import { workbookSyncEpochFor, workbookSyncPaused, subscribeWorkbookMaintenance } from './workbookMaintenance';
 import type { User } from 'firebase/auth';
 import { onValue, ref, runTransaction } from 'firebase/database';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { StoreApi, UseBoundStore } from 'zustand';
 import { auth, db, firebaseReady } from './client';
 
@@ -57,17 +57,13 @@ export function commitReviewedCloudWorkbook<T>(
   return commit(expected, next, applyLocal as ((workbook: unknown) => void) | undefined);
 }
 
-/** Generic per-module Firebase sync, factored out so every module (QSE,
- * PSX, Cash, ...) shares one implementation instead of N copies of the
- * same pull/push/safety logic.
+/** Generic per-module Firebase sync, factored out so every module shares
+ * one pull/push/safety implementation.
  *
- * SAFETY: this must never write to the cloud based on an *assumption* that
- * it's empty. An earlier version treated a null first snapshot as "no cloud
- * data yet" and auto-uploaded local (possibly empty/default) data over it —
- * that destroyed a real portfolio. Now: if the cloud looks empty, this only
- * reports that fact (`cloudEmpty`) and waits for the user to explicitly
- * confirm via `uploadLocalToCloud()`. Subsequent local edits compare the
- * last loaded or committed snapshot with the server before writing. */
+ * SAFETY: a missing cloud path becomes an empty in-memory baseline. There is
+ * no device-to-cloud initialization/upload path. Financial writes are queued
+ * only after the authenticated UID's cloud snapshot has been resolved, and
+ * every write compares the expected cloud fingerprint in an RTDB transaction. */
 export function useWorkbookCloudSync<TWorkbook>(
   cloudPathSuffix: string,
   useStore: UseBoundStore<StoreApi<MinimalWorkbookStore<TWorkbook>>>,
@@ -75,13 +71,11 @@ export function useWorkbookCloudSync<TWorkbook>(
   createEmpty: () => TWorkbook,
 ) {
   const [status, setStatus] = useState('Not signed in');
-  const [cloudEmpty, setCloudEmpty] = useState(false);
+  const cloudEmpty = false;
   const [workbookOwner, setWorkbookOwner] = useState<string>();
   const [resolvedUid, setResolvedUid] = useState<string>();
-  const upload = useRef<{ uid: string; run: () => Promise<void> } | null>(null);
 
   useEffect(() => {
-    setCloudEmpty(false);
     setWorkbookOwner(undefined);
     setResolvedUid(undefined);
     if (!firebaseReady || !db) {
@@ -110,7 +104,6 @@ export function useWorkbookCloudSync<TWorkbook>(
     const applyRemote = (remote: Snapshot) => {
       baseline = remote === null ? createEmpty() as Snapshot : remote;
       setResolvedUid(user.uid);
-      setCloudEmpty(false);
       if (remote === null) {
         // The active UID has a confirmed empty cloud path. Clear any legacy
         // device workbook first, then use an empty in-memory baseline so the
@@ -180,7 +173,6 @@ export function useWorkbookCloudSync<TWorkbook>(
       latest = committed;
       pending = undefined;
       conflict = false;
-      setCloudEmpty(false);
       setWorkbookOwner(user.uid);
       setResolvedUid(user.uid);
       setStatus('Synced');
@@ -211,14 +203,12 @@ export function useWorkbookCloudSync<TWorkbook>(
         if (!active()) throw new Error('The active account or workbook changed during upload.');
         if (!result.committed) {
           conflict = true;
-          setCloudEmpty(false);
-          setStatus('Cloud conflict — local edits kept. Export local data before reloading.');
+              setStatus('Cloud conflict — local edits kept. Download the device recovery archive before reloading.');
           throw new Error('Cloud data changed before the upload completed.');
         }
         const committed = (result.snapshot?.val() ?? payload) as Snapshot;
         baseline = committed;
-        setCloudEmpty(false);
-        setWorkbookOwner(user.uid);
+          setWorkbookOwner(user.uid);
         setStatus('Synced');
         // Firebase can deliver a newer server value before the transaction
         // promise resolves. A queued edit still belongs to the committed base.
@@ -242,8 +232,7 @@ export function useWorkbookCloudSync<TWorkbook>(
         if (closed || draft.epoch !== workbookSyncEpochFor(cloudPathSuffix)) return;
         if (!conflict) {
           conflict = true;
-          setCloudEmpty(false);
-          setStatus('Cloud write failed — local edits kept. Export local data before reloading.');
+              setStatus('Cloud write failed — local edits kept. Export local data before reloading.');
         }
         console.warn(`Failed to push ${cloudPathSuffix} to cloud`, error);
       }
@@ -307,16 +296,7 @@ export function useWorkbookCloudSync<TWorkbook>(
       } else if (!writing && latest !== undefined) applyRemote(latest);
     });
 
-    const initialize = async () => {
-      if (closed) throw new Error('The active account changed. Reopen the upload.');
-      if (workbookSyncPaused(cloudPathSuffix) || writing) throw new Error('A data operation is in progress.');
-      refreshEpoch();
-      if (baseline !== null || latest !== null || conflict) throw new Error('Cloud storage must be confirmed empty before upload.');
-      clearTimeout(timer);
-      pending = undefined;
-      await persist({ workbook: useStore.getState().workbook, epoch: sessionEpoch }, createEmpty() as Snapshot);
-    };
-    upload.current = { uid: user.uid, run: initialize };
+
 
     return () => {
       closed = true;
@@ -330,10 +310,11 @@ export function useWorkbookCloudSync<TWorkbook>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid, cloudPathSuffix, useStore]);
 
+  // Compatibility adapter for older page props. Device-to-cloud uploads
+  // are intentionally disabled; legacy data is export-only and cloud restores
+  // require the reviewed full-backup flow.
   const uploadLocalToCloud = async () => {
-    if (!user || !upload.current) throw new Error('Not signed in');
-    if (upload.current.uid !== user.uid) throw new Error('The active account changed. Reopen the upload.');
-    await upload.current.run();
+    throw new Error('Device-to-cloud upload is disabled. Use a reviewed cloud backup restore.');
   };
 
   return { status, cloudEmpty, cloudReady: !user || resolvedUid === user.uid, uploadLocalToCloud, workbookOwner: user?.uid === workbookOwner ? workbookOwner : undefined };
