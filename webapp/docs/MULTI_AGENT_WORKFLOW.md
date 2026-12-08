@@ -45,7 +45,7 @@ Use the same claim ID across platform work and cross-link dependencies in PRs. A
 
 ## P0 cross-platform claim
 
-- `cloud-only-persistence`: [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198). Remove app-owned persistent financial/account storage from web and native Android. Cloud data under the authenticated UID is authoritative; clients use in-memory state only; offline financial workflows are read-only. Includes auth/empty-cloud containment, cloud preference migration, retirement of the Android local Cash ledger, safe recovery/export and two-account isolation tests. See [claim scope and inventory](../../docs/claims/cloud-only-persistence.md). Keep PR #197 unrelated and untouched.
+- `cloud-only-persistence`: [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198). The current supported release target is web-only: authenticated UID-scoped Firebase data is authoritative; browser workbooks are memory-only; no app-owned browser persistence writer/hydration path remains; reviewed QSE/PSX imports use RTDB transaction guards; legacy browser data is read-only recovery. Android remains an incomplete preview and extension storage remains separate follow-up work, neither is represented as production-ready. See [claim scope and current status](../../docs/claims/cloud-only-persistence.md). Keep PR #197 unrelated and untouched.
 
 ## Active follow-ups
 
