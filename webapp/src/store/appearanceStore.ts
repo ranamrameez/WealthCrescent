@@ -2,10 +2,9 @@ import { create } from 'zustand';
 import type { Appearance } from '../types/workbook';
 import { normalizeColorTheme } from '../themes/catalog';
 
-import { appearanceChoices, configuredAppDefaults } from '../config/appDefaults';
+import { configuredAppDefaults } from '../config/appDefaults';
 
 export const DEFAULT_APPEARANCE: Appearance = { ...configuredAppDefaults.appearance };
-const DATE_FORMATS = new Set(appearanceChoices.dateFormat);
 
 
 interface AppearanceState {
