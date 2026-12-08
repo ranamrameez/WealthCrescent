@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
-const appRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+const appRoot = process.cwd();
 const sourceRoots = [resolve(appRoot, 'src'), resolve(appRoot, 'public')];
 
 function sourceFiles(directory: string): string[] {
