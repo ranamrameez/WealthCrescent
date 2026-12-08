@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../lib/financeSerial';
-import { deriveCashEntryFields, hydrateCashWorkbook, normalizeCashWorkbook } from '../lib/persistence/cashWorkbookHydration';
+import { deriveCashEntryFields, normalizeCashWorkbook } from '../lib/persistence/cashWorkbookHydration';
 import { createEmptyCashWorkbook } from './defaultCashWorkbook';
 import type { CashEntry, CashSettings, CashWorkbook } from '../types/cashWorkbook';
 
