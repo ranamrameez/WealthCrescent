@@ -237,6 +237,7 @@ it('reviews ledger mismatches, imports new cash events, and keeps precise matche
   fireEvent.click(within(review.getByRole('region', { name: /MARK 2026-11-01 SELL/ })).getByRole('checkbox'));
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (3)' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const after = useWorkbookStore.getState().workbook;
   expect(after.transactions.find(row => row.id === 'sale')?.price).toBe(1.835);
   expect(after.adjustments).toMatchObject([{ id: 'reward', amount: 0.34 }, { amount: 0 }]);
@@ -308,6 +309,7 @@ it('inserts a selected same-day addition before its existing statement anchor wi
   const dialog = within(await confirmColumnsAndReview());
   fireEvent.click(dialog.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Import selected records (1)' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const result = useWorkbookStore.getState().workbook;
   expect(result.transactions).toHaveLength(2);
   expect(result.transactions.find(row => row.action === 'BUY')?.accountingOrder).toBe(1);
