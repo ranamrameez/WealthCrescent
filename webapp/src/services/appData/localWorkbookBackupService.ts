@@ -72,11 +72,38 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
     catch { legacyLocalPreferences[name] = raw; }
   }
 
+  // Preserve old dynamic preference/review keys that predate the registry.
+  // They are included only in this explicit recovery archive and are never
+  // hydrated into the current account or uploaded automatically.
+  const workbookKeys = new Set(Object.values(LEGACY_LOCAL_STORAGE_KEYS));
+  const preferenceKeys = new Set(Object.values(LEGACY_LOCAL_PREFERENCE_KEYS));
+  const legacyDynamicPrefixes = [
+    'WealthCrescent_', 'qse-market-favourites:', 'psx-market-favourites:',
+    'wc:suggested-links:', 'wc:statement-reconciliation:',
+  ];
+  const additionalLegacyKeys: Record<string, unknown> = {};
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (workbookKeys.has(key as never) || preferenceKeys.has(key as never) ||
+          key.startsWith(tradeJournalPrefix) ||
+          key === 'WealthCrescent_email_for_link' ||
+          key === 'WealthCrescent_google_redirect_pending' ||
+          !legacyDynamicPrefixes.some(prefix => key.startsWith(prefix))) continue;
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      try { additionalLegacyKeys[key] = JSON.parse(raw); }
+      catch { additionalLegacyKeys[key] = raw; }
+    }
+  } catch {
+    throw new Error('Could not read legacy dynamic device preferences. Allow browser storage access and retry the recovery export.');
+  }
+  if (Object.keys(additionalLegacyKeys).length) legacyLocalPreferences.additionalKeys = additionalLegacyKeys;
+
   return JSON.parse(JSON.stringify({
     ...workbooks,
     _legacyLocalStorage: legacyLocalStorage,
     _legacyLocalPreferences: legacyLocalPreferences,
-    _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true, includesLegacyDevicePreferences: true },
+    _backup: { version: 2, scope: 'local-workbooks', createdAt: new Date().toISOString(), includesLegacyDeviceSnapshots: true, includesLegacyDevicePreferences: true, includesDynamicDevicePreferences: true },
   }));
 }
 
