@@ -1,45 +1,50 @@
-## 2026-12-07 — P0 cloud-only persistence claim
+# 2026-12-08 — Web-only cloud-only persistence release checkpoint
 
-## User, client and release-safety boundary — 2026-12-07
+## User and release boundary
 
-- **User scope:** I am the sole user of WealthCrescent unless I explicitly state otherwise. Do not assume a public launch, external customers or multiple real-world users. Still preserve strict Firebase UID/account isolation because my own accounts and devices must never contaminate one another.
-- **Live data:** Firebase contains live, important financial data. Treat every cloud read, write, migration, import, restore, reset, account switch and sign-out as a high-impact financial-data operation. Never use real financial records as test fixtures.
-- **Release gate:** WealthCrescent is a financial app. I cannot launch it while known bugs, unverified data-integrity paths or required acceptance checks remain. Do not recommend or perform a launch/rollout until the relevant workflows are fully verified, regression tests and exact-head CI pass, and there is no unresolved risk to anyone's data. If a behavior is uncertain, fail closed and keep it out of release.
-- **Current client reality:** I currently use WealthCrescent on the **web only**. The mobile/native app is not currently a usable, validated counterpart; treat it as an incomplete preview/illusion, not a production-ready app or evidence of cross-platform parity. Do not claim mobile readiness until real device workflows and data safety are independently verified and I explicitly approve that status.
-- **Change discipline:** Prefer synthetic fixtures and read-only browser/device checks. Preserve live Firebase records, existing account/broker boundaries and recent changes. Never perform destructive or live-data experiments without explicit authorization and a verified recovery path.
+- The user is the sole user unless explicitly stated otherwise. Do not assume public launch or external customers.
+- Firebase contains live, important financial data. Use synthetic fixtures; do not experiment destructively with production records or Firebase rules.
+- WealthCrescent is a financial app and must not launch with known bugs, unverified data-integrity paths or unresolved release checks.
+- The user currently uses the **web app only**. Native Android is an incomplete preview/illusion, not a supported financial client. Do not claim mobile parity or readiness. Android preview publishing must not occur automatically.
+- Preserve Firebase UID/account isolation, recent broker-profile changes and PR #197. Never push directly to `main`.
 
-User priority: remove app-owned persistent local storage across web and native Android because stale device data can pollute accounts and real financial records. [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198), branch `work/cloud-only-persistence`, claims this cross-platform work. Scope and phased acceptance: [cloud-only persistence claim](../docs/claims/cloud-only-persistence.md).
+## Active claim
 
-Current main baseline: `431665f184575e2092a6ea52942dbdd7450082ce`. Existing open PR #197 (UBL Bank PDF import) is unrelated and must remain untouched.
+[PR #198 — cloud-only persistence](https://github.com/ranamrameez/WealthCrescent/pull/198), branch `work/cloud-only-persistence`. Current main baseline at branch creation: `431665f184575e2092a6ea52942dbdd7450082ce`.
 
-Confirmed source findings:
-- Eleven web store/factory files use `scheduleLocalStorageWrite`; workbook factories hydrate data from localStorage. Other app-owned local keys include appearance, currencies/onboarding, FX, last-used form values, favourites, dismissal state and UI preferences.
-- An IndexedDB repository exists (`wealthcrescent-finance`) and the old migration plan proposed IndexedDB as durable local storage. The new cloud-only decision supersedes that plan; do not migrate app financial data into IndexedDB.
-- `useAuthState.ts` skips reset on the first auth callback and resets only after a previously known non-null UID changes.
-- `App.tsx` renders the app shell without gating pages on `authResolved`.
-- `useWorkbookCloudSync.ts` leaves a local workbook intact when the remote snapshot is null. Since null is a defined baseline, a subsequent local edit can be queued for upload to that account. This is the first containment target.
-- Firebase profile preferences are cloud-synced, but the Zustand stores still hydrate/persist locally and the initial cloud-missing path can seed cloud from local preference values.
-- Android preview Cash is persisted in SharedPreferences (`local_cash_ledger`). Signed-in Cash/Bank paths are separately UID-scoped RTDB workflows.
+## Web implementation now in the branch
 
-Implemented on `work/cloud-only-persistence` / PR #198 (latest source changes before this handoff update: web sign-out cleanup and Account confirmation; Android sign-out guard; docs updated):
-- Web sign-out runs Firebase sign-out first, resets in-memory workbook stores without scheduling local writes, clears the complete origin localStorage/sessionStorage, and deletes the legacy IndexedDB database `wealthcrescent-finance`. It reports incomplete cleanup if a storage API fails or the database is blocked.
-- Account page confirms that sign-out clears device data while Firebase cloud records remain intact, and tells the user to export device-only recovery data first.
-- Native Android sign-out refuses to proceed while legacy device-only Cash rows remain. The owner must export the JSON recovery archive and explicitly clear the preference file first; sign-out deletes the file again as a final check.
-- Native Cash remains read-only and is not part of the cloud restore flow. Recovery archive import/migration is not implemented.
-- Focused web tests cover sign-out cleanup and failure safety. Exact-head CI is pending; do not claim the full suite/build has passed until Actions completes.
+- Normal web application code no longer writes or hydrates financial/account state through app-owned localStorage, sessionStorage or IndexedDB. Workbook factories/stores use transient memory only; the authenticated UID's Firebase RTDB paths are the persistent source of truth.
+- Auth resolution and every UID transition reset account-owned in-memory state before account pages are exposed. A confirmed missing cloud path becomes an empty in-memory workbook; cloud read failures remain fail-closed and do not trigger local upload.
+- Account preferences that must survive reload are cloud-backed under the active UID. FX and other account-scoped caches reset on identity changes. The remembered transfer-source and suggested-link preference caches are cleared during resets.
+- QSE/PSX reviewed import paths use RTDB transaction/fingerprint guards. If the cloud workbook changes after review, the import is rejected and must be reviewed again.
+- Full cloud backup has a distinct export operation/progress message; the Import button no longer displays Importing during export.
+- Explicit **device recovery export** is read-only. It captures registered legacy workbooks/preferences and known dynamic legacy browser keys for owner review; it is not a cloud backup and is not automatically uploaded/restored.
+- Web sign-out runs Firebase Auth sign-out first, resets account-owned memory/caches, removes only WealthCrescent-owned browser keys/prefixes and deletes the legacy `wealthcrescent-finance` database. It preserves unrelated localStorage/sessionStorage keys on the shared GitHub Pages origin. Firebase SDK-managed auth persistence is handled by Firebase.
+- A static regression test blocks new app-owned browser persistence writers/hydration paths. Tests also cover same-origin storage preservation, dynamic legacy recovery keys and auth-reset cache cleanup.
 
-Remaining P0 actions:
-1. Remove web workbook localStorage hydration and `scheduleLocalStorageWrite` writers; replace QSE/PSX import-review local snapshot guards with RTDB revision/transaction guards before deleting those snapshots.
-2. Remove all remaining app-owned browser persistence: preferences, favourites, FX/PSX caches, statement reconciliation/review snapshots, last-used form values, module/sidebar state and dynamic per-user keys. Keep only transient memory and Firebase SDK-managed auth/session persistence.
-3. Finish cloud-only account preference loading/saving with no local fallback on missing cloud values.
-4. Remove or migrate the Chrome extension's local audit/status/preferences and assess its Firebase credential persistence separately.
-5. Complete Android account-switch/sign-out/device acceptance and remove the native recovery-only SharedPreferences feature after owner-reviewed recovery.
-6. Run full web tests, both TypeScript checks, production build, Android unit tests and both APK builds on the exact final PR head. Preserve PR #197 and all recent broker/account-isolation changes.
+## Native and extension boundary
 
-Web sign-out now intentionally purges local browser recovery keys after explicit confirmation; users must export any device-only records before signing out. Native Android blocks sign-out until the legacy Cash copy is exported and cleared. Firebase SDK-managed authentication/session persistence remains a separate platform exception.
+- Android native preview is not part of the current supported release. Legacy Cash is read-only/recoverable; sign-out requires export and explicit clearing. Full native account/device acceptance is still outstanding.
+- The Chrome extension still has separate `chrome.storage.local`/IndexedDB state and is not part of the current web-only release. Track it separately; do not claim cross-platform cloud-only completion.
+- The Android APK workflow may build/test on PRs, but automatic publication on merge is disabled. Preview publishing requires manual workflow dispatch.
 
-Repository workflow: use the existing claimed branch and draft PR; small commits; update web/Android registers, migration plan and handoff; never push directly to main. Preserve all current financial logic, broker isolation, import/restore behavior and recent changes.
- 
+## Exact-head verification and release gates
+
+- Earlier CI exposed stale tests around cloud-guarded statement imports, asynchronous review dialogs, redirect markers and export wording; those were corrected on the branch. Do not rely on earlier run results after a new commit.
+- Run and verify on the final exact PR head: full web test suite, both TypeScript projects, production build, docs-link check and required Android build/unit tests.
+- Complete a read-only signed-out browser smoke test. Do not sign in with or mutate live Firebase records during acceptance.
+- After merge, verify the GitHub Pages deployment from `main` and check the deployed web app. Do not announce success until deployment completes and the site serves the new build.
+- No Firebase production rules or live cloud records have been changed by this work.
+
+## Immediate next actions
+
+1. Poll Actions for the latest branch head and inspect every failure log.
+2. Fix failures in small commits; update this handoff, claim, delivery status and user-facing docs.
+3. Re-run checks on the final exact head. Confirm the PR base is still current and no unrelated PR changes are included.
+4. Mark PR #198 ready and merge only after all required gates pass.
+5. Verify the Pages deployment and perform a read-only smoke check. Keep Android preview publication manual-only.
+
 ## 2026-11-22 — PR #51 merged and follow-up ownership
 
 [PR #51](https://github.com/ranamrameez/WealthCrescent/pull/51) is on `main` as `6dda934`. [Actions 569](https://github.com/ranamrameez/WealthCrescent/actions/runs/44551173630) passed before merge. Desktop/mobile and emulator acceptance remain open. Scheduled payments remain inactive.
