@@ -232,7 +232,7 @@ export function useWorkbookCloudSync<TWorkbook>(
         if (closed || draft.epoch !== workbookSyncEpochFor(cloudPathSuffix)) return;
         if (!conflict) {
           conflict = true;
-              setStatus('Cloud write failed — local edits kept. Export local data before reloading.');
+              setStatus('Cloud write failed — local edits kept. Download the device recovery archive before reloading.');
         }
         console.warn(`Failed to push ${cloudPathSuffix} to cloud`, error);
       }
@@ -281,14 +281,14 @@ export function useWorkbookCloudSync<TWorkbook>(
         baseline = latest;
         if (draft?.editedDuring && !event.discardLocalChanges) {
           conflict = true;
-          setStatus('Cloud restore saved — newer local edits kept. Export local data before reloading.');
+          setStatus('Cloud restore saved — newer local edits kept. Download the device recovery archive before reloading.');
         } else applyRemote(latest);
         return;
       }
       if (draft?.dirty || draft?.editedDuring) {
         if (fingerprint(latest) !== fingerprint(draft.baseline)) {
           conflict = true;
-          setStatus('Cloud conflict — local edits kept. Export local data before reloading.');
+          setStatus('Cloud conflict — local edits kept. Download the device recovery archive before reloading.');
         } else if (baseline !== undefined) {
           pending = { workbook: useStore.getState().workbook, epoch: sessionEpoch };
           schedule();
@@ -300,7 +300,6 @@ export function useWorkbookCloudSync<TWorkbook>(
 
     return () => {
       closed = true;
-      upload.current = null;
       clearTimeout(timer);
       unsubscribeStore();
       unsubscribeMaintenance();
