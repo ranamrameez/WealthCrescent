@@ -10,6 +10,8 @@
 
 ## P0 — cloud-only persistence (shared claim, PR #198)
 
+**Current release boundary:** the user currently uses the web app only. Native Android is an incomplete development preview, not a supported financial client. This register tracks future native work; a successful CI build is not evidence of mobile readiness. Preview publishing is manual-only and requires explicit approval.
+
 Cross-platform claim: [cloud-only-persistence](../docs/claims/cloud-only-persistence.md) · [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198).
 
 Retire the app-owned persistent offline Cash ledger in SharedPreferences and prevent device-local financial records in preview or signed-in builds. Signed-in Cash and Bank must use authenticated UID-scoped cloud repositories; offline financial state is read-only. Clear in-memory account state and listeners on auth transitions. Do not delete existing device records until a verified export and explicit owner-reviewed migration is complete. Firebase SDK-managed auth persistence is separate from app financial storage.
