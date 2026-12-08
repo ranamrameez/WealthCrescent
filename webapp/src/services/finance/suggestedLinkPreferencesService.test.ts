@@ -8,9 +8,10 @@ vi.mock('firebase/database', () => ({
   update: cloud.update,
   ref: (_db: unknown, path: string) => path,
 }));
-import { loadSuggestedLinkPreferences, readSuggestedLinkPreferences, saveSuggestedLinkPreferences } from './suggestedLinkPreferencesService';
+import { clearSuggestedLinkPreferencesCache, loadSuggestedLinkPreferences, readSuggestedLinkPreferences, saveSuggestedLinkPreferences } from './suggestedLinkPreferencesService';
 
 afterEach(() => {
+  clearSuggestedLinkPreferencesCache();
   vi.restoreAllMocks();
   auth.uid = 'fixture';
   cloud.get.mockReset();
