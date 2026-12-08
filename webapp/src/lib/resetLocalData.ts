@@ -60,6 +60,8 @@ function resetStoreInMemory<T>(store: unknown, workbook: T, opts: { skipPersist:
 }
 
 export function resetAllLocalWorkbooks(options: { persistLocal?: boolean } = {}) {
+  clearRememberedTransferSources();
+  clearSuggestedLinkPreferencesCache();
   const persistLocal = options.persistLocal !== false;
   const opts = { skipPersist: !persistLocal };
   resetStoreInMemory(useWorkbookStore, createEmptyWorkbook(), opts);
