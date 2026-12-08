@@ -75,8 +75,8 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
   // Preserve old dynamic preference/review keys that predate the registry.
   // They are included only in this explicit recovery archive and are never
   // hydrated into the current account or uploaded automatically.
-  const workbookKeys = new Set(Object.values(LEGACY_LOCAL_STORAGE_KEYS));
-  const preferenceKeys = new Set(Object.values(LEGACY_LOCAL_PREFERENCE_KEYS));
+  const workbookKeys = new Set<string>(Object.values(LEGACY_LOCAL_STORAGE_KEYS));
+  const preferenceKeys = new Set<string>(Object.values(LEGACY_LOCAL_PREFERENCE_KEYS));
   const legacyDynamicPrefixes = [
     'WealthCrescent_', 'qse-market-favourites:', 'psx-market-favourites:',
     'wc:suggested-links:', 'wc:statement-reconciliation:',
@@ -84,7 +84,7 @@ export function exportLocalWorkbookBackup(): Record<string, unknown> {
   const additionalLegacyKeys: Record<string, unknown> = {};
   try {
     for (const key of Object.keys(localStorage)) {
-      if (workbookKeys.has(key as never) || preferenceKeys.has(key as never) ||
+      if (workbookKeys.has(key) || preferenceKeys.has(key) ||
           key.startsWith(tradeJournalPrefix) ||
           key === 'WealthCrescent_email_for_link' ||
           key === 'WealthCrescent_google_redirect_pending' ||
