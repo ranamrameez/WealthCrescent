@@ -12,13 +12,13 @@ describe('useLastCurrency', () => {
     expect(result.current[0]).toBe('USD');
   });
 
-  it('remembers a picked currency across a fresh hook instance (simulating remounting the form)', () => {
+  it('does not persist a picked currency across a fresh hook instance', () => {
     const { result: first } = renderHook(() => useLastCurrency('cash', 'USD'));
     act(() => first.current[1]('PKR'));
     expect(first.current[0]).toBe('PKR');
 
     const { result: second } = renderHook(() => useLastCurrency('cash', 'USD'));
-    expect(second.current[0]).toBe('PKR');
+    expect(second.current[0]).toBe('USD');
   });
 
   it('keeps different keys independent', () => {

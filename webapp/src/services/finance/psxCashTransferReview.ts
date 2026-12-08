@@ -1,10 +1,10 @@
-import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
 import { nextSeq } from '../../lib/seq';
 import type { CashTransferSource } from '../../lib/psxCashStatement';
 import { useBankWorkbookStore } from '../../store/bankWorkbookStore';
 import { useInterEntityTransfersStore } from '../../store/interEntityTransfersStore';
-import { PSX_WORKBOOK_STORAGE_KEY, usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { commitReviewedCloudWorkbook } from '../../lib/firebase/useWorkbookCloudSync';
 import type { BankWorkbook } from '../../types/bankWorkbook';
 import type { InterEntityTransfer } from '../../types/interEntityTransfer';
 import type { Transfer } from '../../types/workbook';
@@ -121,24 +121,18 @@ export function previewPsxCashTransfers(statement?: CashTransferSource[]) {
     ...matchCashTransfers(sources, transfers, linkedIds), sources, linkedIds, statement: !!statement,
     owner, brokerId: activeBrokerId, brokerName: broker.name, currency: settings.currency,
     ledgerSnapshot: JSON.stringify(transfers),
-    persistedSnapshot: localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY),
+    workbookSnapshot: JSON.stringify(workbook),
   };
 }
 
 export function preparePsxCashTransferReview(statement?: CashTransferSource[]) {
-  flushLocalStorageWrites();
-  const preview = previewPsxCashTransfers(statement);
-  if (preview.persistedSnapshot !== null &&
-    preview.persistedSnapshot !== JSON.stringify(usePSXWorkbookStore.getState().workbook)) {
-    throw new Error('The saved ledger differs from this tab. Reload and open the review again.');
-  }
-  return preview;
+  return previewPsxCashTransfers(statement);
 }
 
 export type PsxCashPreview = ReturnType<typeof previewPsxCashTransfers>;
 export type CashChoice = { action: 'add' } | { action: 'keep' | 'replace'; id: string };
 
-export function applyPsxCashTransfers(preview: PsxCashPreview, choices: ReadonlyMap<string, CashChoice>) {
+export async function applyPsxCashTransfers(preview: PsxCashPreview, choices: ReadonlyMap<string, CashChoice>) {
   const fresh = previewPsxCashTransfers(preview.statement ? preview.sources : undefined);
   if (fresh.owner !== preview.owner || fresh.brokerId !== preview.brokerId || fresh.currency !== preview.currency ||
     fresh.ledgerSnapshot !== preview.ledgerSnapshot || JSON.stringify(fresh.sources) !== JSON.stringify(preview.sources)) {
@@ -182,6 +176,8 @@ export function applyPsxCashTransfers(preview: PsxCashPreview, choices: Readonly
     });
   }
   if (!applied || applied !== choices.size) throw new Error('Select at least one available record.');
-  store.setWorkbook({ ...workbook, transfers: [...workbook.transfers.map(row => updates.get(row.id) ?? row), ...additions] }, { expectedPersistedSnapshot: preview.persistedSnapshot });
+  const nextWorkbook = { ...workbook, transfers: [...workbook.transfers.map(row => updates.get(row.id) ?? row), ...additions] };
+  await commitReviewedCloudWorkbook(preview.owner, 'psx', JSON.parse(preview.workbookSnapshot), nextWorkbook,
+    saved => store.setWorkbook(saved as typeof workbook, { skipPersist: true, replaceActivePortfolio: true }));
   return { added: additions.length, reconciled: updates.size };
 }

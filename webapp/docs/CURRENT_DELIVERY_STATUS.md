@@ -1,6 +1,26 @@
 # Current delivery status
 
-[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../../docs/APP_LINKS.md)
+## User, client and release-safety boundary — 2026-12-07
+
+- **User scope:** I am the sole user of WealthCrescent unless I explicitly state otherwise. Do not assume a public launch, external customers or multiple real-world users. Still preserve strict Firebase UID/account isolation because my own accounts and devices must never contaminate one another.
+- **Live data:** Firebase contains live, important financial data. Treat every cloud read, write, migration, import, restore, reset, account switch and sign-out as a high-impact financial-data operation. Never use real financial records as test fixtures.
+- **Release gate:** WealthCrescent is a financial app. I cannot launch it while known bugs, unverified data-integrity paths or required acceptance checks remain. Do not recommend or perform a launch/rollout until the relevant workflows are fully verified, regression tests and exact-head CI pass, and there is no unresolved risk to anyone's data. If a behavior is uncertain, fail closed and keep it out of release.
+- **Current client reality:** I currently use WealthCrescent on the **web only**. The mobile/native app is not currently a usable, validated counterpart; treat it as an incomplete preview/illusion, not a production-ready app or evidence of cross-platform parity. Do not claim mobile readiness until real device workflows and data safety are independently verified and I explicitly approve that status.
+- **Change discipline:** Prefer synthetic fixtures and read-only browser/device checks. Preserve live Firebase records, existing account/broker boundaries and recent changes. Never perform destructive or live-data experiments without explicit authorization and a verified recovery path.
+
+## P0 — cloud-only web persistence (PR #198)
+
+[Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198) delivers the web-only cloud-persistence release slice. The supported live client is the web app; Android remains an incomplete development preview and is not part of this release.
+
+**Verified in source on the current branch:** normal web application code no longer writes or hydrates account/financial data through app-owned localStorage, sessionStorage or IndexedDB. Workbook state is memory-only and loads from authenticated UID-scoped Firebase RTDB paths. Missing cloud paths initialize empty; auth resolution and UID transitions reset in-memory account state before pages are exposed; failed cloud reads remain fail-closed. Account preferences that must persist are cloud-backed. QSE/PSX reviewed statement imports use cloud revision/fingerprint transactions rather than local persisted snapshot guards.
+
+**Recovery and sign-out:** explicit device recovery export reads legacy browser snapshots/preferences, including known dynamic legacy keys, but does not restore or upload them automatically. Web sign-out first signs out of Firebase, resets all account-owned in-memory stores/caches, removes only WealthCrescent-owned storage keys/prefixes, and deletes the legacy `wealthcrescent-finance` database. It preserves unrelated storage on the shared `ranamrameez.github.io` origin. Firebase SDK-managed auth persistence is handled by Firebase.
+
+**Release boundaries:** the native Android client is an incomplete preview, not production-ready or a supported financial client. Native legacy Cash remains recovery-only; extension storage also remains separate follow-up work. Neither is represented as ready. Android preview publishing is now manual-only and must not run automatically on merge.
+
+**Validation:** exact-head web tests/build/type-check, documentation-link checks and required Android build checks are being run. No Firebase production rules or live financial records were modified. Do not merge until the final exact head is green and a read-only web smoke test has been completed.
+
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Publishing and version details](../../docs/APP_LINKS.md)
 
 ## Main baseline — 2026-11-22
 

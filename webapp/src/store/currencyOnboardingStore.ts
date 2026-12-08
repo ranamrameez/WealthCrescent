@@ -1,7 +1,5 @@
 import { create } from 'zustand';
 
-const STORAGE_KEY = 'WealthCrescent_currency_onboarding_seen_v1';
-
 interface CurrencyOnboardingState {
   seen: boolean;
   dismiss: () => void;
@@ -15,17 +13,10 @@ interface CurrencyOnboardingState {
   reset: () => void;
 }
 
-function loadSeen(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
 
 /** User-requested (2026-09-09): "We should ask user about his currencies on
  * signup. then can still customize in settings anytime." Same "global,
- * browser-local, own localStorage key" shape as `termsStore` (not a
+ * transient in-memory" shape as `termsStore` (not a
  * financial preference, so it doesn't sync to Firebase and isn't
  * per-account) — tracks only whether the one-time currency-picker prompt
  * has been shown, never the picked currencies themselves (that's
@@ -35,21 +26,11 @@ function loadSeen(): boolean {
  * fine — `enabledCurrenciesStore`'s own `null` default ("not configured,
  * show all") already covers that case safely. */
 export const useCurrencyOnboardingStore = create<CurrencyOnboardingState>((set) => ({
-  seen: loadSeen(),
+  seen: false,
   dismiss: () => {
-    try {
-      localStorage.setItem(STORAGE_KEY, 'true');
-    } catch (e) {
-      console.warn('Failed to persist currency-onboarding dismissal', e);
-    }
     set({ seen: true });
   },
   reset: () => {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {
-      console.warn('Failed to clear currency-onboarding dismissal', e);
-    }
     set({ seen: false });
   },
 }));

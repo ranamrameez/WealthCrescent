@@ -1,15 +1,12 @@
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../lib/financeSerial';
-import { deriveCashEntryFields, hydrateCashWorkbook, normalizeCashWorkbook } from '../lib/persistence/cashWorkbookHydration';
+import { deriveCashEntryFields, normalizeCashWorkbook } from '../lib/persistence/cashWorkbookHydration';
 import { createEmptyCashWorkbook } from './defaultCashWorkbook';
 import type { CashEntry, CashSettings, CashWorkbook } from '../types/cashWorkbook';
 
-const STORAGE_KEY = 'WealthCrescent_cash_workbook_v1';
-
 interface CashStoreState {
   workbook: CashWorkbook;
-  setWorkbook: (wb: CashWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: CashWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addEntry: (entry: CashEntry) => void;
   addEntries: (entries: CashEntry[]) => void;
   updateEntry: (id: string, patch: Partial<CashEntry>) => void;
@@ -17,36 +14,19 @@ interface CashStoreState {
   updateSettings: (patch: Partial<CashSettings>) => void;
 }
 
-function loadFromLocalStorage(): CashWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return hydrateCashWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyCashWorkbook();
-}
-
-function persist(workbook: CashWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 export const useCashWorkbookStore = create<CashStoreState>((set, get) => {
   const mutate = (updater: (wb: CashWorkbook) => CashWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: normalizeCashWorkbook(createEmptyCashWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = normalizeCashWorkbook(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     // Scoped by currency (Cash's own natural "entity" — matches the

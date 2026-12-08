@@ -43,6 +43,10 @@ Use the same claim ID across platform work and cross-link dependencies in PRs. A
 | `ux-acceptance` | Page templates, shared controls, charts, themes, densities and keyboard/mobile checks | Claim one module or one shared control at a time. Include responsive transfer groups and fullscreen controls as applicable. Use fixture data, record browser evidence and merge each fixes PR independently. |
 | `trading-acceptance` | AHL broker-export and desktop/mobile verification for merged trading tools | Verify reviewed order and cash imports, Trade Journal and PSX Profiler with authorized local fixtures. Keep private statements and values out of PRs. Merge focused fixes independently. |
 
+## P0 cross-platform claim
+
+- `cloud-only-persistence`: [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198). The current supported release target is web-only: authenticated UID-scoped Firebase data is authoritative; browser workbooks are memory-only; no app-owned browser persistence writer/hydration path remains; reviewed QSE/PSX imports use RTDB transaction guards; legacy browser data is read-only recovery. Android remains an incomplete preview and extension storage remains separate follow-up work, neither is represented as production-ready. See [claim scope and current status](../../docs/claims/cloud-only-persistence.md). Keep PR #197 unrelated and untouched.
+
 ## Active follow-ups
 
 - Check open PRs for current claims. The dashboard movement slices below are merged.

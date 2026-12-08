@@ -37,8 +37,6 @@ const PSX_NAV_ITEMS = [
   { num: '11', label: 'PSX Profiler', to: '/psx/profiler' },
 ];
 
-const PAGES_OPEN_KEY = 'WealthCrescent_stock_pages_open_v1';
-
 /** User-reported (2026-08-27, two independent complaints converging on the
  * same element — "subnav dumped in main nav" and "side nav poorly
  * arranged"): unlike every other module (which keeps its own Settings/
@@ -47,7 +45,7 @@ const PAGES_OPEN_KEY = 'WealthCrescent_stock_pages_open_v1';
  * structural outlier. Asked the user how to fix it (collapse vs. just a
  * visual separator vs. leave it) — chose collapse-by-default. Collapsed on
  * first visit; once expanded it stays expanded (persisted, same
- * localStorage-remembered pattern as the whole-sidebar collapse in
+ * in-memory pattern as the whole-sidebar collapse in
  * AppShell.tsx) so a user who's shown they want to navigate between
  * Dashboard/Portfolio/etc. isn't forced to re-expand on every reload.
  *
@@ -60,24 +58,8 @@ const PAGES_OPEN_KEY = 'WealthCrescent_stock_pages_open_v1';
  * the same list, not a separate bordered block below it — see that
  * component's own doc comment for the DOM-shape reasoning. */
 function usePagesOpen() {
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(PAGES_OPEN_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const toggle = () =>
-    setOpen((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem(PAGES_OPEN_KEY, String(next));
-      } catch {
-        /* ignore — a failed persist just means it doesn't survive a reload */
-      }
-      return next;
-    });
-  return { open, toggle };
+  const [open, setOpen] = useState(false);
+  return { open, toggle: () => setOpen(value => !value) };
 }
 
 /** Stocks → QSE/PSX switcher. Which exchange is "current" is derived from

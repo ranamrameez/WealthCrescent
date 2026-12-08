@@ -1,7 +1,7 @@
 /** Rentals' "what if" / projected-income planner — same pattern as
  * `types/plannedCash.ts`/`types/plannedBank.ts` (a plan stays around after
  * being marked done, flagged `executed`, independent of the real
- * `RentalEntry` it created). Own store/localStorage key/Firebase path, no
+ * `RentalEntry` it created). Own cloud-synced store/Firebase path, no
  * migration risk to real Rentals data. See README item 38 / MODULES_PLAN.md
  * for the "auto-plan from lease info" feature this backs. */
 export interface PlannedRentalEntry {

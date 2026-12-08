@@ -21,6 +21,7 @@ export function AppDataPage() {
   const { user } = useAuthState();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<'export' | 'import' | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
@@ -34,24 +35,26 @@ export function AppDataPage() {
     URL.revokeObjectURL(url);
   };
   const exportLocal = () => {
-    downloadBackup(exportLocalWorkbookBackup(), 'local-workbooks');
-    toast('Local workbooks downloaded. Payment execution history is included only in a full cloud backup.');
+    downloadBackup(exportLocalWorkbookBackup(), 'device-recovery');
+    toast('Device recovery export downloaded. Review legacy browser snapshots before any migration; payment execution history is included only in a full cloud backup.');
   };
   const exportAll = async () => {
     if (busy || deleting) return;
     setBusy(true);
+    setOperation('export');
     try {
       if (!(await ensureSignedIn('Sign in to export your full cloud backup.'))) return;
       const current = getCurrentUser();
       if (!current) throw new Error('Sign in again to export your backup.');
       downloadBackup(await exportFullCloudBackup(current.uid), 'full-backup');
-      toast('Full cloud backup downloaded, including payment execution history.');
+      toast('Full cloud backup downloaded, including payment history, Trade Journal and statement recovery backups.');
     } catch (error) { toast(error instanceof Error ? error.message : 'Could not export the cloud backup.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setOperation(null); }
   };
   const importAll = async (file: File) => {
     if (busy || deleting) return;
     setBusy(true);
+    setOperation('import');
     try {
       let parsed: unknown;
       try { parsed = JSON.parse(await file.text()); }
@@ -60,22 +63,23 @@ export function AppDataPage() {
       const current = getCurrentUser();
       if (!current) throw new Error('Sign in again to review this backup.');
       const preview = await reviewFullBackup(current.uid, parsed);
-      const details = preview.modules.map(key => moduleLabels[key]).join(', ');
+      const details = [...preview.modules.map(key => moduleLabels[key]), ...(preview.includesAuxiliaryData ? ['Trade Journal and statement recovery backups'] : [])].join(', ');
       const history = preview.includesPaymentHistory ? ` Payment execution history (${preview.executionCount} records) is restored with the workbooks.` : '';
+      const restoreCount = preview.modules.length + (preview.includesAuxiliaryData ? 1 : 0);
       if (!(await confirmDialog(
-        `Signed-in account: ${current.email ?? current.uid}. This replaces cloud and device data for: ${details}.${history} The selected workbooks will refresh after the restore. Export a backup first; this cannot be undone here.`,
-        `Restore ${preview.modules.length} module${preview.modules.length > 1 ? 's' : ''}?`,
+        `Signed-in account: ${current.email ?? current.uid}. This replaces cloud data for: ${details}.${history} The selected workbooks will refresh after the restore. Download both the full cloud backup and the Local recovery export first if you need legacy device-only data; this permanently clears those old browser copies too.`,
+        `Restore ${restoreCount} data group${restoreCount > 1 ? 's' : ''}?`,
       ))) return;
       await restoreReviewedFullBackup(preview);
       toast('Backup restored. Selected workbooks are syncing.');
     } catch (error) { toast(error instanceof Error ? error.message : 'Could not restore the backup.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setOperation(null); }
   };
 
   const removeAll = async () => {
     if (deleteConfirmation !== 'DELETE ALL DATA' || busy || deleting || !user) return;
     const uid = user.uid;
-    if (!(await confirmDialog('Permanently remove all financial data for this signed-in account from the cloud and this device? This includes every module, account, transaction, plan, transfer, custom category and history. Defaults are restored. Your login account, appearance preferences and shared market data remain. Export a backup first; this cannot be undone here.', 'Remove all app data?'))) return;
+    if (!(await confirmDialog('Permanently remove all financial data for this signed-in account from the cloud and this device? This includes every module, account, transaction, plan, transfer, custom category, history, Trade Journal data and statement recovery backups. Defaults are restored. Your login account, appearance preferences and shared market data remain. Export a backup first; this cannot be undone here.', 'Remove all app data?'))) return;
     setDeleting(true);
     try {
       await removeAllFinancialData(uid);
@@ -94,17 +98,18 @@ export function AppDataPage() {
       </p>
       <Card className="mb-md">
         <h3 className="mt-0">Export everything</h3>
-        <p className="text-muted">Full cloud backup downloads one account snapshot, including payment execution history. Finish syncing edits first. Local workbooks export this device’s current data, including unsynced edits, without cloud payment history.</p>
-        <div className="row gap-sm"><button className="btn" disabled={busy || deleting} onClick={exportAll}>Export full cloud backup</button>
-          <button className="btn" disabled={busy || deleting} onClick={exportLocal}>Export local workbooks</button></div>
+        <p className="text-muted">Full cloud backup downloads one account snapshot, including payment execution history, Trade Journal data and statement recovery backups. Finish syncing edits first. Device recovery export includes current in-memory workbooks and saved legacy browser snapshots/preferences for review. The app does not save financial edits offline. Payment execution history, Trade Journal data and statement recovery backups are included in the full cloud backup.</p>
+        {operation === 'export' && <p role="status" aria-live="polite" className="text-muted">Preparing your full cloud backup. This may take some time depending on the amount of data. Keep this page open until the download starts.</p>}
+        <div className="row gap-sm"><button className="btn" disabled={busy || deleting} onClick={exportAll}>{operation === 'export' ? 'Exporting backup…' : 'Export full cloud backup'}</button>
+          <button className="btn" disabled={busy || deleting} onClick={exportLocal}>Export device recovery data</button></div>
       </Card>
       <Card>
         <h3 className="mt-0">Import everything</h3>
         <Notice tone="warning" className="mb-12">
-          Restore replaces the selected modules together after review and refreshes the selected workbooks. Backups with payment history must contain every module. Older backups remain usable when they do not overwrite active payment history. Export a backup first.
+          Restore replaces the selected cloud modules together after review and refreshes the selected workbooks. Backups with payment history must contain every module. Device recovery exports are separate archives and cannot be restored here automatically; review their legacy device snapshots before any migration. Export a full cloud backup first.
         </Notice>
         <button className="btn secondary" disabled={busy || deleting} onClick={() => fileInput.current?.click()}>
-          {busy ? 'Importing…' : 'Choose file to import'}
+          {operation === 'import' ? 'Importing…' : 'Choose file to import'}
         </button>
         <input
           ref={fileInput}

@@ -77,8 +77,10 @@ jobs:
             -storepass "$WC_STORE_PASSWORD" | sha256sum | cut -d ' ' -f 1)
           bash android/scripts/sign-account-apk.sh
 
+  # The native app is an incomplete development preview, not a supported client.
+  # Build/test it in CI, but publish only after an explicit manual workflow dispatch.
   publish-preview:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -96,7 +98,7 @@ jobs:
         run: |
           tag=android-preview
           apk=WealthCrescent-native-preview.apk
-          notes="Development APK with an offline cash ledger. Built from $GITHUB_SHA."
+          notes="Development APK with cloud-only account data and a read-only legacy Cash recovery export. Built from $GITHUB_SHA."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
             gh release edit "$tag" --notes "$notes"

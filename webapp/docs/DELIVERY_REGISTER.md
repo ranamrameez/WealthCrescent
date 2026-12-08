@@ -2,7 +2,23 @@ See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported
 
 # Web frontend delivery register
 
-Use the [common claim and merge workflow](MULTI_AGENT_WORKFLOW.md). The [follow-up groups](MULTI_AGENT_WORKFLOW.md#follow-up-groups) and [priority audits](MULTI_AGENT_WORKFLOW.md#priority-work-and-app-wide-audits) retain the web task IDs and acceptance criteria.
+## User, client and release-safety boundary — 2026-12-07
+
+- **User scope:** I am the sole user of WealthCrescent unless I explicitly state otherwise. Do not assume a public launch, external customers or multiple real-world users. Still preserve strict Firebase UID/account isolation because my own accounts and devices must never contaminate one another.
+- **Live data:** Firebase contains live, important financial data. Treat every cloud read, write, migration, import, restore, reset, account switch and sign-out as a high-impact financial-data operation. Never use real financial records as test fixtures.
+- **Release gate:** WealthCrescent is a financial app. I cannot launch it while known bugs, unverified data-integrity paths or required acceptance checks remain. Do not recommend or perform a launch/rollout until the relevant workflows are fully verified, regression tests and exact-head CI pass, and there is no unresolved risk to anyone's data. If a behavior is uncertain, fail closed and keep it out of release.
+- **Current client reality:** I currently use WealthCrescent on the **web only**. The mobile/native app is not currently a usable, validated counterpart; treat it as an incomplete preview/illusion, not a production-ready app or evidence of cross-platform parity. Do not claim mobile readiness until real device workflows and data safety are independently verified and I explicitly approve that status.
+- **Change discipline:** Prefer synthetic fixtures and read-only browser/device checks. Preserve live Firebase records, existing account/broker boundaries and recent changes. Never perform destructive or live-data experiments without explicit authorization and a verified recovery path.
+
+## P0 — cloud-only web persistence (PR #198)
+
+Claim: [cloud-only-persistence](../../docs/claims/cloud-only-persistence.md) · [Draft PR #198](https://github.com/ranamrameez/WealthCrescent/pull/198).
+
+The current supported release target is the web app only. Normal web application code now uses authenticated UID-scoped Firebase RTDB as the persistent source for financial workbooks and account settings; workbook stores are memory-only. Missing cloud paths initialize empty, identity changes reset account-owned memory before rendering, and cloud read failures fail closed. QSE/PSX reviewed imports use RTDB transaction/fingerprint guards, not local persisted snapshots. A static regression test blocks new app-owned browser persistence writers/hydration.
+
+The explicit device recovery export remains read-only and captures legacy browser snapshots/preferences, including known dynamic keys. Web sign-out removes only WealthCrescent-owned browser keys/prefixes and the legacy `wealthcrescent-finance` database after Firebase Auth sign-out, while preserving unrelated same-origin storage on GitHub Pages. Firebase SDK-managed auth persistence is handled by Firebase.
+
+Native Android is an incomplete development preview, not a supported financial client; extension storage is also outside this web release. Android preview publication is manual-only. Merge only after exact-head full tests, both TypeScript projects, production build, docs-link checks, required Android CI and a read-only web smoke test all pass. No Firebase production rules or live data were changed.
 
 ## November 29 delivery priority
 

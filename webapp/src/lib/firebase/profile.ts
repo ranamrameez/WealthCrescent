@@ -8,8 +8,8 @@ export interface UserProfile {
   avatarEmoji: string;
   /** User-requested (2026-09-14): "the app asks the user on every new
    * device, which is wrong" — `enabledCurrenciesStore`/
-   * `currencyOnboardingStore` used to be localStorage-only (a per-BROWSER
-   * preference, not per-ACCOUNT), so a returning user on a new device saw
+   * `currencyOnboardingStore` used to be browser-local
+   * preferences, not per-ACCOUNT, so a returning user on a new device saw
    * the onboarding prompt again with nothing configured. These two fields
    * mirror those stores' own shape into the account's real cloud profile —
    * see `useSyncCurrencyPreference.ts` for the actual sync logic.
@@ -21,6 +21,7 @@ export interface UserProfile {
   /** Account-level UI settings, synced across devices. */
   appearance?: Partial<Appearance>;
   selectedModules?: string[] | null;
+  suggestedLinkPreferences?: { popup: boolean; rejected: string[] };
 }
 
 const DEFAULT_PROFILE: UserProfile = { displayName: '', avatarEmoji: '' };
@@ -30,14 +31,9 @@ function profilePath(uid: string) {
 }
 
 export async function fetchProfile(uid: string): Promise<UserProfile> {
-  if (!db) return DEFAULT_PROFILE;
-  try {
-    const snap = await get(ref(db, profilePath(uid)));
-    return { ...DEFAULT_PROFILE, ...(snap.val() || {}) };
-  } catch (e) {
-    console.warn('Failed to read profile', e);
-    return DEFAULT_PROFILE;
-  }
+  if (!db) throw new Error('Cloud profile is unavailable — Firebase failed to load in this browser.');
+  const snap = await get(ref(db, profilePath(uid)));
+  return { ...DEFAULT_PROFILE, ...(snap.val() || {}) };
 }
 
 export function watchProfile(uid: string, cb: (p: UserProfile) => void) {
@@ -65,8 +61,7 @@ export async function saveProfile(user: User, profile: Pick<UserProfile, 'displa
   await updateAuthProfile(user, { displayName: profile.displayName || null });
 }
 
-/** Mirrors `enabledCurrenciesStore`/`currencyOnboardingStore`'s local
- * preference into the account's real cloud profile — see `UserProfile`'s
+/** Persists `enabledCurrenciesStore`/`currencyOnboardingStore` preferences into the account's real cloud profile — see `UserProfile`'s
  * own doc comment for why. `enabledCurrencies: null` is written as `null`
  * deliberately (RTDB's `update()` deletes a key written as `null`,
  * matching "not configured" — an absent key and an explicit null mean the

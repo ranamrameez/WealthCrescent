@@ -14,7 +14,6 @@ import { useBankWorkbookStore } from '../../store/bankWorkbookStore';
 import { useCashWorkbookStore } from '../../store/cashWorkbookStore';
 import { deletePlanGroup, deletePlanPayment, readPlanGroups, savePlanGroup } from '../../lib/financePlans';
 import { groupFinancePlans } from '../../lib/financePlanHierarchy';
-import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
 import type { TransactionPageFilters } from '../../hooks/useUrlTransactionFilters';
 const mocks = vi.hoisted(() => ({ signedIn: true, confirm: vi.fn() }));
 vi.mock('../../lib/firebase/client', () => ({ auth: { get currentUser() { return mocks.signedIn ? { uid: 'test-user' } : null; } }, db: null, firebaseReady: false }));
@@ -76,8 +75,7 @@ it('creates an empty named plan, adds multiple payments, and edits and deletes t
 it('persists empty parent plans and rejects stale edits and fulfilled-history deletion', () => {
   const group = { id: 'parent', name: 'Trip', createdAt: '2026-10-22T00:00:00Z' };
   savePlanGroup(group);
-  flushLocalStorageWrites();
-  expect(JSON.parse(localStorage.getItem('WealthCrescent_planned_cash_v1')!).planGroups).toEqual([group]);
+  expect(usePlannedCashWorkbookStore.getState().workbook.planGroups).toEqual([group]);
   savePlanGroup({ ...group, name: 'Updated trip' }, group);
   expect(() => savePlanGroup({ ...group, name: 'Stale' }, group)).toThrow('changed');
   const latest = readPlanGroups()[0];

@@ -436,10 +436,19 @@ export function AccountPage({ syncStatuses }: { syncStatuses: ModuleSyncStatus[]
   const [modulePickerOpen, setModulePickerOpen] = useState(false);
   const providers = user?.providerData.map((p) => PROVIDER_LABEL[p.providerId] ?? p.providerId) ?? [];
 
-  const switchAccount = async () => {
-    await signOutUser();
-    toast('Signed out — sign in with a different account when ready.');
-    requireSignIn('Sign in with the account you want to switch to.');
+  const signOutAndClear = async (switchingAccount = false) => {
+    const confirmed = await confirmDialog(
+      'Signing out clears all WealthCrescent data stored in this browser, including legacy financial snapshots, cached preferences and review data. Your Firebase cloud records are not deleted. Export any device-only recovery data before continuing.',
+      switchingAccount ? 'Switch account and clear device data?' : 'Sign out and clear device data?',
+    );
+    if (!confirmed) return;
+    try {
+      await signOutUser();
+      toast('Signed out. Device data cleared.');
+      if (switchingAccount) requireSignIn('Sign in with the account you want to switch to.');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Sign-out cleanup could not be completed.');
+    }
   };
 
   return (
@@ -479,10 +488,10 @@ export function AccountPage({ syncStatuses }: { syncStatuses: ModuleSyncStatus[]
                 {user.email ? <> · {user.email}</> : null}
               </p>
               <div className="row gap-sm">
-                <button className="btn secondary" onClick={() => signOutUser().then(() => toast('Signed out.'))}>
+                <button className="btn secondary" onClick={() => void signOutAndClear()}>
                   Sign out
                 </button>
-                <button className="btn secondary" onClick={switchAccount}>
+                <button className="btn secondary" onClick={() => void signOutAndClear(true)}>
                   Switch account
                 </button>
               </div>

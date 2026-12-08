@@ -24,7 +24,7 @@ project-specific constraints and when to use each skill.
 | Component | What it is | Status |
 | --- | --- | --- |
 | [`webapp/`](webapp/README.md) | The main product — a React + TypeScript web app | Live, actively developed |
-| [`android/`](android/README.md) | Native Kotlin and Jetpack Compose app | Installable preview with fixture data |
+| [`android/`](android/README.md) | Native Kotlin and Jetpack Compose app | Incomplete development preview; not a supported financial client |
 | [`chrome-extension/`](chrome-extension/README.md) | Browser extension that feeds live QSE prices into the web app's shared Firebase data | Working, optional |
 | [`sample/`](sample/) | Real QSE/PSX data snapshots and a crystallized PSX broker statement, used as test fixtures and reference data | Reference data, not a running component |
 | `functions/` | A Firebase Cloud Function scaffold (scheduled FX-rate fetch) shared by the project's Firebase backend | Scaffolded, not currently deployed |
@@ -33,7 +33,7 @@ There is no iOS app in this repo today.
 
 ## Open WealthCrescent
 
-[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](docs/APP_LINKS.md)
+[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Publishing and version details](docs/APP_LINKS.md)
 
 Scan the QR code below to open the live web app:
 
@@ -45,7 +45,7 @@ Use the [App defaults admin guide](webapp/docs/APP_DEFAULTS_ADMIN.md) to review 
 
 ## Android app
 
-The APK installs on Android 8.0 or later. This development APK includes an offline cash ledger. The [Android guide](android/README.md) covers local builds, and [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) keeps build artifacts by revision.
+The native Android client is an incomplete development preview and is **not a supported financial app**. The current supported client is the web app. Android builds are for development/verification only; preview publication requires a manual workflow dispatch and must not be treated as a release.
 
 ## For AI coding sessions
 

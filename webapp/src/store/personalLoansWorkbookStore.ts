@@ -1,23 +1,20 @@
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { normalizePersonalLoansWorkbook } from '../lib/personalLoansWorkbookNormalization';
 import { assignSeqForEntities, nextSeqForEntity } from '../lib/seq';
 import { createEmptyPersonalLoansWorkbook } from './defaultPersonalLoansWorkbook';
 import type { PersonalLoan, PersonalLoanPlan, PersonalLoanRepayment, PersonalLoansWorkbook } from '../types/personalLoansWorkbook';
 
-const STORAGE_KEY = 'WealthCrescent_personal_loans_workbook_v1';
-
 /** Personal Loans has two related arrays (loans + repayments), so it
  * doesn't fit createEntryStore's single-`entries`-array shape any better
  * than it fits createWorkbookStore's stock-exchange shape — rather than
  * add a third generic factory for "two arrays", this is hand-written
- * following the exact same idiom (mutate/persist/localStorage, and a
+ * following the exact same idiom (mutate/in-memory, and a
  * `{workbook, setWorkbook}` shape that structurally satisfies
  * `useWorkbookCloudSync`'s `MinimalWorkbookStore`) so it's still
  * cloud-sync-compatible without inventing a genuinely new pattern. */
 interface PersonalLoansStoreState {
   workbook: PersonalLoansWorkbook;
-  setWorkbook: (wb: PersonalLoansWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: PersonalLoansWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addLoan: (loan: PersonalLoan) => void;
   updateLoan: (id: string, patch: Partial<PersonalLoan>) => void;
   deleteLoan: (id: string) => void;
@@ -31,36 +28,19 @@ interface PersonalLoansStoreState {
   updateSettings: (patch: Partial<PersonalLoansWorkbook['settings']>) => void;
 }
 
-function loadFromLocalStorage(): PersonalLoansWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizePersonalLoansWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyPersonalLoansWorkbook();
-}
-
-function persist(workbook: PersonalLoansWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 export const usePersonalLoansWorkbookStore = create<PersonalLoansStoreState>((set, get) => {
   const mutate = (updater: (wb: PersonalLoansWorkbook) => PersonalLoansWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: normalizePersonalLoansWorkbook(createEmptyPersonalLoansWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const normalized = normalizePersonalLoansWorkbook(wb);
       set({ workbook: normalized });
-      if (!opts?.skipPersist) persist(normalized);
     },
 
     addLoan: (loan) => mutate((wb) => ({ ...wb, loans: [...wb.loans, loan] })),
