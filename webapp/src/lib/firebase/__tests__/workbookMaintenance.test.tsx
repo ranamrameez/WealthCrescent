@@ -369,3 +369,16 @@ it('commits a reviewed import through RTDB and advances the active sync baseline
   expect(store.getState().workbook).toEqual(next);
   expect(mock.transaction).toHaveBeenCalledOnce();
 });
+
+it('rejects explicit device-to-cloud workbook uploads even when the cloud path is empty', async () => {
+  const store = create<{ workbook: { entries: string[] }; setWorkbook: (wb: { entries: string[] }) => void }>(set => ({
+    workbook: { entries: ['legacy-device-data'] },
+    setWorkbook: workbook => set({ workbook }),
+  }));
+  const { result } = renderHook(() => useWorkbookCloudSync('cash', store, { uid: 'owner' } as User, () => ({ entries: [] })));
+  act(() => mock.listener?.({ val: () => null }));
+
+  expect(result.current.cloudEmpty).toBe(false);
+  await expect(result.current.uploadLocalToCloud()).rejects.toThrow('Device-to-cloud upload is disabled');
+  expect(mock.transaction).not.toHaveBeenCalled();
+});
