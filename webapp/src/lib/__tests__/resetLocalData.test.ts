@@ -21,20 +21,6 @@ import { useWorkbookStore } from '../../store/workbookStore';
 
 beforeEach(() => {
   localStorage.clear();
-  it('clears account-scoped in-memory convenience caches during auth reset', () => {
-    const destination = { module: 'bank' as const, ref: 'account-a', currencyCode: 'QAR' };
-    const source = { module: 'cash' as const, ref: 'cash-qar', currencyCode: 'QAR' };
-    rememberTransferSource(destination, source);
-    saveCachedSuggestedLinkPreferences('previous-owner', { popup: true, rejected: ['old-review'] });
-
-    expect(getLastTransferSource(destination)).toEqual(source);
-    expect(readCachedSuggestedLinkPreferences('previous-owner')).toEqual({ popup: true, rejected: ['old-review'] });
-
-    resetAllLocalWorkbooks({ persistLocal: false });
-
-    expect(getLastTransferSource(destination)).toBeNull();
-    expect(readCachedSuggestedLinkPreferences('previous-owner')).toBeUndefined();
-  });
 });
 
 describe('resetAllLocalWorkbooks', () => {
@@ -127,4 +113,19 @@ it('clears account workbooks in memory while preserving legacy device snapshots 
     // The memory-only stores must not recreate any legacy device workbook after reset.
     expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).toBeNull();
   });
+  it('clears account-scoped in-memory convenience caches during auth reset', () => {
+    const destination = { module: 'bank' as const, ref: 'account-a', currencyCode: 'QAR' };
+    const source = { module: 'cash' as const, ref: 'cash-qar', currencyCode: 'QAR' };
+    rememberTransferSource(destination, source);
+    saveCachedSuggestedLinkPreferences('previous-owner', { popup: true, rejected: ['old-review'] });
+
+    expect(getLastTransferSource(destination)).toEqual(source);
+    expect(readCachedSuggestedLinkPreferences('previous-owner')).toEqual({ popup: true, rejected: ['old-review'] });
+
+    resetAllLocalWorkbooks({ persistLocal: false });
+
+    expect(getLastTransferSource(destination)).toBeNull();
+    expect(readCachedSuggestedLinkPreferences('previous-owner')).toBeUndefined();
+  });
+
 });
