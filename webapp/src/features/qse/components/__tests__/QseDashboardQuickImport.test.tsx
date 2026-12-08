@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const cloud = vi.hoisted(() => ({ commit: vi.fn() }));
@@ -42,7 +42,7 @@ it('reviews from the dashboard, saves selected trades, and restores focus', asyn
   fireEvent.click(within(review).getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(within(review).getByRole('button', { name: 'Import selected records (1)' }));
   expect(useWorkbookStore.getState().workbook.transactions).toMatchObject([{ ticker: 'GWCS', shares: 4 }]);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(document.activeElement).toBe(shortcut);
 });
 
