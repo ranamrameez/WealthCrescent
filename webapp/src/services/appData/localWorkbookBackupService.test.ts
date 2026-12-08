@@ -60,3 +60,31 @@ it('includes legacy embedded Trade Journal keys only in the explicit device reco
     else localStorage.setItem(key, previous);
   }
 });
+
+it('preserves dynamic legacy favourites and statement-review keys only in the recovery archive', () => {
+  const values = {
+    'qse-market-favourites:previous-owner': JSON.stringify(['IQCD', 'GWCS']),
+    'psx-market-favourites:previous-owner': JSON.stringify(['OGDC']),
+    'wc:statement-reconciliation:qse:previous-owner:broker:old': JSON.stringify({ rows: [1, 2] }),
+    'WealthCrescent_last_currency_qse': 'QAR',
+  };
+  const previous = new Map(Object.keys(values).map(key => [key, localStorage.getItem(key)]));
+  try {
+    for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+    const backup = exportLocalWorkbookBackup();
+    expect(backup._legacyLocalPreferences).toMatchObject({
+      additionalKeys: {
+        'qse-market-favourites:previous-owner': ['IQCD', 'GWCS'],
+        'psx-market-favourites:previous-owner': ['OGDC'],
+        'wc:statement-reconciliation:qse:previous-owner:broker:old': { rows: [1, 2] },
+        'WealthCrescent_last_currency_qse': 'QAR',
+      },
+    });
+    expect(backup._backup).toMatchObject({ includesDynamicDevicePreferences: true });
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
+  }
+});
