@@ -56,7 +56,7 @@ describe('useSyncCurrencyPreference readiness', () => {
 
     const { result } = renderHook(() => useSyncCurrencyPreference(user));
 
-    await waitFor(() => expect(result.current).toBe(true));
+    await waitFor(() => expect(result.current.ready).toBe(true));
     expect(useEnabledCurrenciesStore.getState().enabledCodes).toEqual(['QAR']);
     expect(result.current.hasSavedCurrencySelection).toBe(true);
     expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
@@ -69,7 +69,7 @@ describe('useSyncCurrencyPreference readiness', () => {
     const { result } = renderHook(() => useSyncCurrencyPreference(user));
 
     await waitFor(() => expect(profileMocks.fetchProfile).toHaveBeenCalledWith(user.uid));
-    expect(result.current).toBe(false);
+    expect(result.current.ready).toBe(false);
     warn.mockRestore();
   });
 });
