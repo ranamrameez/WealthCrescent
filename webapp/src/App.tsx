@@ -244,21 +244,21 @@ function App() {
       <HashRouter useTransitions={false}>
         <div className="app-notification-stack"><Toast /></div>
         {!authResolved ? (
-          <AppShell user={null}>
+          <AppShell user={null} showPageFab={false}>
             <LoadingSurface className="page-loading-surface" pending>
               <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
             </LoadingSurface>
           </AppShell>
         ) : user && !accountDataReady ? (
           failedCloudModule ? (
-            <AppShell user={user}>
+            <AppShell user={user} showPageFab={false}>
               <div className="standard-page">
                 <Notice tone="warning" dismissible={false}><span role="alert">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</span></Notice>
                 <AppDataPage />
               </div>
             </AppShell>
           ) : (
-            <AppShell user={user}>
+            <AppShell user={user} showPageFab={false}>
               <LoadingSurface className="page-loading-surface" pending>
                 <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
               </LoadingSurface>
