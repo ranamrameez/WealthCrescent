@@ -227,7 +227,7 @@ function App() {
     const kind = failedCloudModule ? 'failed' : 'loading';
     if (startupToastState.current?.uid === user.uid && startupToastState.current.kind === kind) return;
     startupToastState.current = { uid: user.uid, kind };
-    toast(kind === 'failed'
+    toast(failedCloudModule
       ? `${failedCloudModule.name} sync issue. Your financial data remains hidden.`
       : 'Syncing your account data securely…');
   }, [user?.uid, accountDataReady, failedCloudModule?.name, failedCloudModule?.status]);
