@@ -61,3 +61,18 @@ Web Agent 1, 2026-11-29 (Qatar). Extract the Cash overview's cleared and pending
 ## Account-scoped clear and reimport — PR #197 acceptance update
 
 User-confirmed on 2026-12-06: each entity/sub-module detail page that owns statement import must provide **Clear This Account**, **Clear All and Import**, and **Import Unique Only**. Bank account clearing is scoped to the selected account. For every linked transfer side removed from that account, delete only the link record and preserve the other side as a standalone unlinked record in its own module/account. Do not cascade-delete counterparts or touch unrelated accounts. Do not deduplicate by date + signed amount alone. Preserve unaffected manual descriptions/categories. Require explicit confirmation and a durable recoverable before-image before destructive changes; abort when backup creation fails. Add regression tests for counterpart preservation, account isolation, rollback/recovery, and safe unique matching. This acceptance update supersedes the earlier date+amount matching and replace-duplicates assumption.
+
+
+## Data Management Center — PR #200 (active)
+
+The user reported that Import Unique Only floated over the Bank preview and did not reliably execute, and requested single signed Amount plus separate Debit/Credit mapping and a reusable Organize → Data Management Import/Export/Clear workspace.
+
+Current implementation on `work/data-management-center`:
+- Stable Bank review footer separated from the independently scrollable preview.
+- Single signed Amount or separate Debit/Credit columns; normalized signs and common locale amount formats.
+- Confirmed additive import with signed-in owner/account revalidation and current duplicate recheck.
+- Reusable Bank importer with browse and drag/drop, using existing readers (CSV/TSV/TXT, XLSX/XLSM, HTML, JSON and selectable-text PDF).
+- Data Management Import/Export/Clear modal routes under Organize. Implemented Bank transaction import/export and full account backup/restore. Full reset first downloads full backup, requires typed phrase and a final confirmation.
+- Per-module Clear is intentionally disabled until durable before-image, atomic scoped mutation, rollback and linked-transfer counterpart preservation are implemented. Scanned-PDF OCR and legacy binary XLS are unsupported.
+
+Current PR head: `837086e6e73de773b4b45c9b685c16e02bfcf749`. Production build/type-check passed on preceding code head. Full suite had one test-only matcher setup failure (1,624 passed, 1 failed); fixed in the current head by importing jest-dom matchers. Exact-head CI and read-only browser review remain required. No live account data was changed.
