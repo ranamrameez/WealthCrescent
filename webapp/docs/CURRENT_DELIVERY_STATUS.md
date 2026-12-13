@@ -112,3 +112,8 @@ Implemented core/service/Planning UI now includes optional definitions/allocatio
 - Run focused regressions for each change, full suite, both TypeScript projects and production build; inspect the complete diff and preserve all user changes.
 - Browser-check desktop/mobile with fixtures and representative existing records read-only; do not use real financial writes as UI tests.
 - Use a scoped PR from current main. Verify CI on its exact head, complete its applicable acceptance and merge it independently of other groups. Record the evidence and verified merge in the claim PR and affected docs.
+
+
+## 2026-12-13 — bank statement-import action follow-up (PR #198)
+
+The account-level **Import transactions** action was losing its event when the Transactions card was collapsed: the file-input listener lived inside the card body, which is unmounted while closed. The compact account-scoped import component now stays mounted beside the collapsible page sections, preserving the direct user-gesture file picker and the existing statement review/import workflow. This is combined with the cloud-only web persistence change in PR #198; local browser snapshots are not automatically uploaded to Firebase. Exact-head CI is running. Do not merge until all required checks and read-only signed-out browser acceptance pass. UBL PDF parser support remains isolated in PR #197.
