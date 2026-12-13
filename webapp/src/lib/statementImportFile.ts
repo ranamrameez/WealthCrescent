@@ -22,20 +22,20 @@ export function suggestStatementColumn(headers: string[], field: keyof typeof al
 
 /** Parse common bank amount notation without guessing when the value is ambiguous. */
 export function parseStatementAmount(raw: string): number | null {
-  let value = raw.trim().replace(/[\\s\\u00a0]/g, '');
+  let value = raw.trim().replace(/[\s\u00a0]/g, '');
   if (!value || /^[-—–]$/.test(value)) return 0;
   let negative = false;
-  if (/^\\(.*\\)$/.test(value)) { negative = true; value = value.slice(1, -1); }
+  if (/^\(.*\)$/.test(value)) { negative = true; value = value.slice(1, -1); }
   if (value.startsWith('-') || value.endsWith('-')) { negative = !negative; value = value.startsWith('-') ? value.slice(1) : value.slice(0, -1); }
   else if (value.startsWith('+')) value = value.slice(1);
   value = value.replace(/[Qq][Aa][Rr]|[Uu][Ss][Dd]|[Pp][Kk][Rr]|[$€£₹₨]/g, '');
-  if (!/^\\d[\\d.,']*$/.test(value)) return null;
+  if (!/^\d[\d.,']*$/.test(value)) return null;
   value = value.replace(/'/g, '');
   const comma = value.lastIndexOf(',');
   const dot = value.lastIndexOf('.');
   if (comma >= 0 && dot >= 0) {
     const decimal = comma > dot ? ',' : '.';
-    const grouping = decimal === ',' ? /\\./g : /,/g;
+    const grouping = decimal === ',' ? /\./g : /,/g;
     value = value.replace(grouping, '').replace(decimal, '.');
   } else if (comma >= 0) {
     const parts = value.split(',');

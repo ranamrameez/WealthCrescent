@@ -84,7 +84,7 @@ export function DataManagementPage() {
       const user = getCurrentUser();
       if (!user) throw new Error('Sign in again to review this backup.');
       const preview = await reviewFullBackup(user.uid, parsed);
-      const labels = preview.modules.map(key => APP_DATA_MODULE_LABELS[key]);
+      const labels: string[] = preview.modules.map(key => APP_DATA_MODULE_LABELS[key]);
       if (preview.includesPaymentHistory) labels.push(`Payment execution history (${preview.executionCount})`);
       if (preview.includesAuxiliaryData) labels.push('Trade Journal and statement recovery data');
       if (!(await confirmDialog(`This replaces the selected cloud data groups for ${user.email ?? user.uid}: ${labels.join(', ')}. Export a full backup first. The restore is account-scoped and will refresh the selected workbooks.`, 'Confirm full backup restore?'))) return;
