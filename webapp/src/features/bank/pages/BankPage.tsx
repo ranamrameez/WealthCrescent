@@ -1401,7 +1401,7 @@ function BankingScopeTransactions({ accounts, filters }: { accounts: BankAccount
  * selectboxes to alter info" pattern the user separately called out).
  * Scoped to the account whose detail page it's embedded in — no picker,
  * since there's nothing to pick, the account is already known. */
-export export function ImportStatementSection({ account, compact = false }: { account: BankAccount; compact?: boolean }) {
+export function ImportStatementSection({ account, compact = false }: { account: BankAccount; compact?: boolean }) {
   const dateSort = useDateTableSort();
   const dateFormat = useAppearanceStore((s) => s.appearance.dateFormat ?? 'DD-MMM-YYYY');
   const transactions = useBankWorkbookStore((s) => s.workbook.transactions);
