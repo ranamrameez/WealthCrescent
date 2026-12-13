@@ -617,8 +617,11 @@ licensing is required for that, so it's manual entry or statement import only).
   display checkboxes. "Mark as done" turns a plan into a real transaction on that account
   while keeping the plan around, now shown as "Done."
 - **Import transactions**: open the target bank account, go to its Transactions section,
-  and choose **Import transactions**. Select a CSV or supported selectable-text PDF, map
-  Date/Description/Amount when needed, and review the preview and duplicate summary.
+  and choose **Import transactions**. Browse or drop a supported CSV, TSV, TXT, XLSX/XLSM,
+  HTML, JSON or selectable-text PDF file. Map Date and Description, then choose either a
+  signed Amount column or separate Debit and Credit columns. Debit imports negative and
+  Credit positive; ambiguous rows with both columns non-zero are rejected. Review the
+  scrollable preview and the fixed action footer before confirming.
   Choose **Import Unique Only** to add rows not matched one-to-one by posting date, signed
   amount and exact normalized narration, or **Import All Rows** to add every valid reviewed
   row. Both choices are additive; existing transactions are never overwritten. UBL-style
@@ -1250,3 +1253,17 @@ Review the original records, dates, currency, amounts and reasons before choosin
 The scanner covers subscription payments from Bank, Cash and card charges, plus supported transfers between Bank, Cash, card repayments and QSE, PSX or Funds cash ledgers. Transfer suggestions require the same currency and amount within three days, plus matching keywords, account/broker names, identifiers or category. Cross-currency and unmatched-fee transfers can still be linked manually after review; the scanner does not guess conversion rates or fees.
 
 For a phone recharge every 28 days, create a Subscription with a **Custom** billing cycle and **28** days. Include a recognizable name or masked identifier, such as `SIM [5678]`, so payment descriptions can be matched to renewal occurrences.
+
+
+## Data Management
+
+Open **Organize → Data Management** and choose **Import**, **Export** or **Clear**. Each action opens a module-selection workspace and requires review/confirmation before changing or exporting data.
+
+- **Import → Bank transactions**: choose the destination Bank account, then browse or drop a supported CSV, TSV, TXT, XLSX/XLSM, HTML, JSON or selectable-text PDF file. Map a signed Amount column or separate Debit/Credit columns and review the preview. **Import Unique Only** adds rows not matched one-to-one; **Import All Rows** adds all valid reviewed rows. Both are additive and never overwrite existing transactions.
+- **Import → Full account backup**: choose a JSON cloud backup, review the signed-in target and included modules, then confirm restore.
+- **Export → Bank transactions**: choose an account and confirm to download all its transactions as CSV.
+- **Export → Full account backup**: confirm to download the signed-in account's complete cloud snapshot.
+- **Clear → All financial data**: type **DELETE ALL DATA**. The app downloads a full cloud backup first and asks for a final confirmation before resetting the account. Login, appearance preferences and shared market data remain.
+- **Module-specific Clear** is not yet available. It remains disabled until the app can create a durable account-scoped recovery copy and preserve the other side of linked transfers as a standalone record.
+
+Scanned PDFs (OCR), legacy binary XLS and multi-sheet workbook selection are not supported by the statement reader.
