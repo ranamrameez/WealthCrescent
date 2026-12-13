@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from '../../../components/BackButton';
-import { Card } from '../../../components/Card';
 import { ConfirmDialogHost, confirmDialog } from '../../../components/ConfirmDialog';
 import { Modal } from '../../../components/Modal';
 import { Notice } from '../../../components/Notice';
@@ -120,7 +119,7 @@ export function DataManagementPage() {
     <div className="stack-md">
       <p className="text-muted">Choose a module, review the scope, and confirm before any data action.</p>
       <div className="chip-tabs" aria-label="Data management actions">
-        {(['import', 'export', 'clear'] as const).map(item => <button type="button" key={item} className={action === item ? 'chip active' : 'chip'} onClick={() => navigate(`/organize/data-management/${item}`)}>{item[0].toUpperCase() + item.slice(1)}</button>)}
+        {(['import', 'export', 'clear'] as const).map(item => <button type="button" key={item} className={action === item ? 'chip active' : 'chip'} onClick={() => { setModuleChoice(item === 'clear' ? 'all-data' : 'bank'); navigate(`/organize/data-management/${item}`); }}>{item[0].toUpperCase() + item.slice(1)}</button>)}
       </div>
       <Field label="Choose module" width={320}>
         <Select value={moduleChoice} onChange={event => { setModuleChoice(event.target.value as ModuleChoice); setClearText(''); }}>
