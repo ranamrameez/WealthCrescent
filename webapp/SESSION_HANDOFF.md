@@ -1,12 +1,12 @@
 ## 2026-12-13 — UBL bank PDF import and conservative matching (PR #197)
 
-- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. The code-bearing tree at `fd144e5cc11a32b805b0964983fdbb40bac4cef8` passed exact-head Actions #1039: **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. Subsequent handoff updates are documentation-only.
+- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. PR #197 squash-merged into `main` as `13ae0d0a01642a9386c3249cde397131cff6eadf` from code-bearing head `5c091f6bd04eb8db59fa67959d9821bdf273e0ef`. Merge-head Actions #1040 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #242 passed. GitHub Pages deployment #296 succeeded.
 - UBL parser supports Date / Particulars / Inst. No. / Debit / Credit / Balance, repeated page headers, positioned columns, wrapped particulars, blank/dash zero cells, negative debit / positive credit, and opening/running-balance exclusion. Malformed dated rows, missing columns, invalid amounts and ambiguous debit/credit rows fail closed.
 - Bank matching is one-to-one by posting date, signed amount and exact normalized narration. Date + amount alone is not identity. **Import Unique Only** and **Import All Rows** only add records; the unsafe **Replace duplicates** action was removed.
 - Corrected the prior CI regression expectation: the valid 60,000 debit row was parsed correctly but omitted from the expected fixture.
-- Exact-head Actions: Webapp checks #1039 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. The private UBL statement was not added to the repository.
+- Exact-head Actions: Webapp checks #1040 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #242 passed. The private UBL statement was not added to the repository.
 - Account-scoped **Clear This Account** and **Clear All and Import** remain separate work. They require a durable account-scoped before-image and an atomic unlink operation that removes only the selected account's transfer side/link while preserving the counterpart as an unlinked record. Do not add destructive controls until rollback and linked-counterpart regression tests pass.
-- PR #197 is validated and ready for merge; do not merge until the PR head remains unchanged and GitHub reports it mergeable.
+- PR #197 is merged. GitHub Pages deployment run #296 completed successfully. Live-account import was not performed; validate using the private statement only when the user chooses to import it.
 
 ## 2026-12-13 — reliable account statement-import action
 
@@ -24,9 +24,9 @@
 - The user currently uses the **web app only**. Native Android is an incomplete preview/illusion, not a supported financial client. Do not claim mobile parity or readiness. Android preview publishing must not occur automatically.
 - Preserve Firebase UID/account isolation, recent broker-profile changes and PR #197. Never push directly to `main`.
 
-## Active claim
+## Completed claim
 
-[PR #198 — cloud-only persistence](https://github.com/ranamrameez/WealthCrescent/pull/198), branch `work/cloud-only-persistence`. Current main baseline at branch creation: `431665f184575e2092a6ea52942dbdd7450082ce`.
+[PR #198 — cloud-only persistence](https://github.com/ranamrameez/WealthCrescent/pull/198) merged as `e144d3f06ce33a890c8715afab19c84e5052d53c`; [PR #197 — UBL bank PDF import](https://github.com/ranamrameez/WealthCrescent/pull/197) merged as `13ae0d0a01642a9386c3249cde397131cff6eadf`. Both Pages deployments completed successfully (#295 and #296).
 
 ## Web implementation now in the branch
 
