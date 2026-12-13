@@ -46,7 +46,7 @@ import { useTermsStore } from '../store/termsStore';
  * chips, plus `CurrencyQuickAdd`'s type-ahead input to add more — the same
  * shared component and pattern the Account page uses, so there's one
  * "add a currency" UX in the app, not two. */
-export function CurrencyOnboardingModal({ user, preferencesReady }: { user: User | null; preferencesReady: boolean }) {
+export function CurrencyOnboardingModal({ user, preferencesReady, accountDataReady }: { user: User | null; preferencesReady: boolean; accountDataReady: boolean }) {
   const termsAccepted = useTermsStore((s) => s.accepted);
   const seen = useCurrencyOnboardingStore((s) => s.seen);
   const dismiss = useCurrencyOnboardingStore((s) => s.dismiss);
@@ -59,7 +59,7 @@ export function CurrencyOnboardingModal({ user, preferencesReady }: { user: User
   // every fresh device can flash the prompt before the saved `seen` value
   // arrives. Signed-out visitors can configure currencies after signing in.
   const hasSavedCurrencySelection = Array.isArray(enabledCodes) && enabledCodes.length > 0;
-  const shouldShow = !!user && preferencesReady && termsAccepted && !seen && !hasSavedCurrencySelection;
+  const shouldShow = !!user && preferencesReady && accountDataReady && termsAccepted && !seen && !hasSavedCurrencySelection;
   useEffect(() => {
     if (shouldShow && enabledCodes === null) setEnabledCodes([detectPrimaryCurrency()]);
   }, [shouldShow, enabledCodes, setEnabledCodes]);
