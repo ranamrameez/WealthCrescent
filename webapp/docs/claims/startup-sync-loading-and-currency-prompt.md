@@ -1,0 +1,34 @@
+# Startup cloud-loading and currency preference prompt
+
+**Status:** In progress  
+**Requested:** 2026-12-13  
+**Branch:** `fix/startup-sync-loading-and-currency-prompt`  
+**Scope:** Web startup loading presentation and account-scoped currency onboarding timing.
+
+## Requirements
+
+1. Keep the normal WealthCrescent shell visible during auth/cloud startup.
+2. Do not expose financial data until every active-UID workbook has a confirmed cloud snapshot or explicit empty snapshot.
+3. Show concise startup sync feedback as a toast; do not replace the app with a module-status console/page.
+4. Do not show currency onboarding until the active signed-in account profile has loaded.
+5. Do not ask again when the account already has a saved currency selection or onboarding completion marker.
+6. Keep signed-out browsing available without asking the visitor to save an account-owned currency preference.
+
+## Implementation
+
+- Startup shell + existing opaque `LoadingSurface` skeleton; original cloud-readiness gate remains unchanged.
+- One toast for startup wait/failure; failed reads still hide financial data and expose recovery export.
+- `useSyncCurrencyPreference` returns readiness for the current UID; currency onboarding waits for it.
+- A non-empty saved currency selection counts as configured.
+
+## Acceptance
+
+- [ ] Focused hook/component/loading tests pass.
+- [ ] Full webapp test suite passes.
+- [ ] Both TypeScript projects and production build pass.
+- [ ] Documentation link checks pass.
+- [ ] Exact PR head CI passes.
+- [ ] Read-only browser verifies normal shell + skeleton while loading, then normal dashboard after cloud readiness.
+- [ ] Read-only browser verifies returning account does not see the currency prompt flash.
+- [ ] No live financial writes, imports, resets, or account data experiments.
+
