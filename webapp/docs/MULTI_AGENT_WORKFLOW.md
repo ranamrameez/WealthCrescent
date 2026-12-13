@@ -49,7 +49,7 @@ Use the same claim ID across platform work and cross-link dependencies in PRs. A
 
 ## Active follow-ups
 
-- `bank-pdf-import-ubl`: PR [#197](https://github.com/ranamrameez/WealthCrescent/pull/197) owns UBL multi-column bank PDF parsing and its regression/documentation updates. Started from current `main`; keep the supplied account statement out of the repository.
+- **Completed — `bank-pdf-import-ubl`:** PR [#197](https://github.com/ranamrameez/WealthCrescent/pull/197) merged into `main` as `13ae0d0a01642a9386c3249cde397131cff6eadf`. UBL multi-column PDF parsing, conservative one-to-one matching, additive import choices and regression/documentation updates are complete. The supplied private account statement was not committed.
 - Check open PRs for current claims. The dashboard movement slices below are merged.
 
 ### Completed dashboard movement slices
