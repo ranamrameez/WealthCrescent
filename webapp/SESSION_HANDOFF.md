@@ -1,3 +1,10 @@
+## 2026-12-13 — reliable account statement-import action
+
+- Fixed the account Transactions card's **Import transactions** action. The action dispatched `bank:open-import`, but its listener and file input were mounted inside the collapsible Transactions card. When that card was closed, `StandardCard` unmounted its children and the event had no listener.
+- The compact `ImportStatementSection` now mounts as a sibling of `StandardPageSections` in `AccountDetailPage`. It remains account-scoped and mounted while the Transactions card is collapsed, so the existing user-gesture file picker, column mapping, duplicate review and import flow remain unchanged.
+- Combined with this branch's cloud-only web persistence changes; no localStorage recovery snapshot is automatically uploaded. Existing authenticated UID isolation and cloud conflict guards remain in place.
+- Commit: `a5bbfe4ada1bcddfccdebbaf0bc9bc8b7cb31ce5`. Exact-head CI is running; do not merge until web tests, both TypeScript projects, production build, docs links and Android verification complete successfully. Signed-out browser smoke and deployed Pages verification remain separate release gates.
+- UBL PDF parser PR #197 remains separate and is not included in this fix; its last recorded full test run had one failing UBL opening-balance regression test.
 # 2026-12-08 — Web-only cloud-only persistence release checkpoint
 
 ## User and release boundary
