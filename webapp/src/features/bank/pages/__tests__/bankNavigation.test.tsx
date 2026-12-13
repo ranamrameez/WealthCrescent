@@ -8,6 +8,10 @@ import { TopBar } from '../../../../components/TopBar';
 import { useBankWorkbookStore } from '../../../../store/bankWorkbookStore';
 import { createEmptyBankWorkbook } from '../../../../store/defaultBankWorkbook';
 
+vi.mock('../../../../components/ConfirmDialog', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../components/ConfirmDialog')>(),
+  confirmDialog: async () => true,
+}));
 vi.mock('react-chartjs-2', () => ({ Bar: () => <div>Bar chart</div>, Line: () => <div>Line chart</div>, Doughnut: () => <div>Doughnut chart</div> }));
 const session = vi.hoisted(() => ({ owner: undefined as string | undefined }));
 vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => !!session.owner }));
@@ -33,7 +37,7 @@ beforeEach(() => {
   ];
   useBankWorkbookStore.setState({ workbook });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); session.owner = undefined; vi.useRealTimers(); });
 
 function show(url: string) {
   return render(<MemoryRouter initialEntries={[url]}><TopBar /><Routes>

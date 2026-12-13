@@ -68,4 +68,13 @@ describe('Consistent navigation and presentation',()=>{
     fireEvent.click(screen.getByRole('button',{name:/Advanced options/}));
     expect(screen.queryByText('Existing controls')).toBeNull();
   });
+  it('shows Data Management import, export and clear under Organize', () => {
+    render(<MemoryRouter initialEntries={['/organize/data-management/import']}><CategoryNav /></MemoryRouter>);
+    expect(categoryForPath('/organize/data-management/import')).toBe('organize');
+    expect(screen.getByRole('link', { name: 'Data Management' })).toHaveAttribute('href', '/organize/data-management/import');
+    expect(screen.getByRole('link', { name: 'Import' })).toHaveAttribute('href', '/organize/data-management/import');
+    expect(screen.getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/organize/data-management/export');
+    expect(screen.getByRole('link', { name: 'Clear' })).toHaveAttribute('href', '/organize/data-management/clear');
+  });
+
 });
