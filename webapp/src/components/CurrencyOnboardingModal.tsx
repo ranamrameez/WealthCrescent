@@ -58,7 +58,8 @@ export function CurrencyOnboardingModal({ user, preferencesReady }: { user: User
   // profile before deciding whether onboarding is still needed; otherwise
   // every fresh device can flash the prompt before the saved `seen` value
   // arrives. Signed-out visitors can configure currencies after signing in.
-  const shouldShow = !!user && preferencesReady && termsAccepted && !seen;
+  const hasSavedCurrencySelection = Array.isArray(enabledCodes) && enabledCodes.length > 0;
+  const shouldShow = !!user && preferencesReady && termsAccepted && !seen && !hasSavedCurrencySelection;
   useEffect(() => {
     if (shouldShow && enabledCodes === null) setEnabledCodes([detectPrimaryCurrency()]);
   }, [shouldShow, enabledCodes, setEnabledCodes]);
