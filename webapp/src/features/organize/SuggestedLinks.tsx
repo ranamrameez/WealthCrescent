@@ -16,6 +16,7 @@ interface Inbox {
   ready: boolean;
   rows: SuggestedLink[];
   autoPopup: boolean;
+  preferencesReady: boolean;
   scan: () => void;
   open: () => void;
   close: () => void;
@@ -34,12 +35,17 @@ export function useRepeatTransferReadiness() {
 export function SuggestedLinksProvider({ owner, owners, children }: { owner?: string; owners: SuggestedLinkOwners; children: ReactNode }) {
   const { cash, bank, cards, subscriptions, categories, qse, psx, funds, transfers } = owners;
   const [prefs, setPrefs] = useState(() => readSuggestedLinkPreferences(owner));
+  const [preferencesReadyOwner, setPreferencesReadyOwner] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     setPrefs(readSuggestedLinkPreferences(owner));
+    setPreferencesReadyOwner(null);
     if (!owner) return () => { active = false; };
     void loadSuggestedLinkPreferences(owner).then(value => {
-      if (active) setPrefs(value);
+      if (active) {
+        setPrefs(value);
+        setPreferencesReadyOwner(owner);
+      }
     }).catch(error => {
       if (active) setStatus(error instanceof Error ? error.message : 'Review preferences could not be loaded from cloud.');
     });
@@ -48,6 +54,7 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
   const [rows, setRows] = useState<SuggestedLink[]>([]);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState('');
+  const preferencesReady = !!owner && preferencesReadyOwner === owner;
   const ready = !!owner && canScanSuggestedLinks(owner, owners);
   const scan = useCallback(() => {
     if (!owner) return [];
@@ -55,6 +62,10 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
   }, [owner, cash, bank, cards, subscriptions, categories, qse, psx, funds, transfers, prefs.rejected]);
   const updatePrefs = async (next: SuggestedLinkPreferences) => {
     if (!owner) return false;
+    if (!preferencesReady) {
+      setStatus('Review preferences are still loading. Try again shortly.');
+      return false;
+    }
     try {
       await saveSuggestedLinkPreferences(owner, next);
       setPrefs(next);
@@ -74,18 +85,18 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
       clearTimeout(timer);
       timer = setTimeout(() => {
         const next = scan();
-        if (prefs.popup && next.some(row => !previous.has(row.id))) setOpen(true);
+        if (preferencesReady && prefs.popup && next.some(row => !previous.has(row.id))) setOpen(true);
         previous = new Set(next.map(row => row.id));
         setRows(next);
       }, 350);
     });
     return () => { clearTimeout(timer); stop(); };
-  }, [scan, prefs.popup]);
+  }, [scan, prefs.popup, preferencesReady]);
   const inbox: Inbox = {
-    owner, ready, repeatTransferReady: !!owner && bank === owner && transfers === owner,
-    repeatTransferCategoriesReady: !!owner && categories === owner, rows: ready ? rows : [], status,
-    reviewed: ready && owner ? getReviewedSubscriptionPayments(owner, owners) : [],
-    autoPopup: prefs.popup, open: () => setOpen(true), close: () => setOpen(false),
+    owner, ready, preferencesReady, repeatTransferReady: !!owner && bank === owner && transfers === owner,
+    repeatTransferCategoriesReady: !!owner && categories === owner, rows: ready && preferencesReady ? rows : [], status,
+    reviewed: ready && preferencesReady && owner ? getReviewedSubscriptionPayments(owner, owners) : [],
+    autoPopup: preferencesReady && prefs.popup, open: () => setOpen(true), close: () => setOpen(false),
     setAutoPopup: popup => { void updatePrefs({ ...prefs, popup }); },
     scan: () => {
       const next = scan();
@@ -93,7 +104,7 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
       setStatus(next.length ? `${next.length} suggestions to review.` : 'No matching payments found.');
     },
     decide: async (row, accept) => {
-      if (!ready || row.owner !== owner) return;
+      if (!ready || !preferencesReady || row.owner !== owner) return;
       setStatus('');
       try {
         if (accept) {
@@ -143,11 +154,11 @@ function InboxContent({ inbox }: { inbox: Inbox }) {
   const { rows, controls } = useTablePagination(inbox.rows);
   return <div className="stack-md">
     <div className="row gap-sm">
-      <StandardButton size="small" disabled={!inbox.ready} onClick={inbox.scan}>Scan now</StandardButton>
-      <label><input type="checkbox" checked={inbox.autoPopup} onChange={event => inbox.setAutoPopup(event.target.checked)} /> Open a popup for new suggestions</label>
+      <StandardButton size="small" disabled={!inbox.ready || !inbox.preferencesReady} onClick={inbox.scan}>Scan now</StandardButton>
+      <label><input type="checkbox" checked={inbox.autoPopup} disabled={!inbox.preferencesReady} onChange={event => inbox.setAutoPopup(event.target.checked)} /> Open a popup for new suggestions</label>
     </div>
     {inbox.status && <p role="status">{inbox.status}</p>}
-    {!inbox.ready ? <p>Wait for your payment and link workbooks to sync.</p> : !inbox.rows.length && <p>No suggestions to review.</p>}
+    {!inbox.preferencesReady ? <p>Loading account review preferences…</p> : !inbox.ready ? <p>Wait for your payment and link workbooks to sync.</p> : !inbox.rows.length && <p>No suggestions to review.</p>}
     {rows.length > 0 && controls}
     {rows.map(row => <article key={row.id} className="card stack-sm">
       {row.kind === 'transfer' ? <>
