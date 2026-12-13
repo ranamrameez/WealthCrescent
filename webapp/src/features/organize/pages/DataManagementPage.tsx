@@ -39,7 +39,7 @@ export function DataManagementPage() {
   const [fileBusy, setFileBusy] = useState(false);
   const [clearText, setClearText] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const account = useMemo(() => accounts.find(item => item.id === accountId) ?? accounts.find(item => item.isActive !== false) ?? null, [accounts, accountId]);
+  const account = useMemo(() => accounts.find(item => item.id === accountId) ?? null, [accounts, accountId]);
 
   const close = () => navigate('/organize/categories');
 
