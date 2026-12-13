@@ -1,0 +1,35 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { User } from 'firebase/auth';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CurrencyOnboardingModal } from '../CurrencyOnboardingModal';
+import { useCurrencyOnboardingStore } from '../../store/currencyOnboardingStore';
+import { useEnabledCurrenciesStore } from '../../store/enabledCurrenciesStore';
+import { useTermsStore } from '../../store/termsStore';
+
+const user = { uid: 'account-a' } as User;
+
+beforeEach(() => {
+  useTermsStore.setState({ accepted: true });
+  useCurrencyOnboardingStore.setState({ seen: false });
+  useEnabledCurrenciesStore.setState({ enabledCodes: ['QAR'] });
+});
+
+afterEach(cleanup);
+
+describe('CurrencyOnboardingModal', () => {
+  it('waits for the signed-in account profile before showing the preference prompt', () => {
+    render(<CurrencyOnboardingModal user={user} preferencesReady={false} />);
+    expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
+  });
+
+  it('shows the prompt after the account profile confirms onboarding is still needed', () => {
+    render(<CurrencyOnboardingModal user={user} preferencesReady />);
+    expect(screen.getByText('Which currencies do you use?')).toBeInTheDocument();
+  });
+
+  it('does not ask signed-out visitors to set an account-owned currency preference', () => {
+    render(<CurrencyOnboardingModal user={null} preferencesReady />);
+    expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
+  });
+});
