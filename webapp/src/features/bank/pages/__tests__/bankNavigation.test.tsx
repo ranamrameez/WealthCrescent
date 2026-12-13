@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { CreditCardDetailPage } from '../CreditCardsSection';
 import { useCreditCardWorkbookStore } from '../../../../store/creditCardWorkbookStore';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
