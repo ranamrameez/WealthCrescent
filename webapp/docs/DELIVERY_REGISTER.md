@@ -1,5 +1,10 @@
 See [Statement imports and repeat transfers](STATEMENT_IMPORTS.md) for supported formats, module coverage, and follow-up work.
 
+## UBL bank PDF import — PR #197
+
+Claim `bank-pdf-import-ubl` extends the existing selectable-text PDF parser for UBL statements with Date, Particulars, Inst. No., Debit, Credit and Balance columns. It preserves the account-scoped Bank import/review flow, joins wrapped particulars, signs debits negative and credits positive, and excludes the opening/running balance from transactions. The Bank importer uses conservative one-to-one matching by posting date, signed amount and exact normalized narration/description. Date + signed amount alone is not a safe identity; differently labelled manual entries remain unmatched rather than being silently replaced. Focused parser and matching regressions are included. Account-scoped clear/reimport actions remain a separate acceptance item: durable recoverable before-images and transfer unlink/preserve behavior are prerequisites, and the existing Bank import flow does not yet expose a dedicated account-scoped before-image plus atomic linked-transfer unlink/preserve transaction. PR #198's cloud-only persistence and cloud backup do not by themselves implement that destructive account-scoped operation. The supplied statement is private test evidence only and must not be committed.
+
+
 # Web frontend delivery register
 
 ## User, client and release-safety boundary — 2026-12-07
@@ -52,3 +57,7 @@ Web Agent 1, 2026-11-29 (Qatar). Verify the shared canvas in every selectable th
 ## Cash balance read extraction
 
 Web Agent 1, 2026-11-29 (Qatar). Extract the Cash overview's cleared and pending balance read into a portable application query. Use the existing calculation engine and prove native-currency parity with synthetic data. This slice prepares the Cash read contract independently of the dashboard account-summary work in #142. API exposure and client cutover follow backend implementation.
+
+## Account-scoped clear and reimport — PR #197 acceptance update
+
+User-confirmed on 2026-12-06: each entity/sub-module detail page that owns statement import must provide **Clear This Account**, **Clear All and Import**, and **Import Unique Only**. Bank account clearing is scoped to the selected account. For every linked transfer side removed from that account, delete only the link record and preserve the other side as a standalone unlinked record in its own module/account. Do not cascade-delete counterparts or touch unrelated accounts. Do not deduplicate by date + signed amount alone. Preserve unaffected manual descriptions/categories. Require explicit confirmation and a durable recoverable before-image before destructive changes; abort when backup creation fails. Add regression tests for counterpart preservation, account isolation, rollback/recovery, and safe unique matching. This acceptance update supersedes the earlier date+amount matching and replace-duplicates assumption.

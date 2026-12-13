@@ -44,7 +44,7 @@ Use **Import QSE trades** on the main Dashboard or the QSE Dashboard to review a
 
 ## Current session handoff
 
-For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-11-05 — financial correctness is the priority on the existing branch / draft PR #51.** Source through 44018f7b is published on PR #51 and passed GitHub Actions #432. The newer Banking aggregate/budget and App Data removal changes are tracked in the current handoff. The handoff records exact local tests/build results and pending final-suite/browser/CI validation. Nothing has been merged to main in this continuation.
+For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-12-13 — UBL bank PDF import is implemented and validated on PR #197.** The parser supports UBL Debit/Credit tables, wrapped particulars, repeated headers, opening-balance exclusion and running-balance exclusion. Bank statement matching is conservative and one-to-one; **Import Unique Only** and **Import All Rows** are additive and never overwrite existing transactions. Account-scoped clear/reimport remains a separate safety task requiring a durable before-image and atomic linked-transfer unlink/preserve behavior; see `SESSION_HANDOFF.md`.
 
 - **Planning service migration (2026-11-04, PR #51):** PlanningPage and FinancePlansHierarchy obtain activities, recurring items, summary amounts, statuses and chart data through cached application queries and CalculationEngine. Shared payment/group editors dispatch authenticated service commands for saves, deletions and finance relinking, retaining stale-edit and completed-history checks. Monthly category and module totals now stay separate by currency and follow category/direction filters. This is a feature-branch checkpoint, not a completed app-wide migration or auto-pay release.
 
@@ -10137,6 +10137,8 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 
 ## Done
 
+- **UBL bank PDF import (2026-12-13, PR #197):** selectable-text UBL Date / Particulars / Inst. No. / Debit / Credit / Balance statements are parsed with wrapped particulars, repeated page headers, signed debit/credit values, opening-balance exclusion and running-balance exclusion. Blank/dash zero cells are accepted; malformed dated rows and ambiguous amounts fail closed. Existing transactions are matched one-to-one by posting date, signed amount and exact normalized narration. Import Unique Only and Import All Rows are additive; the importer no longer offers an overwrite/Replace duplicates action. Code-bearing PR head `fd144e5cc11a32b805b0964983fdbb40bac4cef8` passed Actions #1039 (**221 test files / 1,621 tests**), both TypeScript projects and production build; documentation links #241 also passed. The supplied UBL statement remains private and is not in the repository.
+
 - Currency budgets can review and add new budget definitions from CSV in a single batch. Each row must specify its native currency and a unique ID. The shared batch editor can set multiple month-specific limits without changing default limits or currencies.
 
 - Currency budgets exports monthly balances and contributing allocation details for the selected report dates.
@@ -10168,6 +10170,8 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 - **Net Worth home dashboard rebuild (2026-11-04, PR #49 merged):** the `/net-worth` home page now has URL-backed 7d/30d/90d/6m/12m/YTD/all/custom reporting ranges, exact-period cleared Cash/Bank flow and net-worth movement, full selected-range monthly analytics, per-currency insights, activity-only currency coverage, FX warnings, and collapsible flat section headers. Current balances remain live; upcoming planned activity uses its separate 30-day forward-looking horizon. Monthly cash-flow/category/rental totals and drill-downs respect exact selected dates; net-worth trend points remain month-end/current-day snapshots. PR #49 squash-merged as `efaa8b2e4a6da1cd9b6ffdc2728afcf94fedc690`. Actions run #399 passed 142 test files / 1,132 tests, both TypeScript checks, and the production build on the identical PR-head tree. Manual browser review and reconciliation against imported broker statements remain outstanding follow-ups. See `SESSION_HANDOFF.md` and `docs/net-worth-dashboard.md`.
 
 ## Pending
+
+- **Account-scoped bank clear/reimport safety:** implement Clear This Account and Clear All and Import only after a durable account-scoped before-image and atomic transfer unlink/preserve workflow are available. Preserve the other side of each linked transfer as a standalone record; abort if recovery cannot be saved. See `docs/DELIVERY_REGISTER.md`.
 
 - Verify the receipt archive restore flow on desktop and mobile. Then complete the remaining [delivery acceptance](docs/CURRENT_DELIVERY_STATUS.md) for PR #51.
 
@@ -11588,3 +11592,5 @@ Dashboard headline movement, Analytics/monthly actuals and Money in/out now shar
 Currency-owned budgets are now in Planning: category/project scopes, monthly limits/overrides, cleared usage, explicit partial allocations/refunds, unallocated/ambiguous rows and selectable rollover. Forty focused tests and build passed; current-head CI remains required. Legacy Bank targets are not converted. Dedicated budget import/batch/export, identity/import hardening and pending/planned reservations remain open.
 
 Collection-aware movement/budget identities now preserve same-ID records from different native collections. Legacy allocation aliases resolve only when unique; explicit link matching cannot hide an unrelated same-ID trade or plan. Identity checks: 44 focused tests and final build passed. Actions 444 passed the preceding budget head (170 files / 1,297 tests).
+
+- **Bank statement matching correction (2026-12-06, PR #197):** Bank import no longer requires manually entered descriptions to equal bank narration. Matching uses posting date + signed amount and consumes existing rows one-to-one, so multiple same-day transactions with the same amount are not collapsed. Added focused matching tests; full validation is pending.

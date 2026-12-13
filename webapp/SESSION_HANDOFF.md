@@ -1,10 +1,19 @@
+## 2026-12-13 — UBL bank PDF import and conservative matching (PR #197)
+
+- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. The code-bearing tree at `fd144e5cc11a32b805b0964983fdbb40bac4cef8` passed exact-head Actions #1039: **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. Subsequent handoff updates are documentation-only.
+- UBL parser supports Date / Particulars / Inst. No. / Debit / Credit / Balance, repeated page headers, positioned columns, wrapped particulars, blank/dash zero cells, negative debit / positive credit, and opening/running-balance exclusion. Malformed dated rows, missing columns, invalid amounts and ambiguous debit/credit rows fail closed.
+- Bank matching is one-to-one by posting date, signed amount and exact normalized narration. Date + amount alone is not identity. **Import Unique Only** and **Import All Rows** only add records; the unsafe **Replace duplicates** action was removed.
+- Corrected the prior CI regression expectation: the valid 60,000 debit row was parsed correctly but omitted from the expected fixture.
+- Exact-head Actions: Webapp checks #1039 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. The private UBL statement was not added to the repository.
+- Account-scoped **Clear This Account** and **Clear All and Import** remain separate work. They require a durable account-scoped before-image and an atomic unlink operation that removes only the selected account's transfer side/link while preserving the counterpart as an unlinked record. Do not add destructive controls until rollback and linked-counterpart regression tests pass.
+- PR #197 is validated and ready for merge; do not merge until the PR head remains unchanged and GitHub reports it mergeable.
+
 ## 2026-12-13 — reliable account statement-import action
 
 - Fixed the account Transactions card's **Import transactions** action. The action dispatched `bank:open-import`, but its listener and file input were mounted inside the collapsible Transactions card. When that card was closed, `StandardCard` unmounted its children and the event had no listener.
 - The compact `ImportStatementSection` now mounts as a sibling of `StandardPageSections` in `AccountDetailPage`. It remains account-scoped and mounted while the Transactions card is collapsed, so the existing user-gesture file picker, column mapping, duplicate review and import flow remain unchanged.
-- Combined with this branch's cloud-only web persistence changes; no localStorage recovery snapshot is automatically uploaded. Existing authenticated UID isolation and cloud conflict guards remain in place.
-- Commit: `a5bbfe4ada1bcddfccdebbaf0bc9bc8b7cb31ce5`. Exact-head CI is running; do not merge until web tests, both TypeScript projects, production build, docs links and Android verification complete successfully. Signed-out browser smoke and deployed Pages verification remain separate release gates.
-- UBL PDF parser PR #197 remains separate and is not included in this fix; its last recorded full test run had one failing UBL opening-balance regression test.
+- Included in merged PR #198 (`e144d3f06ce33a890c8715afab19c84e5052d53c`) with cloud-only web persistence, UID-scoped RTDB data and cloud conflict guards. GitHub Pages deployment run #295 completed successfully. No legacy local recovery snapshot is automatically uploaded.
+- The separate UBL PDF parser and safe matching work is in PR #197; its current exact-head validation passed 221 test files / 1,621 tests, both TypeScript projects, production build and documentation links. See the 2026-12-13 section below.
 # 2026-12-08 — Web-only cloud-only persistence release checkpoint
 
 ## User and release boundary
@@ -51,6 +60,10 @@
 3. Re-run checks on the final exact head. Confirm the PR base is still current and no unrelated PR changes are included.
 4. Mark PR #198 ready and merge only after all required gates pass.
 5. Verify the Pages deployment and perform a read-only smoke check. Keep Android preview publication manual-only.
+
+## 2026-12-06 — UBL debit/credit PDF import (PR #197)
+
+Claim `bank-pdf-import-ubl` is in progress on [PR #197](https://github.com/ranamrameez/WealthCrescent/pull/197), branch `work/bank-pdf-import-ubl`, based on current `main`. The existing bank PDF parser now recognizes the UBL Date / Particulars / Inst. No. / Debit / Credit / Balance layout, normalizes debit/credit signs, skips the opening-balance row, ignores the running balance, and joins wrapped particulars. Focused parser regressions and import documentation are added. A further safety review found that date + signed amount is not a reliable transaction identity: manual transactions and independent/linked transfer legs can share those values. Matching is now conservative and requires posting date, signed amount and exact normalized narration/description, consumed one-to-one. Differently labelled manual entries remain unmatched; this may create a duplicate rather than risk overwriting a distinct record. The UBL test fixtures were corrected to use actual tab separators after exact-head CI exposed the escaped-tab issue. Account clear/reimport actions are NOT implemented: server-owned durable before-image support is proposed but not enabled, while Bank currently persists to browser local storage. Do not add destructive clear actions until backup/recovery and transfer unlink/preserve behavior are implemented and tested. Exact-head CI, browser acceptance and merge remain pending. The supplied 15-page statement remains outside the repository.
 
 ## 2026-11-22 — PR #51 merged and follow-up ownership
 
@@ -892,3 +905,7 @@ Regression coverage includes separate same-category/module currencies, filters, 
 Local interactive review now works through the in-app browser and local Vite server. Checked Planning overview, category/module budget view switching, recurring-plan navigation and opening/cancelling an occurrence editor. Browser error log was empty at that checkpoint. No user financial records were saved or deleted. Other dashboard/mobile/write-flow acceptance is still outstanding.
 
 Next: introduce transaction-safe persistence before scheduled auto-pay. useWorkbookCloudSync currently writes whole workbooks with set(), so simply appending backend-created ledger entries can lose them to a stale client write. Scheduler, occurrence execution history, pending-ledger creation, settlement/void commands and the remaining UI/module service migration are still outstanding. Keep PR #51 draft; do not merge on this slice alone.
+
+## 2026-12-06 — UBL import safety requirements confirmed
+
+The user confirmed that account reset must unlink rather than cascade-delete linked transfer counterparts. For the selected account, remove its ledger side and the inter-entity link record; retain the other side as an independent, unlinked record in its own account/module. The requested account actions are **Clear This Account**, **Clear All and Import**, and **Import Unique Only**. Clear and replacement must be strictly scoped to the selected entity, explicitly confirmed, and guarded by a durable recoverable before-image (abort if backup fails). Date + signed amount is not sufficient for unique matching; manual descriptions and linked transfer legs must not be discarded by false duplicate matches. Preserve unaffected manual descriptions/categories. These requirements are recorded in the PR #197 conversation and `docs/STATEMENT_IMPORTS.md` / `docs/DELIVERY_REGISTER.md`. Implementation, regression tests, exact-head CI, build, browser acceptance and merge remain outstanding.

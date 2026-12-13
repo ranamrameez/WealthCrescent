@@ -616,12 +616,12 @@ licensing is required for that, so it's manual entry or statement import only).
   **Real** vs. **Planned** total balance for that account's currency, with the same two
   display checkboxes. "Mark as done" turns a plan into a real transaction on that account
   while keeping the plan around, now shown as "Done."
-- **Import statement tab**: pick the target account, choose a CSV file exported from your
-  bank, then map which column is Date/Description/Amount (every bank's export looks
-  different, so this asks you rather than guessing) — check "Flip sign" if your bank
-  exports spending as positive numbers. Preview the first 5 mapped rows, then import. This
-  is intentionally a simple column-mapping tool, not a parser for every specific bank
-  format.
+- **Import transactions**: open the target bank account, go to its Transactions section,
+  and choose **Import transactions**. Select a CSV or supported selectable-text PDF, map
+  Date/Description/Amount when needed, review the preview and duplicate summary, then
+  import. UBL-style PDF statements with separate Debit and Credit columns are supported:
+  debits become negative amounts, credits become positive amounts, wrapped particulars are
+  joined, and the opening/running balances are excluded.
 - **Analytics tab**: pick an account (each chart is scoped to it, not a currency, since a
   bank account's history is naturally one account's own data) — a balance-over-time chart, a
   category breakdown of your spend (income categories aren't mixed in, since a doughnut of
