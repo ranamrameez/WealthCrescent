@@ -24,16 +24,19 @@ function OrderReview({ preview: initialPreview, close, allowCoverage }: { previe
   const [showAll, setShowAll] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const { rows, controls } = useTablePagination(showAll ? preview.rows : preview.rows.filter(row => row.status !== 'existing'));
   const newIds = preview.rows.filter(row => row.status === 'new').map(row => row.fill.sourceId);
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
-      const added = applyAhlOrderReview(preview, selected);
+      const added = await applyAhlOrderReview(preview, selected);
       toast(`Imported ${added} AHL fills and removed ${preview.removals.length} app-only trades.`);
       close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save fills.');
-    }
+    } finally { setSaving(false); }
   };
 
   return <div className="stack-md">
@@ -56,7 +59,7 @@ function OrderReview({ preview: initialPreview, close, allowCoverage }: { previe
     <div className="row gap-sm">
       {!preview.coverage && <><StandardButton tone="secondary" disabled={!newIds.length} onClick={() => setSelected(new Set(newIds))}>Select all new fills</StandardButton>
       <StandardButton tone="secondary" disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</StandardButton></>}
-      <StandardButton disabled={!preview.coverage && !selected.size} onClick={save}>{preview.coverage ? 'Apply statement reconciliation' : `Import selected (${selected.size})`}</StandardButton>
+      <StandardButton disabled={saving || (!preview.coverage && !selected.size)} onClick={() => void save()}>{saving ? 'Saving to cloud…' : preview.coverage ? 'Apply statement reconciliation' : `Import selected (${selected.size})`}</StandardButton>
       <label><input type="checkbox" checked={showAll} onChange={event => setShowAll(event.target.checked)} /> Show existing matches</label>
     </div>
     <div className="table-scroll">

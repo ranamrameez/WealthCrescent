@@ -42,6 +42,7 @@ function CashTransferReview({ preview, fileName, close }: { preview: PsxCashPrev
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const newRows = preview.rows.filter(row => row.status === 'new');
   const list: ReviewRow[] = [...preview.rows,
     ...preview.existingOnly.map(source => ({ source, status: 'existing' as const, candidates: [] as [] }))];
@@ -50,15 +51,18 @@ function CashTransferReview({ preview, fileName, close }: { preview: PsxCashPrev
     `${source.date} ${source.type} ${source.gross} ${source.description ?? ''} ${'accountName' in source ? source.accountName ?? '' : ''}`
       .toLowerCase().includes(search.trim().toLowerCase()),
   ));
-  const apply = () => {
+  const apply = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
-      const { added, reconciled } = applyPsxCashTransfers(preview, choices);
+      const { added, reconciled } = await applyPsxCashTransfers(preview, choices);
       toast(`Added ${added} and reconciled ${reconciled} PSX cash transfers.`);
       close();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save cash transfers.');
-    }
+    } finally { setSaving(false); }
   };
+
   const sourceLabel = preview.statement ? 'Statement' : 'Bank';
   return <Modal title={preview.statement ? 'Review cash statement' : 'Sync PSX AHL bank transfers'} onClose={close} widthClass="60" manageFocus>
     <div className="stack-md">

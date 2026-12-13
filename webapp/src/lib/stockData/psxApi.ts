@@ -24,11 +24,7 @@ export async function requestPsxDataset(path: string) {
 export function fetchPsx<T = unknown>(path: string, ttl = PSX_CACHE_MS): Promise<PsxResponse<T>> {
   if (!validPsxPath(path)) return Promise.reject(new Error('Unsupported PSX dataset.'));
   const key = 'psx-api:' + path;
-  let saved = memory.get(key);
-  if (!saved) try {
-    const value = JSON.parse(localStorage.getItem(key) || 'null');
-    if (value?.value?.meta?.timestamp && 'data' in value.value && Number.isFinite(value.at)) saved = value;
-  } catch { /* optional cache */ }
+  const saved = memory.get(key);
   if (saved && Date.now() - saved.at < ttl) return Promise.resolve(saved.value as PsxResponse<T>);
   const existing = pending.get(path);
   if (existing) return existing as Promise<PsxResponse<T>>;
@@ -47,7 +43,6 @@ export function fetchPsx<T = unknown>(path: string, ttl = PSX_CACHE_MS): Promise
       value.stale = !!value.stale || Date.now() - entry.fetchedAt > ttl;
       const stored = { at: value.stale ? 0 : entry.fetchedAt, value };
       memory.set(key, stored);
-      try { localStorage.setItem(key, JSON.stringify(stored)); } catch { /* memory cache remains */ }
       if (value.stale && auth?.currentUser) void requestPsxDataset(path).catch(() => { /* cached data remains usable */ });
       return value;
     } catch (error) {

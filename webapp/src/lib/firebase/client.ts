@@ -28,7 +28,7 @@ try {
   db = getDatabase(app);
   ready = true;
 } catch (e) {
-  console.warn('Firebase failed to initialize — cloud sync disabled, saving locally only.', e);
+  console.error('Firebase failed to initialize — cloud-backed data operations are unavailable.', e);
 }
 
 export { app, auth, db, ready as firebaseReady };

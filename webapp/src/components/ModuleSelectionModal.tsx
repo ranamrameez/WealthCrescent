@@ -10,13 +10,7 @@ export const APP_MODULES = [
   ['subscriptions', 'Subscriptions'], ['planning', 'Planning'],
 ] as const;
 export type AppModuleKey = typeof APP_MODULES[number][0];
-const storageKey = (uid?: string) => `wealthcrescent:modules:${uid ?? 'guest'}`;
-
-export function readSelectedModules(uid?: string): AppModuleKey[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(uid)) ?? 'null');
-    if (Array.isArray(saved)) return saved.filter((key): key is AppModuleKey => APP_MODULES.some(([id]) => id === key));
-  } catch { /* use defaults */ }
+export function readSelectedModules(_uid?: string): AppModuleKey[] {
   return APP_MODULES.map(([id]) => id);
 }
 
@@ -26,7 +20,7 @@ export function ModuleSelectionModal({ uid, onClose, onSaved }: { uid?: string; 
   const toggle = (key: AppModuleKey) => setSelected((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
   const save = async () => {
     if (!uid) { toast('Sign in to save module preferences.'); return; }
-    try { await saveModulePreference(uid, selected); localStorage.setItem(storageKey(uid), JSON.stringify(selected)); onSaved?.(selected); onClose(); toast('Module preferences saved.'); }
+    try { await saveModulePreference(uid, selected); onSaved?.(selected); onClose(); toast('Module preferences saved.'); }
     catch (error) { toast(error instanceof Error ? error.message : 'Could not save module preferences.'); }
   };
   return <Modal title="Choose your modules" onClose={onClose}>

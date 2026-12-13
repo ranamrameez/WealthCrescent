@@ -12,7 +12,17 @@ vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn
 vi.mock('../../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'test' }) }));
 vi.mock('../../../../components/ConfirmDialog', () => ({ confirmDialog: vi.fn(async () => true) }));
 vi.mock('../../../../components/Toast', () => ({ toast: vi.fn() }));
+const cloud = vi.hoisted(() => ({ commit: vi.fn(), backup: vi.fn() }));
+vi.mock('../../../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
+vi.mock('../../../../services/finance/brokerStatementCoverage', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../../services/finance/brokerStatementCoverage')>();
+  return { ...actual, saveBrokerReconciliationBackup: (...args: unknown[]) => cloud.backup(...args) };
+});
 beforeEach(() => {
+  cloud.commit.mockReset().mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
+  cloud.backup.mockReset().mockResolvedValue(undefined);
   vi.mocked(confirmDialog).mockReset().mockResolvedValue(true);
   const workbook = createEmptyWorkbook();
   workbook.transactions = [{ id: 'buy', seq: 1, perTickerIndex: 1, globalTransactionIndex: 1, transactionIndex: 1, date: '2026-10-01', ticker: 'QNBK', action: 'BUY', shares: 10, price: 12, feeOverride: 3 }, { id: 'sell', seq: 2, perTickerIndex: 2, globalTransactionIndex: 2, transactionIndex: 2, date: '2026-10-02', ticker: 'QNBK', action: 'SELL', shares: 2, price: 13 }];
@@ -24,7 +34,15 @@ function show() {
   return render(<QseRecordActions kind="transactions" rows={[useWorkbookStore.getState().workbook.transactions[0]]} modifying={false} onModify={() => {}} />);
 }
 async function confirmColumnsAndReview() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Review mapped statement' }));
+  // File parsing is asynchronous. Wait for either the mapping action or a
+  // review dialog if a recognized layout was reviewed automatically.
+  await waitFor(() => {
+    if (screen.queryByRole('button', { name: 'Review mapped statement' }) ||
+        screen.queryByRole('dialog', { name: 'Review The Group statement' })) return;
+    throw new Error('Statement mapping has not finished.');
+  });
+  const mapped = screen.queryByRole('button', { name: 'Review mapped statement' });
+  if (mapped) fireEvent.click(mapped);
   return screen.findByRole('dialog', { name: 'Review The Group statement' });
 }
 function batch() { fireEvent.click(screen.getByRole('button', { name: 'Card options' })); fireEvent.click(screen.getByText('Batch edit')); }
@@ -219,6 +237,7 @@ it('reviews ledger mismatches, imports new cash events, and keeps precise matche
   fireEvent.click(within(review.getByRole('region', { name: /MARK 2026-11-01 SELL/ })).getByRole('checkbox'));
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (3)' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const after = useWorkbookStore.getState().workbook;
   expect(after.transactions.find(row => row.id === 'sale')?.price).toBe(1.835);
   expect(after.adjustments).toMatchObject([{ id: 'reward', amount: 0.34 }, { amount: 0 }]);
@@ -269,7 +288,7 @@ it('rejects an import if the broker ledger changes after review', async () => {
   useWorkbookStore.getState().updateTransaction(0, { price: 11 });
   fireEvent.click(review.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(review.getByRole('button', { name: 'Import selected records (1)' }));
-  expect(review.getByRole('alert')).toHaveTextContent('broker or its ledger changed');
+  expect(await review.findByRole('alert')).toHaveTextContent('broker or its ledger changed');
   expect(useWorkbookStore.getState().workbook.transactions).toHaveLength(2);
 });
 
@@ -290,6 +309,7 @@ it('inserts a selected same-day addition before its existing statement anchor wi
   const dialog = within(await confirmColumnsAndReview());
   fireEvent.click(dialog.getByRole('button', { name: 'Select all new records' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Import selected records (1)' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const result = useWorkbookStore.getState().workbook;
   expect(result.transactions).toHaveLength(2);
   expect(result.transactions.find(row => row.action === 'BUY')?.accountingOrder).toBe(1);
@@ -347,8 +367,9 @@ it('reconciles only a confirmed complete range and preserves consecutive identic
   const trades = useWorkbookStore.getState().workbook.transactions;
   expect(trades.map(trade => trade.id)).toEqual(['buy', 'sell', 'first', 'wrong', 'later']);
   expect(trades.find(trade => trade.id === 'wrong')).toMatchObject({ date: '2026-11-12', shares: 20, price: 21.75 });
-  const backup = Object.keys(localStorage).find(key => key.startsWith('wc:statement-reconciliation:qse:test:'));
-  expect(JSON.parse(localStorage.getItem(backup!)!).transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
+  expect(cloud.backup).toHaveBeenCalledWith('qse', 'test', expect.any(String), expect.any(String));
+  const backup = JSON.parse(cloud.backup.mock.calls[0][3] as string);
+  expect(backup.transactions.map((trade: { id: string }) => trade.id)).toContain('extra');
 });
 
 it('flags malformed statement dates before allowing any complete-range removals', async () => {

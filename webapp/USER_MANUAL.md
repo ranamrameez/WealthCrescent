@@ -1,6 +1,6 @@
 # WealthCrescent — User Manual
 
-[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
+[Open the supported live web app](https://ranamrameez.github.io/WealthCrescent/) · [Publishing and version details](../docs/APP_LINKS.md)
 
 This is the end-user guide — how to actually use the app. For project status/backlog see
 `README.md`; for developer/AI-continuity notes see the repo root's `CLAUDE.md`; for the
@@ -1146,7 +1146,7 @@ See [the detailed delivery checklist](docs/DELIVERY_CHECKLIST.md) for completed 
 
 ## Full cloud backup and reviewed restore
 
-On **App Data**, use **Export full cloud backup** after your edits finish syncing. It downloads one account snapshot containing the native financial workbooks and payment execution history together. **Export local workbooks** remains available for this device’s unsynced or offline data; that file does not contain cloud execution history.
+On **App Data**, use **Export full cloud backup** after your edits finish syncing. It downloads one account snapshot containing the native financial workbooks and payment execution history together. **Export device recovery data** creates a separate archive of current in-memory workbooks and legacy browser snapshots/preferences for owner review. The current web app does not save financial edits offline; this archive is not a cloud backup and cannot be restored automatically. It does not contain cloud payment execution history.
 
 Choose a JSON file to restore, then review the signed-in target account and modules shown in the confirmation. A backup containing execution history must include every module. An older workbook-only backup can still be restored when it would not overwrite existing payment execution history; otherwise use a full cloud backup. QSE’s raw cloud `workbook` key is also recognized.
 

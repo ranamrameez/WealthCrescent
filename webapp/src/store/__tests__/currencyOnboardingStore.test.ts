@@ -7,26 +7,17 @@ beforeEach(() => {
 });
 
 describe('useCurrencyOnboardingStore', () => {
-  it('defaults to unseen, zero-migration', () => {
+  it('defaults to unseen', () => {
     expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
   });
-
-  it('dismiss() flips seen and persists it', () => {
+  it('dismiss() flips seen for the current app session only', () => {
     useCurrencyOnboardingStore.getState().dismiss();
     expect(useCurrencyOnboardingStore.getState().seen).toBe(true);
-    expect(localStorage.getItem('WealthCrescent_currency_onboarding_seen_v1')).toBe('true');
+    expect(localStorage.getItem('WealthCrescent_currency_onboarding_seen_v1')).toBeNull();
   });
-
-  it('persists across a fresh load (simulates a reload)', () => {
+  it('reset() clears seen in memory on account switch', () => {
     useCurrencyOnboardingStore.getState().dismiss();
-    expect(localStorage.getItem('WealthCrescent_currency_onboarding_seen_v1')).toBe('true');
-  });
-
-  it('reset() clears seen back to false and removes the persisted flag (account switch)', () => {
-    useCurrencyOnboardingStore.getState().dismiss();
-    expect(useCurrencyOnboardingStore.getState().seen).toBe(true);
     useCurrencyOnboardingStore.getState().reset();
     expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
-    expect(localStorage.getItem('WealthCrescent_currency_onboarding_seen_v1')).toBeNull();
   });
 });

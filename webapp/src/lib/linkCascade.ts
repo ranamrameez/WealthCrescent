@@ -101,7 +101,7 @@ export function getLinkedSideRecord(cfg: LinkSideConfig, id: string): LinkSideRe
 /** Creates a linked transfer's two side records + the link record itself.
  * Code-review finding (PR #2): the three writes below aren't a real
  * database transaction — there's no way to make a client-only app with
- * per-store localStorage + independently-debounced Firebase pushes
+ * per-store in-memory updates + independently-debounced Firebase pushes
  * genuinely atomic. What this *can* do, and does: if a later write throws,
  * it rolls back every side record already written rather than leaving a
  * one-sided (or, per Sourcery's follow-up review, a written-but-unlinked)

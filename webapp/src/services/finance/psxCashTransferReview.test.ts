@@ -1,23 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePsxCashStatement, readPsxCashStatement } from '../../lib/psxCashStatement';
 import { createEmptyPSXWorkbook } from '../../store/defaultPsxWorkbook';
-import { PSX_WORKBOOK_STORAGE_KEY, usePSXWorkbookStore } from '../../store/psxWorkbookStore';
+import { usePSXWorkbookStore } from '../../store/psxWorkbookStore';
 import type { BankTransaction, BankWorkbook } from '../../types/bankWorkbook';
 import type { Transfer } from '../../types/workbook';
 import { applyPsxCashTransfers, bankCashSources, matchCashTransfers, preparePsxCashTransferReview, previewPsxCashTransfers } from './psxCashTransferReview';
 
+const cloud = vi.hoisted(() => ({ commit: vi.fn() }));
 vi.mock('../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'test-user' }) }));
+vi.mock('../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
 
 const brokerId = 'psx-al-habib-capital-markets';
 const header = ['Date', 'Description', 'Debit', 'Credit', 'Balance'];
 const example = ['Nov 02,2026', 'FUND TRANSFER VIA - CatRaast example', '0.00', '20,000.00', '20,000.00'];
-const transfer = (id: string, date = '2026-11-02', gross = 20000): Transfer =>
-  ({ id, date, gross, type: 'DEPOSIT', fee: 0 });
+const transfer = (id: string, date = '2026-11-02', gross = 20000): Transfer => ({ id, date, gross, type: 'DEPOSIT', fee: 0 });
 const bankRow = (id: string, description: string, overrides: Partial<BankTransaction> = {}): BankTransaction =>
   ({ id, accountId: 'ubl', date: '2026-11-06', description, amount: -20000, isDeposit: false, source: 'manual', ...overrides });
 
 describe('PSX cash-transfer reconciliation', () => {
   beforeEach(() => {
+    cloud.commit.mockReset();
+    cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => {
+      applyLocal?.(next);
+    });
     usePSXWorkbookStore.getState().setWorkbook(createEmptyPSXWorkbook());
     usePSXWorkbookStore.getState().setActiveBroker(brokerId);
   });
@@ -59,37 +66,34 @@ describe('PSX cash-transfer reconciliation', () => {
     expect(review.existingOnly).toEqual([ledger[0]]);
   });
 
-  it('requires an explicit choice when identical source rows compete for one existing record', () => {
+  it('requires an explicit choice when identical source rows compete for one existing record', async () => {
     const statement = parsePsxCashStatement([[header, example, example]]);
     const store = usePSXWorkbookStore.getState();
     store.addTransfer(transfer('manual'));
     const preview = previewPsxCashTransfers(statement);
     expect(preview.rows.map(row => row.status)).toEqual(['ambiguous', 'ambiguous']);
-    expect(() => applyPsxCashTransfers(preview, new Map(statement.map(row => [row.sourceId, { action: 'keep', id: 'manual' }])))).toThrow(/different existing transfer/);
+    await expect(applyPsxCashTransfers(preview, new Map(statement.map(row => [row.sourceId, { action: 'keep', id: 'manual' }])))).rejects.toThrow(/different existing transfer/);
     expect(usePSXWorkbookStore.getState().workbook.transfers).toHaveLength(1);
-    applyPsxCashTransfers(preview, new Map([
+    await applyPsxCashTransfers(preview, new Map([
       [statement[0].sourceId, { action: 'keep', id: 'manual' }],
       [statement[1].sourceId, { action: 'add' }],
     ]));
     expect(previewPsxCashTransfers(statement).rows.map(row => row.status)).toEqual(['mismatch', 'matched']);
     expect(usePSXWorkbookStore.getState().workbook.transfers).toHaveLength(2);
-    expect(() => applyPsxCashTransfers(preview, new Map([[statement[1].sourceId, { action: 'add' }]]))).toThrow(/ledger changed/);
+    await expect(applyPsxCashTransfers(preview, new Map([[statement[1].sourceId, { action: 'add' }]]))).rejects.toThrow(/ledger changed/);
   });
 
-  it('updates just the chosen broker transfer, preserving its fee and ID', () => {
+  it('updates just the chosen broker transfer, preserving its fee and ID', async () => {
     const store = usePSXWorkbookStore.getState();
     store.addTransfer({ ...transfer('unaffected', '2026-10-01', 45), fee: 2, description: 'Other broker', brokerId: 'psx-js-zindigi' });
-    const unaffected = usePSXWorkbookStore.getState().workbook.brokerProfiles
-      .find(profile => profile.id === 'psx-js-zindigi')?.data?.transfers[0];
+    const unaffected = usePSXWorkbookStore.getState().workbook.brokerProfiles.find(profile => profile.id === 'psx-js-zindigi')?.data?.transfers[0];
     store.addTransfer({ ...transfer('to-correct', '2026-11-06'), fee: 5 });
     const statement = parsePsxCashStatement([[header, example]]);
     const { sourceId } = statement[0];
     const preview = previewPsxCashTransfers(statement);
     expect(preview.rows[0].status).toBe('ambiguous');
-    applyPsxCashTransfers(preview, new Map([[sourceId, { action: 'replace', id: 'to-correct' }]]));
-    expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([
-      { id: 'to-correct', date: '2026-11-02', fee: 5, cashSourceIds: [sourceId] },
-    ]);
+    await applyPsxCashTransfers(preview, new Map([[sourceId, { action: 'replace', id: 'to-correct' }]]));
+    expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([{ id: 'to-correct', date: '2026-11-02', fee: 5, cashSourceIds: [sourceId] }]);
     store.setActiveBroker('psx-js-zindigi');
     expect(usePSXWorkbookStore.getState().workbook.transfers).toEqual([unaffected]);
   });
@@ -109,50 +113,43 @@ describe('PSX cash-transfer reconciliation', () => {
     expect(matchCashTransfers([duplicate], [existing]).rows[0]).toMatchObject({ status: 'ambiguous', candidates: [existing] });
   });
 
-  it('rejects a shared-storage change and leaves the in-memory ledger untouched on a failed write', () => {
+  it('does not change the in-memory ledger when the RTDB transaction rejects a stale review', async () => {
     const statement = parsePsxCashStatement([[header, example]]);
     const preview = preparePsxCashTransferReview(statement);
     const choice = new Map([[statement[0].sourceId, { action: 'add' as const }]]);
-    localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, '{}');
-    expect(() => applyPsxCashTransfers(preview, choice)).toThrow(/saved ledger changed/);
-    localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, preview.persistedSnapshot!);
-    const mock = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('Quota exceeded'); });
-    try {
-      expect(() => applyPsxCashTransfers(preview, choice)).toThrow(/Quota exceeded/);
-      expect(usePSXWorkbookStore.getState().workbook.transfers).toEqual([]);
-    } finally {
-      mock.mockRestore();
-    }
+    cloud.commit.mockRejectedValueOnce(new Error('Cloud data changed after this import was reviewed.'));
+    await expect(applyPsxCashTransfers(preview, choice)).rejects.toThrow(/Cloud data changed/);
+    expect(usePSXWorkbookStore.getState().workbook.transfers).toEqual([]);
   });
-
 });
 
 describe('statement amount authority', () => {
   beforeEach(() => {
+    cloud.commit.mockReset();
+    cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => {
+      applyLocal?.(next);
+    });
     usePSXWorkbookStore.getState().setWorkbook(createEmptyPSXWorkbook());
     usePSXWorkbookStore.getState().setActiveBroker(brokerId);
   });
 
-  it('reconciles a rounded statement to existing precision while applying the statement description', () => {
+  it('reconciles a rounded statement to existing precision while applying the statement description', async () => {
     usePSXWorkbookStore.getState().addTransfer(transfer('precise', '2026-11-02', 20000.42));
     const statement = parsePsxCashStatement([[header, ['2026-11-02', 'Fund transfer', '0', '20,000', '20,000']]]);
     const review = preparePsxCashTransferReview(statement);
     expect(review.rows[0].status).toBe('mismatch');
     expect(review.rows[0].candidates.map(row => row.id)).toEqual(['precise']);
-    applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'replace', id: 'precise' }]]));
-    expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([
-      { id: 'precise', gross: 20000.42, description: 'Fund transfer' },
-    ]);
+    await applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'replace', id: 'precise' }]]));
+    expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([{ id: 'precise', gross: 20000.42, description: 'Fund transfer' }]);
     expect(preparePsxCashTransferReview(statement).rows[0].status).toBe('matched');
   });
 
-  it('requires the statement figure for a conflict at the displayed precision', () => {
+  it('requires the statement figure for a conflict at the displayed precision', async () => {
     usePSXWorkbookStore.getState().addTransfer(transfer('precise', '2026-11-02', 20000.42));
     const statement = parsePsxCashStatement([[header, ['2026-11-02', 'Fund transfer', '0', '20,000.00', '20,000.00']]]);
     const review = preparePsxCashTransferReview(statement);
-    expect(() => applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'keep', id: 'precise' }]])))
-      .toThrow(/Use the statement amounts/);
-    applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'replace', id: 'precise' }]]));
+    await expect(applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'keep', id: 'precise' }]]))).rejects.toThrow(/Use the statement amounts/);
+    await applyPsxCashTransfers(review, new Map([[statement[0].sourceId, { action: 'replace', id: 'precise' }]]));
     expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([{ id: 'precise', gross: 20000 }]);
   });
 });

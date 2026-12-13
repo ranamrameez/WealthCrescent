@@ -12,6 +12,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // around real Firebase SDK calls with no existing mock infrastructure in
 // this test suite to build on.
 const signInWithRedirect = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const signOut = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
+const resetAllLocalWorkbooks = vi.fn();
 let redirectResult: unknown = null;
 const getRedirectResult = vi.fn((..._args: unknown[]) => Promise.resolve(redirectResult));
 
@@ -27,34 +29,37 @@ vi.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: vi.fn(),
   signInWithEmailLink: vi.fn(),
   signInWithPhoneNumber: vi.fn(),
-  signOut: vi.fn(),
+  signOut: (...args: unknown[]) => signOut(...args),
 }));
 
 vi.mock('../client', () => ({ auth: {} }));
+vi.mock('../../resetLocalData', () => ({ resetAllLocalWorkbooks: (...args: unknown[]) => resetAllLocalWorkbooks(...args) }));
 
-import { completeGoogleSignInRedirect, signInWithGoogle } from '../auth';
+import { completeGoogleSignInRedirect, signInWithGoogle, signOutUser } from '../auth';
 
 describe('Google redirect sign-in silent-failure detection', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
     redirectResult = null;
     signInWithRedirect.mockClear();
     getRedirectResult.mockClear();
   });
 
-  it('marks a redirect as pending before navigating away', async () => {
+  it('marks a redirect in the return URL before navigating away', async () => {
     await signInWithGoogle();
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBe('1');
+    expect(new URL(window.location.href).searchParams.get('wcGoogleRedirect')).toBe('1');
   });
 
-  it('clears a rejected redirect start and lets the user retry', async () => {
+  it('clears a rejected redirect URL marker and lets the user retry', async () => {
     const error = new Error('Google sign-in could not start');
     signInWithRedirect.mockRejectedValueOnce(error);
     await expect(signInWithGoogle()).rejects.toBe(error);
     expect(await completeGoogleSignInRedirect()).toEqual({ signedIn: false, wasPending: false });
 
     await signInWithGoogle();
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBe('1');
+    expect(new URL(window.location.href).searchParams.get('wcGoogleRedirect')).toBe('1');
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('reports wasPending: false on an ordinary page load that never attempted a redirect', async () => {
@@ -71,19 +76,65 @@ describe('Google redirect sign-in silent-failure detection', () => {
     expect(wasPending).toBe(true);
   });
 
-  it('reports signedIn: true and clears the pending flag on a real successful return', async () => {
+  it('reports signedIn: true and clears the URL marker on a real successful return', async () => {
     await signInWithGoogle();
     redirectResult = { user: { uid: 'abc' } };
     const { signedIn, wasPending } = await completeGoogleSignInRedirect();
     expect(signedIn).toBe(true);
     expect(wasPending).toBe(true);
-    expect(sessionStorage.getItem('WealthCrescent_google_redirect_pending')).toBeNull();
+    expect(new URL(window.location.href).searchParams.has('wcGoogleRedirect')).toBe(false);
   });
 
-  it('clears the pending flag after reading it, so a second page load in the same tab is not mistaken for another pending redirect', async () => {
+  it('clears the URL marker after reading it, so a second page load is not mistaken for another pending redirect', async () => {
     await signInWithGoogle();
     await completeGoogleSignInRedirect();
     const second = await completeGoogleSignInRedirect();
     expect(second.wasPending).toBe(false);
+  });
+});
+
+describe('sign out device cleanup', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    signOut.mockClear();
+    resetAllLocalWorkbooks.mockClear();
+    signOut.mockResolvedValue(undefined);
+  });
+
+  it('clears WealthCrescent-owned browser data but preserves unrelated same-origin storage', async () => {
+    localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
+    localStorage.setItem('qse-market-favourites:previous-owner', '{"tickers":["ABC"]}');
+    localStorage.setItem('wc:statement-reconciliation:qse:previous-owner:broker:old', '{"data":1}');
+    localStorage.setItem('psx-api:/v1/quote', '{"data":1}');
+    localStorage.setItem('another-project-key', 'keep-me');
+    sessionStorage.setItem('psx-alerts-shown', '1');
+    sessionStorage.setItem('another-project-session', 'keep-me');
+
+    await signOutUser();
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(resetAllLocalWorkbooks).toHaveBeenCalledWith({ persistLocal: false });
+    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).toBeNull();
+    expect(localStorage.getItem('qse-market-favourites:previous-owner')).toBeNull();
+    expect(localStorage.getItem('wc:statement-reconciliation:qse:previous-owner:broker:old')).toBeNull();
+    expect(localStorage.getItem('psx-api:/v1/quote')).toBeNull();
+    expect(localStorage.getItem('another-project-key')).toBe('keep-me');
+    expect(sessionStorage.getItem('psx-alerts-shown')).toBeNull();
+    expect(sessionStorage.getItem('another-project-session')).toBe('keep-me');
+  });
+
+  it('does not erase local data when Firebase sign-out fails', async () => {
+    localStorage.setItem('WealthCrescent_qse_workbook_v1', '{"transactions":[1]}');
+    sessionStorage.setItem('psx-alerts-shown', '1');
+    localStorage.setItem('another-project-key', 'keep-me');
+    signOut.mockRejectedValueOnce(new Error('network failure'));
+
+    await expect(signOutUser()).rejects.toThrow('network failure');
+
+    expect(localStorage.getItem('WealthCrescent_qse_workbook_v1')).not.toBeNull();
+    expect(sessionStorage.getItem('psx-alerts-shown')).toBe('1');
+    expect(localStorage.getItem('another-project-key')).toBe('keep-me');
+    expect(resetAllLocalWorkbooks).not.toHaveBeenCalled();
   });
 });

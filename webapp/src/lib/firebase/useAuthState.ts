@@ -17,14 +17,11 @@ interface AuthState {
 const useAuthStore = create<AuthState>(() => ({ user: null, authResolved: !firebaseReady }));
 
 let started = false;
-/** Tracks the previously-seen uid so a sign-out (or switching to a
- * different account) can be told apart from a page-load resume of an
- * already-signed-in session. `undefined` means "no callback has fired
- * yet in this page load" — deliberately distinct from `null` (signed
- * out), so the very first callback never triggers a reset even when it
- * reports a signed-out state (there's nothing to reset yet, and a
- * returning signed-in user's local data must not be wiped just because
- * this is the first callback). */
+/** Tracks the previously-seen uid. `undefined` means no auth callback
+ * has fired in this page load and is deliberately distinct from `null`
+ * (confirmed signed out). The first callback always clears untrusted
+ * in-memory device workbooks before the active account's cloud snapshots
+ * are applied; later callbacks clear them only when the uid changes. */
 let lastUid: string | null | undefined;
 
 /** A single, app-wide Firebase auth listener — both QSE and PSX workbook
@@ -55,19 +52,24 @@ export function useAuthState(): AuthState {
       .catch((e) => toast(e instanceof Error ? e.message : 'Google sign-in failed.'));
     onAuthStateChanged(auth, (user) => {
       const uid = user?.uid ?? null;
-      // Critical fix: a sign-out (or switching to a different account)
-      // used to leave every module's local data sitting in memory and in
-      // localStorage — see resetAllLocalWorkbooks()'s own doc comment.
-      // Only reset on an actual uid change away from a *known* previous
-      // uid, never on the first callback of a page load (that's just this
-      // session finding out what the already-resumed auth state is, not a
-      // transition away from one).
-      if (lastUid !== undefined && lastUid !== null && uid !== lastUid) {
-        resetAllLocalWorkbooks();
-      }
+      // Hide account pages while switching identity, then clear the
+      // in-memory stores without overwriting legacy device snapshots. Only
+      // after the reset is complete do we resolve auth and reveal cloud data.
+      const identityChanged = lastUid === undefined || uid !== lastUid;
       lastUid = uid;
+      if (identityChanged) {
+        useAuthStore.setState({ user, authResolved: false });
+        resetAllLocalWorkbooks({ persistLocal: false });
+      }
       useAuthStore.setState({ user, authResolved: true });
     });
+  } else if (!started) {
+    // Firebase is unavailable or auth could not be initialized: do not expose
+    // workbooks hydrated from this device. Treat this as resolved signed-out
+    // state so the app can show its cloud-unavailable/recovery UI.
+    started = true;
+    resetAllLocalWorkbooks({ persistLocal: false });
+    useAuthStore.setState({ user: null, authResolved: true });
   }
   return useAuthStore();
 }

@@ -48,6 +48,7 @@ export function QseStatementTradeReviewContent({ preview: initialPreview, onClos
   const [filter, setFilter] = useState('changes');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const addable = preview.rows.filter(row => !row.match && !row.conflict && !row.blocked && !row.protectedReward);
   const matches = preview.rows.filter(row => row.match && !row.conflict && !row.blocked && !row.protectedReward);
   const conflicts = preview.rows.filter(row => row.conflict);
@@ -67,14 +68,16 @@ export function QseStatementTradeReviewContent({ preview: initialPreview, onClos
     return next;
   });
 
-  const apply = () => {
+  const apply = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
-      const result = applyQseStatementTrades(preview, selected);
+      const result = await applyQseStatementTrades(preview, selected);
       toast(result.added || result.updated || result.removed ? `Added ${result.added}, updated ${result.updated}, and removed ${result.removed} records.` : 'The selected records already match the ledger.');
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The selected records could not be imported.');
-    }
+    } finally { setSaving(false); }
   };
 
   return <div className="stack-md">
@@ -110,7 +113,7 @@ export function QseStatementTradeReviewContent({ preview: initialPreview, onClos
       </div>
       {error && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
       <div className="row gap-sm">
-        <StandardButton disabled={!preview.coverage && !selected.size} onClick={apply}>{preview.coverage ? 'Apply statement reconciliation' : `Import selected records (${selected.size})`}</StandardButton>
+        <StandardButton disabled={saving || (!preview.coverage && !selected.size)} onClick={() => void apply()}>{saving ? 'Saving to cloud…' : preview.coverage ? 'Apply statement reconciliation' : `Import selected records (${selected.size})`}</StandardButton>
         <StandardButton tone="secondary" onClick={onClose}>Cancel</StandardButton>
       </div>
       {controls}

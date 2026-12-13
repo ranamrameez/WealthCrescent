@@ -5,12 +5,7 @@ import { DEFAULT_CATEGORY_IDS } from '../../lib/categories';
 
 describe('categoryStore — app vs custom categories', () => {
   beforeEach(() => {
-    localStorage.clear();
-    // Reset to a known baseline before each test — the store only reads
-    // localStorage once at module-init time, so clearing localStorage
-    // alone wouldn't reset already-loaded in-memory state; setWorkbook
-    // (which persists too) is the same reset mechanism a real "clear all
-    // local data" flow already uses.
+    // Reset the memory-only store to a known baseline before each test.
     useCategoryStore.getState().setWorkbook(createEmptyCategoriesWorkbook());
   });
 

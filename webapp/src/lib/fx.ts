@@ -2,7 +2,7 @@
  *
  * Deliberately NOT a live per-page-load API call (the app's locked rule —
  * see CLAUDE.md's Design decisions) — rates are fetched at most once, cached
- * in localStorage with a timestamp, and reused until stale. If the fetch
+ * in memory with a timestamp, and reused until stale. If the fetch
  * ever fails (network error, the provider being unreachable, CORS), the app
  * falls back to whatever's already cached, or to the user typing a rate in
  * by hand — the user explicitly approved this "free API if it works,
@@ -16,45 +16,31 @@
  * leak into the next signed-in account. Fixed via `clearCachedFxRates()`,
  * wired into `resetLocalData.ts`'s `resetAllLocalWorkbooks()` (same
  * clear-on-account-switch mechanism every per-account store already uses) —
- * still plain localStorage, not synced to the cloud, just no longer
+ * still in-memory only, not synced to the cloud, just no longer
  * shared across accounts on one browser. */
 
 import type { FxRates } from './calc/currencyConversion';
 export type { FxRates } from './calc/currencyConversion';
 export { convertAmount, effectiveRate } from './calc/currencyConversion';
-const FX_CACHE_KEY = 'WealthCrescent_fx_rates_v1';
 const FX_API_URL = 'https://open.er-api.com/v6/latest/USD';
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+let cachedRates: FxRates | null | undefined;
 
 export function loadCachedFxRates(): FxRates | null {
-  try {
-    const raw = localStorage.getItem(FX_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.rates || typeof parsed.rates !== 'object') return null;
-    return parsed as FxRates;
-  } catch {
-    return null;
-  }
+  return cachedRates ?? null;
 }
 
 export function saveFxRates(rates: FxRates): void {
-  try {
-    localStorage.setItem(FX_CACHE_KEY, JSON.stringify(rates));
-  } catch {
-    /* ignore — a failed persist just means it re-fetches/re-asks next time */
-  }
+  cachedRates = rates;
 }
 
-/** Called on sign-out / account switch (see `resetLocalData.ts`) so a
- * previous account's manually-entered or auto-fetched rates never leak
- * into the next signed-in account on the same browser. */
+/** Account transitions clear the in-memory FX value so no previous user's manual rate can leak. */
+export function resetCachedFxRatesInMemory(): void {
+  cachedRates = null;
+}
+
 export function clearCachedFxRates(): void {
-  try {
-    localStorage.removeItem(FX_CACHE_KEY);
-  } catch {
-    /* ignore */
-  }
+  cachedRates = null;
 }
 
 export function isFxStale(rates: FxRates | null, maxAgeMs: number = STALE_AFTER_MS): boolean {

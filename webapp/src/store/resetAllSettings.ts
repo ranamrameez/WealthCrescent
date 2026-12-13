@@ -124,10 +124,5 @@ export async function resetAllSettingsToAppDefaults(uid?: string): Promise<void>
   useEnabledCurrenciesStore.getState().setEnabledCodes(null);
 
   const defaultModules = APP_MODULES.map(([id]) => id);
-  try {
-    localStorage.setItem(`wealthcrescent:modules:${uid ?? 'guest'}`, JSON.stringify(defaultModules));
-  } catch (error) {
-    console.warn('Could not persist default module visibility locally.', error);
-  }
   if (uid) await saveModulePreference(uid, defaultModules);
 }

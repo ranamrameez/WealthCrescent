@@ -7,25 +7,6 @@ import { create } from 'zustand';
  * `exchange:ticker:date` — dismissing only silences today's occurrence;
  * a fresh trading day (or the opportunity reappearing after having
  * closed) gets a new key, so dismissal is never "forever." */
-const STORAGE_KEY = 'WealthCrescent_partial_trade_alert_dismissals_v1';
-
-function load(): Record<string, true> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    /* ignore, fall through to empty */
-  }
-  return {};
-}
-
-function persist(d: Record<string, true>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
-  } catch (e) {
-    console.warn('Failed to save partial trade alert dismissals', e);
-  }
-}
 
 interface DismissalState {
   dismissed: Record<string, true>;
@@ -34,11 +15,10 @@ interface DismissalState {
 }
 
 export const usePartialTradeAlertDismissalStore = create<DismissalState>((set, get) => ({
-  dismissed: load(),
+  dismissed: {},
   isDismissed: (key) => !!get().dismissed[key],
   dismiss: (key) => {
     const next = { ...get().dismissed, [key]: true as const };
     set({ dismissed: next });
-    persist(next);
   },
 }));

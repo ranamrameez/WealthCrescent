@@ -26,8 +26,6 @@ function createEmptyTestWorkbook(): TestWorkbook {
   };
 }
 
-const STORAGE_KEY = 'test_workbook_normalize_v1';
-
 function createEmptyBrokerTestWorkbook(): TestWorkbook {
   return {
     ...createEmptyTestWorkbook(),
@@ -41,6 +39,16 @@ function createEmptyBrokerTestWorkbook(): TestWorkbook {
 }
 
 describe('broker profile isolation', () => {
+  it('ignores legacy device snapshots and never writes a workbook to browser storage', () => {
+    const legacy = JSON.stringify({ ...createEmptyTestWorkbook(), transactions: [{ id: 'device-only', date: '2026-10-01', ticker: 'OLD', action: 'BUY', shares: 1, price: 5 }] });
+    localStorage.setItem('test_cloud_only_workbook', legacy);
+    const useStore = createWorkbookStore('test_cloud_only_workbook', createEmptyTestWorkbook);
+    expect(useStore.getState().workbook.transactions).toEqual([]);
+    useStore.getState().addTransaction({ date: '2026-10-02', ticker: 'NEW', action: 'BUY', shares: 1, price: 6 });
+    expect(useStore.getState().workbook.transactions).toHaveLength(1);
+    expect(localStorage.getItem('test_cloud_only_workbook')).toBe(legacy);
+    localStorage.removeItem('test_cloud_only_workbook');
+  });
   it('keeps trades and settings isolated when switching broker profiles', () => {
     const useStore = createWorkbookStore('test_broker_profile_switch', createEmptyBrokerTestWorkbook);
     // The FAB's Add Trade form uses the bulk-add path, so exercise that path here.
@@ -99,51 +107,30 @@ describe('broker profile isolation', () => {
   });
 
   it('migrates legacy exchange-wide trades and settings into the default broker profile', () => {
-    localStorage.setItem('test_broker_profile_migration', JSON.stringify({
-      ...createEmptyBrokerTestWorkbook(),
-      settings: { currency: 'QAR' },
-      transactions: [{ id: 'legacy', date: '2026-10-01', ticker: 'OLD', action: 'BUY', shares: 3, price: 7 }],
-    }));
     const useStore = createWorkbookStore('test_broker_profile_migration', createEmptyBrokerTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyBrokerTestWorkbook(), settings: { currency: 'QAR' }, transactions: [{ id: 'legacy', date: '2026-10-01', ticker: 'OLD', action: 'BUY', shares: 3, price: 7 }] });
     expect(useStore.getState().workbook.transactions[0]).toMatchObject({ id: 'legacy', brokerId: 'broker-a' });
     expect(useStore.getState().workbook.brokerProfiles?.[0].settings.currency).toBe('QAR');
     expect(useStore.getState().workbook.brokerProfiles?.[0].data?.transactions).toHaveLength(1);
-    localStorage.removeItem('test_broker_profile_migration');
   });
-});
-
-describe('PSX legacy broker migration', () => {
   it('attaches legacy PSX trades and cash records to JS Zindagi even if another profile was selected', () => {
     const legacy = createEmptyPSXWorkbook();
-    localStorage.setItem('test_psx_zindigi_migration', JSON.stringify({
-      ...legacy,
-      activeBrokerId: 'psx-al-habib-capital-markets',
-      brokerMigrationVersion: 0,
-      settings: { ...legacy.settings, feePct: 0.123 },
-      transactions: [{
-        id: 'old-psx-trade', date: '2026-09-01', ticker: 'ABC', action: 'BUY',
-        shares: 10, price: 12.34, transactionIndex: 1, globalTransactionIndex: 1, perTickerIndex: 1, accountingOrder: 1, feeOverride: 1.25,
-      }],
-      transfers: [{ id: 'old-psx-cash', date: '2026-09-02', type: 'DEPOSIT', gross: 1000, fee: 5 }],
-      marketPrices: { ABC: 12.5 },
-      priceHistory: { ABC: [{ date: '2026-09-02', price: 12.5 }] },
-    }));
     const useStore = createWorkbookStore('test_psx_zindigi_migration', createEmptyPSXWorkbook);
+    useStore.getState().setWorkbook({
+      ...legacy, activeBrokerId: 'psx-al-habib-capital-markets', brokerMigrationVersion: 0,
+      settings: { ...legacy.settings, feePct: 0.123 },
+      transactions: [{ id: 'old-psx-trade', date: '2026-09-01', ticker: 'ABC', action: 'BUY', shares: 10, price: 12.34, transactionIndex: 1, globalTransactionIndex: 1, perTickerIndex: 1, accountingOrder: 1, feeOverride: 1.25 }],
+      transfers: [{ id: 'old-psx-cash', date: '2026-09-02', type: 'DEPOSIT', gross: 1000, fee: 5 }],
+      marketPrices: { ABC: 12.5 }, priceHistory: { ABC: [{ date: '2026-09-02', price: 12.5 }] },
+    });
     const wb = useStore.getState().workbook;
     expect(wb.activeBrokerId).toBe('psx-js-zindigi');
-    expect(wb.transactions[0]).toMatchObject({
-      id: 'old-psx-trade', brokerId: 'psx-js-zindigi', shares: 10,
-      price: 12.34, transactionIndex: 1, globalTransactionIndex: 1, perTickerIndex: 1, accountingOrder: 1, feeOverride: 1.25,
-    });
+    expect(wb.transactions[0]).toMatchObject({ id: 'old-psx-trade', brokerId: 'psx-js-zindigi', shares: 10, price: 12.34, transactionIndex: 1, globalTransactionIndex: 1, perTickerIndex: 1, accountingOrder: 1, feeOverride: 1.25 });
     expect(wb.transfers[0]).toMatchObject({ id: 'old-psx-cash', brokerId: 'psx-js-zindigi', gross: 1000, fee: 5 });
     expect(wb.marketPrices).toEqual({ ABC: 12.5 });
     expect(wb.priceHistory.ABC).toEqual([{ date: '2026-09-02', price: 12.5 }]);
-    expect(wb.brokerProfiles.find((p) => p.id === 'psx-js-zindigi')?.data?.transactions).toHaveLength(1);
-    localStorage.removeItem('test_psx_zindigi_migration');
+    expect(wb.brokerProfiles.find(p => p.id === 'psx-js-zindigi')?.data?.transactions).toHaveLength(1);
   });
-});
-
-describe('createWorkbookStore normalize', () => {
   it('retains ignored legs and prevents execution until they are restored', () => {
     const useStore = createWorkbookStore('test_ignored_plan', createEmptyTestWorkbook);
     const leg = { date: '2026-08-01', ticker: 'QGTS', action: 'BUY' as const, shares: 100, price: 10, ignored: true };
@@ -157,41 +144,23 @@ describe('createWorkbookStore normalize', () => {
     localStorage.removeItem('test_ignored_plan');
   });
   beforeEach(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('test_workbook_normalize_v1');
   });
 
-  it('restores a missing `legs` array on a trade plan (Firebase RTDB drops empty nested arrays)', () => {
-    // Simulates the real bug: a plan's `legs` was emptied (its last leg
-    // removed), pushed to Firebase, and RTDB stripped the now-empty array
-    // key entirely from the stored object — so the pulled snapshot's plan
-    // object has no `legs` key at all, not `legs: []`.
+  it('restores a missing legs array on a cloud trade plan (RTDB drops empty nested arrays)', () => {
     const corruptPlan = { id: 'p1', name: 'Test Plan', createdAt: '2026-08-01' } as unknown;
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ ...createEmptyTestWorkbook(), tradePlans: [corruptPlan] }),
-    );
-
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
-    const plan = useStore.getState().workbook.tradePlans[0];
-    expect(plan.legs).toEqual([]);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyTestWorkbook(), tradePlans: [corruptPlan as never] });
+    expect(useStore.getState().workbook.tradePlans[0].legs).toEqual([]);
   });
-
   it('leaves a trade plan with real legs untouched', () => {
     const leg = { date: '2026-08-01', ticker: 'QGTS', action: 'BUY' as const, shares: 100, price: 10, feeOverride: 0.25, manualSameDay: true };
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        ...createEmptyTestWorkbook(),
-        tradePlans: [{ id: 'p1', name: 'Test Plan', createdAt: '2026-08-01', legs: [leg] }],
-      }),
-    );
-
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyTestWorkbook(), tradePlans: [{ id: 'p1', name: 'Test Plan', createdAt: '2026-08-01', legs: [leg] }] });
     expect(useStore.getState().workbook.tradePlans[0].legs).toEqual([leg]);
   });
-
   it('also normalizes a corrupted plan when it arrives via setWorkbook (the cloud-sync pull path)', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     const corruptPlan = { id: 'p1', name: 'From cloud', createdAt: '2026-08-01' } as unknown;
     useStore.getState().setWorkbook({
       ...createEmptyTestWorkbook(),
@@ -200,55 +169,29 @@ describe('createWorkbookStore normalize', () => {
     expect(useStore.getState().workbook.tradePlans[0].legs).toEqual([]);
   });
 
-  it('still assigns ids to transfers missing one on load', () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        ...createEmptyTestWorkbook(),
-        transfers: [{ date: '2026-08-01', type: 'DEPOSIT', gross: 10, fee: 0 }],
-      }),
-    );
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+  it('still assigns ids to transfers missing one in a cloud snapshot', () => {
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyTestWorkbook(), transfers: [{ date: '2026-08-01', type: 'DEPOSIT', gross: 10, fee: 0 } as never] });
     expect(useStore.getState().workbook.transfers[0].id).toBeTruthy();
   });
-
-  it('also assigns ids to transactions missing one on load', () => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        ...createEmptyTestWorkbook(),
-        transactions: [{ date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 100, price: 10 }],
-      }),
-    );
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+  it('also assigns ids to transactions missing one in a cloud snapshot', () => {
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyTestWorkbook(), transactions: [{ date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 100, price: 10 } as never] });
     expect(useStore.getState().workbook.transactions[0].id).toBeTruthy();
   });
-
-  it('backfills seq onto real pre-existing data missing it, in date order (not raw array order)', () => {
-    // Stored (original) array order is out of chronological order —
-    // simulates a real workbook where the array itself doesn't reflect
-    // true entry history.
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        ...createEmptyTestWorkbook(),
-        transactions: [
-          { id: 'later', date: '2026-08-05', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 },
-          { id: 'earlier', date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 },
-        ],
-      }),
-    );
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+  it('backfills seq onto cloud data missing it, in date order (not raw array order)', () => {
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
+    useStore.getState().setWorkbook({ ...createEmptyTestWorkbook(), transactions: [
+      { id: 'later', date: '2026-08-05', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 },
+      { id: 'earlier', date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 },
+    ] });
     const txs = useStore.getState().workbook.transactions;
-    const byId = Object.fromEntries(txs.map((t) => [t.id, t.seq]));
+    const byId = Object.fromEntries(txs.map(t => [t.id, t.seq]));
     expect(byId.earlier).toBeLessThan(byId.later as number);
-    // Original stored array order is untouched — only the missing field
-    // gets filled in, this must not silently reorder anything.
-    expect(txs.map((t) => t.id)).toEqual(['later', 'earlier']);
+    expect(txs.map(t => t.id)).toEqual(['later', 'earlier']);
   });
-
   it('addTransaction assigns an increasing seq to each new transaction', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     useStore.getState().addTransaction({ date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 });
     useStore.getState().addTransaction({ date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 });
     const [first, second] = useStore.getState().workbook.transactions;
@@ -261,7 +204,7 @@ describe('createWorkbookStore normalize', () => {
     // `targetLotBuyId` — before this fix, `id` was only backfilled by
     // `normalize()` on the next load/setWorkbook, so a lot bought moments
     // earlier in the same session had no id to reference yet.
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     useStore.getState().addTransaction({ date: '2026-08-01', ticker: 'QGTS', action: 'BUY', shares: 1, price: 10 });
     useStore.getState().addTransactions([{ date: '2026-08-02', ticker: 'QGTS', action: 'BUY', shares: 1, price: 11 }]);
     const [first, second] = useStore.getState().workbook.transactions;
@@ -271,7 +214,7 @@ describe('createWorkbookStore normalize', () => {
   });
 
   it('executeTradePlanLeg links the leg to the transaction it creates, so a later edit stays visible from the plan', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     const leg = { date: '2026-08-01', ticker: 'QGTS', action: 'BUY' as const, shares: 100, price: 10, feeOverride: 0.25, manualSameDay: true };
     useStore.getState().addTradePlan({ id: 'p1', name: 'Plan', createdAt: '2026-08-01', legs: [leg] });
     useStore.getState().executeTradePlanLeg('p1', 0);
@@ -293,7 +236,7 @@ describe('createWorkbookStore normalize', () => {
   });
 
   it('uses the edited effective date when re-syncing the latest market price', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     useStore.getState().setWorkbook({
       ...createEmptyTestWorkbook(),
       priceHistory: {
@@ -312,11 +255,11 @@ describe('createWorkbookStore normalize', () => {
       price: 10,
     });
     expect(state.workbook.marketPrices.FUND).toBe(10);
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('test_workbook_normalize_v1');
   });
 
   it('updatePricePoint corrects a past entry and re-syncs marketPrices when it was the latest', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     useStore.getState().setWorkbook({
       ...createEmptyTestWorkbook(),
       priceHistory: {
@@ -343,7 +286,7 @@ describe('createWorkbookStore normalize', () => {
   });
 
   it('deletePricePoint removes an entry and re-syncs marketPrices, clearing it if history becomes empty', () => {
-    const useStore = createWorkbookStore(STORAGE_KEY, createEmptyTestWorkbook);
+    const useStore = createWorkbookStore('test_workbook_normalize_v1', createEmptyTestWorkbook);
     useStore.getState().setWorkbook({
       ...createEmptyTestWorkbook(),
       priceHistory: {

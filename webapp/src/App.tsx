@@ -12,6 +12,7 @@ import { AppShell } from './components/AppShell';
 import { CalculatorLauncher } from './components/CalculatorLauncher';
 import { ConfirmDialogHost } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Notice } from './components/Notice';
 import { LinkedEditChoiceDialogHost } from './components/LinkedEditChoiceDialog';
 import { PSXTickerDatalist } from './components/PSXTickerDatalist';
 import { SignInModalHost } from './components/SignInModal';
@@ -104,7 +105,7 @@ function useApplyAppearance() {
 // feedback_cloud_sync_safety memory.
 function App() {
   useApplyAppearance();
-  const { user, status, cloudEmpty, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
+  const { user, authResolved, status, cloudEmpty, cloudReady, uploadLocalToCloud, workbookOwner: qseOwner } = useFirebaseSync();
   // Same account, separate cloud path — see usePSXFirebaseSync. Both syncs
   // run all the time (not just while their routes are active) so a PSX
   // trade logged, say, right before switching to QSE has already started
@@ -177,7 +178,39 @@ function App() {
     { name: 'Subscriptions', status: subscriptionsSync.status },
     { name: 'Net Worth Snapshots', status: netWorthSnapshotsSync.status },
     { name: 'Categories', status: categorySync.status },
+    { name: 'Category groups', status: categoryGroupSync.status },
+    { name: 'Cash planning', status: plannedCashSync.status },
+    { name: 'Bank planning', status: plannedBankSync.status },
+    { name: 'Credit card planning', status: plannedCreditCardSync.status },
+    { name: 'Rentals planning', status: plannedRentalsSync.status },
   ];
+
+  // Account-owned pages remain hidden until every module has either loaded
+  // this UID's cloud snapshot or received an explicit empty-cloud snapshot.
+  // A stale local workbook is never a substitute for an unresolved cloud read.
+  const cloudStatesReady = [
+    cloudReady,
+    psxSync.cloudReady,
+    cashSync.cloudReady,
+    personalLoansSync.cloudReady,
+    bankSync.cloudReady,
+    creditCardSync.cloudReady,
+    emiSync.cloudReady,
+    fundsSync.cloudReady,
+    rentalsSync.cloudReady,
+    transfersSync.cloudReady,
+    subscriptionsSync.cloudReady,
+    netWorthSnapshotsSync.cloudReady,
+    categorySync.cloudReady,
+    categoryGroupSync.cloudReady,
+    plannedCashSync.cloudReady,
+    plannedBankSync.cloudReady,
+    plannedCreditCardSync.cloudReady,
+    plannedRentalsSync.cloudReady,
+  ];
+  const accountDataReady = !user || cloudStatesReady.every(Boolean);
+  const pendingCloudModule = syncStatuses.find(item => item.status === 'Syncing…' || item.status === 'Not signed in');
+  const failedCloudModule = user ? syncStatuses.find(item => /sync error|unavailable|failed/i.test(item.status)) : undefined;
 
   return (
     <ErrorBoundary>
@@ -187,6 +220,22 @@ function App() {
       <LinkedEditChoiceDialogHost />
       <SignInModalHost />
       <HashRouter useTransitions={false}>
+        {!authResolved ? (
+          <div className="standard-page" role="status" aria-live="polite"><h1 className="pagetitle">Checking sign-in…</h1><p className="text-muted">Resolving your WealthCrescent account before showing financial data.</p></div>
+        ) : user && !accountDataReady ? (
+          failedCloudModule ? (
+            <div className="standard-page">
+              <Notice tone="warning" dismissible={false}><span role="alert">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</span></Notice>
+              <AppDataPage />
+            </div>
+          ) : (
+            <div className="standard-page" role="status" aria-live="polite">
+              <h1 className="pagetitle">Loading your cloud data…</h1>
+              <p className="text-muted">Waiting for {pendingCloudModule?.name ?? 'your account'} to confirm its cloud snapshot. This may take a moment.</p>
+            </div>
+          )
+        ) : (
+        <>
         <SuggestedLinksProvider key={user?.uid ?? 'guest'} owner={user?.uid} owners={{ ...searchWorkbookOwners, categories: categorySync.workbookOwner }}>
         <AppShell user={user}>
           <ErrorBoundary>
@@ -384,6 +433,8 @@ function App() {
         </div>
         <TickerDatalist />
         <PSXTickerDatalist />
+        </>
+        )}
       </HashRouter>
     </ErrorBoundary>
   );

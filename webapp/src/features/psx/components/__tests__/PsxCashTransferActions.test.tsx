@@ -2,16 +2,22 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createEmptyPSXWorkbook } from '../../../../store/defaultPsxWorkbook';
 import { useBankWorkbookStore } from '../../../../store/bankWorkbookStore';
-import { PSX_WORKBOOK_STORAGE_KEY, usePSXWorkbookStore } from '../../../../store/psxWorkbookStore';
+import { usePSXWorkbookStore } from '../../../../store/psxWorkbookStore';
 import { PsxCashTransferActions } from '../PsxCashTransferActions';
 
 vi.mock('../../../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'psx-review-fixture' }) }));
 vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => true }));
+const cloud = vi.hoisted(() => ({ commit: vi.fn() }));
+vi.mock('../../../../lib/firebase/useWorkbookCloudSync', () => ({
+  commitReviewedCloudWorkbook: (...args: unknown[]) => cloud.commit(...args),
+}));
 
 const brokerId = 'psx-al-habib-capital-markets';
 const originalBank = useBankWorkbookStore.getState().workbook;
 
 beforeEach(() => {
+  cloud.commit.mockReset();
+  cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
   usePSXWorkbookStore.getState().setWorkbook(createEmptyPSXWorkbook());
   usePSXWorkbookStore.getState().setActiveBroker(brokerId);
 });
@@ -56,21 +62,16 @@ it('leaves a stale bank review open and preserves both ledgers', async () => {
   expect(dialog.queryByText('Unrelated expense')).toBeNull();
   fireEvent.click(dialog.getByRole('button', { name: 'Select all new records' }));
   const save = dialog.getByRole('button', { name: 'Save selected records (1)' });
-  const snapshot = localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY)!;
-  try {
-    localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, '{}');
-    fireEvent.click(save);
-    expect(dialog.getByRole('alert').textContent).toMatch(/saved ledger changed/i);
-    expect(usePSXWorkbookStore.getState().workbook.transfers).toEqual([]);
-    expect(useBankWorkbookStore.getState().workbook).toEqual(bankBefore);
-    localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, snapshot);
-    fireEvent.click(save);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sync PSX AHL bank transfers' })).toBeNull());
-    expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([
-      { type: 'DEPOSIT', gross: 15000, cashSourceIds: ['bank:eligible'] },
-    ]);
-    expect(useBankWorkbookStore.getState().workbook).toEqual(bankBefore);
-  } finally {
-    if (localStorage.getItem(PSX_WORKBOOK_STORAGE_KEY) === '{}') localStorage.setItem(PSX_WORKBOOK_STORAGE_KEY, snapshot);
-  }
+  cloud.commit.mockRejectedValueOnce(new Error('Cloud data changed after this import was reviewed.'));
+  fireEvent.click(save);
+  await waitFor(() => expect(dialog.getByRole('alert').textContent).toMatch(/Cloud data changed/i));
+  expect(usePSXWorkbookStore.getState().workbook.transfers).toEqual([]);
+  expect(useBankWorkbookStore.getState().workbook).toEqual(bankBefore);
+  cloud.commit.mockImplementation(async (_uid: string, _path: string, _expected: unknown, next: unknown, applyLocal?: (workbook: unknown) => void) => { applyLocal?.(next); });
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sync PSX AHL bank transfers' })).toBeNull());
+  expect(usePSXWorkbookStore.getState().workbook.transfers).toMatchObject([
+    { type: 'DEPOSIT', gross: 15000, cashSourceIds: ['bank:eligible'] },
+  ]);
+  expect(useBankWorkbookStore.getState().workbook).toEqual(bankBefore);
 });

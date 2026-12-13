@@ -1,8 +1,8 @@
 import { getCurrentUser } from '../../lib/firebase/useAuthState';
 import { getAccountingEventRefs, syncAccountingEventCollections } from '../../lib/seq';
 import { parseTheGroupStatement, type StatementRecord } from '../../lib/theGroupStatement';
-import { flushLocalStorageWrites } from '../../lib/localStoragePersistence';
-import { QSE_WORKBOOK_STORAGE_KEY, useWorkbookStore } from '../../store/workbookStore';
+import { useWorkbookStore } from '../../store/workbookStore';
+import { commitReviewedCloudWorkbook } from '../../lib/firebase/useWorkbookCloudSync';
 import { useInterEntityTransfersStore } from '../../store/interEntityTransfersStore';
 import { validateTransactionEdit } from '../../lib/calc/tradeValidation';
 import { reviewCoveredTrades, saveBrokerReconciliationBackup, type StatementCoverage } from './brokerStatementCoverage';
@@ -53,15 +53,10 @@ export function previewQseStatementTrades(table: string[][], fileName: string, t
       !qseAmountAgrees(match.gross, incoming.gross) && isLinkedTransfer(match.id);
     return { index, incoming, match, conflict, mismatched, blocked, protectedReward };
   });
-  if (coverage) flushLocalStorageWrites();
-  const persisted = coverage ? localStorage.getItem(QSE_WORKBOOK_STORAGE_KEY) : undefined;
-  if (persisted != null && persisted !== JSON.stringify(workbook)) {
-    throw new Error('The saved workbook differs from this tab. Reload and try again.');
-  }
   const removals = coverage ? reviewCoveredTrades(coverage, rows.map(row => row.incoming.date),
     workbook.transactions, new Set(rows.flatMap(row => row.match?.kind === 'trade' && row.match.id ? [row.match.id] : []))) : [];
   return {
-    rows, removals, coverage, coverageIssue, persisted, table, tickerNames, fileName, owner, snapshot: ledgerSnapshot(workbook), brokerId: workbook.activeBrokerId,
+    rows, removals, coverage, coverageIssue, table, tickerNames, fileName, owner, snapshot: ledgerSnapshot(workbook), workbookSnapshot: JSON.stringify(workbook), brokerId: workbook.activeBrokerId,
     brokerName: workbook.brokerProfiles.find(broker => broker.id === workbook.activeBrokerId)?.name ?? 'Active QSE broker',
     currency: workbook.settings.currency,
   };
@@ -108,7 +103,7 @@ export function reviewQseStatementCoverage(preview: QseStatementTradePreview, co
   return previewQseStatementTrades(preview.table, preview.fileName, preview.tickerNames, workbook, preview.owner, coverage);
 }
 
-export function applyQseStatementTrades(preview: QseStatementTradePreview, selected: ReadonlySet<number>) {
+export async function applyQseStatementTrades(preview: QseStatementTradePreview, selected: ReadonlySet<number>) {
   const user = getCurrentUser();
   if (!user || user.uid !== preview.owner) throw new Error('The signed-in account changed. Open the statement again.');
   const store = useWorkbookStore.getState();
@@ -203,14 +198,16 @@ export function applyQseStatementTrades(preview: QseStatementTradePreview, selec
   if (preview.coverage) {
     const invalid = validateTransactionEdit(workbook.transactions, transactions);
     if (invalid) throw new Error(`Reconciliation creates ${invalid.additionalUnmatchedShares} unmatched ${invalid.ticker} sell shares.`);
-    saveBrokerReconciliationBackup('qse', user.uid, preview.brokerId, JSON.stringify(workbook));
+    await saveBrokerReconciliationBackup('qse', user.uid, preview.brokerId, JSON.stringify(workbook));
   }
-  store.setWorkbook({
+  const nextWorkbook: Workbook = {
     ...workbook,
     transactions,
     transfers: reconcile(workbook.transfers, 'transfer'),
     adjustments: reconcile(workbook.adjustments, 'adjustment'),
     dividends: workbook.dividends.map(row => withOrder(row, 'dividend')),
-  }, { expectedPersistedSnapshot: preview.persisted, replaceActivePortfolio: !!preview.coverage });
+  };
+  await commitReviewedCloudWorkbook(user.uid, 'qse', JSON.parse(preview.workbookSnapshot) as Workbook, nextWorkbook,
+    saved => store.setWorkbook(saved as Workbook, { skipPersist: true, replaceActivePortfolio: true }));
   return { added: additions.size, updated: updates.size, removed: preview.removals.length };
 }

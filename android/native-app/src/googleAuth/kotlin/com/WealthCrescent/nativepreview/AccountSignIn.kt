@@ -54,7 +54,7 @@ internal fun AccountSignIn() {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Google account", style = MaterialTheme.typography.titleMedium)
-            Text("The offline cash ledger belongs to this device.")
+            Text("Cash and Bank records belong to your authenticated cloud account. Offline financial editing is disabled.")
             if (auth == null) {
                 Text("Google sign-in requires a configured test build.")
             } else {
@@ -89,11 +89,28 @@ private fun SignInControls(auth: FirebaseAuth, webClientId: String) {
                 status = null
                 try {
                     status = if (auth.currentUser != null) {
+                        // Never leave device-only financial records behind when
+                        // signing out: they could be mistaken for the next user's
+                        // account. Require the owner to export and explicitly
+                        // clear the legacy recovery copy first.
+                        val legacyLedger = CashLedger(context)
+                        val legacyEntries = runCatching { legacyLedger.load() }.getOrElse {
+                            status = "Could not verify legacy device Cash data. Export or recover it before signing out."
+                            return@launch
+                        }
+                        if (legacyEntries.isNotEmpty()) {
+                            status = "Export and clear the legacy device Cash data in Accounts before signing out."
+                            return@launch
+                        }
+                        if (!legacyLedger.clear()) {
+                            status = "Could not clear the legacy device Cash storage. Try again before signing out."
+                            return@launch
+                        }
                         withContext(NonCancellable) {
                             auth.signOut()
                             manager.clearCredentialState(ClearCredentialStateRequest())
                         }
-                        "Signed out."
+                        "Signed out. Device-only financial data is cleared."
                     } else {
                         signIn(context, manager, auth, webClientId)
                         null

@@ -8,7 +8,7 @@ import { useEnabledCurrenciesStore } from '../../store/enabledCurrenciesStore';
 /** User-reported (2026-09-14): "I ASKED TO LET THE USER CHOOSE HIS
  * CURRENCIES ON SIGNUP: the app asks the user on every new device, which
  * is wrong." Both `enabledCurrenciesStore` and `currencyOnboardingStore`
- * were deliberately built as localStorage-only, per-BROWSER preferences
+ * were deliberately built as browser-local preferences
  * (their own doc comments called this out explicitly) — which is exactly
  * the bug: a returning user on a new device has no local value at all, so
  * the onboarding prompt fires again with nothing configured. This hook
@@ -20,14 +20,12 @@ import { useEnabledCurrenciesStore } from '../../store/enabledCurrenciesStore';
  * Mounted once, globally, in `App.tsx` — same pattern as every module's
  * own `use<Module>FirebaseSync()` hook, just for a tiny non-financial
  * preference instead of a whole workbook, so no debounce/local-storage
- * plumbing is needed here (both stores already handle their own
- * localStorage persistence; this only adds the cloud round-trip).
+ * plumbing is needed here (both stores now hold in-memory state only; this hook owns their cloud round-trip).
  *
  * On sign-in: pull the cloud's own values if it has any (the account is
  * authoritative — a genuine cross-device sync); otherwise treat this as
  * the FIRST time this account has ever synced the preference and seed the
- * cloud from whatever's already configured locally (e.g. picked while
- * briefly browsing signed out before this sign-in) — safe, since there's
+ * cloud from whatever's configured in the current in-memory session — safe, since there's
  * nothing real in the cloud yet to overwrite, unlike a workbook's own
  * financial data. On any later local change while signed in, push it to
  * the cloud so the next device picks it up too. */
@@ -54,6 +52,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
     if (!user) return;
     let cancelled = false;
     (async () => {
+      try {
       const cloud = await fetchProfile(user.uid);
       if (cancelled) return;
       if (cloud.enabledCurrencies !== undefined) {
@@ -73,6 +72,9 @@ export function useSyncCurrencyPreference(user: User | null): void {
         saveAppearancePreference(user.uid, useAppearanceStore.getState().appearance).catch(() => {});
       }
       readyForUid.current = user.uid;
+      } catch (error) {
+        console.warn('Account preferences were not synchronized; device defaults will not be written to cloud.', error);
+      }
     })();
     return () => {
       cancelled = true;

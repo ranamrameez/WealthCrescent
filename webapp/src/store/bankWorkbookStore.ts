@@ -1,25 +1,21 @@
 import { removeAccountPlans } from '../lib/planLifecycle';
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { assignSerialNumbersForEntities, nextSerialNumberForEntity } from '../lib/financeSerial';
 import { normalizeBankWorkbook, withBankTransactionFields } from '../lib/bankWorkbookNormalization';
 import { createEmptyBankWorkbook } from './defaultBankWorkbook';
 import type { Bank, BankAccount, BankTransaction, BankWorkbook } from '../types/bankWorkbook';
-import { migrateBankWorkbook } from '../lib/persistence/bankMigration';
-
-const STORAGE_KEY = 'WealthCrescent_bank_workbook_v1';
 
 /** Banking has accounts (nested under settings) plus transactions — a
  * different shape again from Cash's single entries array and Personal
  * Loans' two top-level arrays, so this is hand-written too, following the
- * same idiom (mutate/persist/localStorage, `{workbook, setWorkbook}`
+ * same idiom (mutate/in-memory, `{workbook, setWorkbook}`
  * satisfying `useWorkbookCloudSync`'s `MinimalWorkbookStore`). See
  * MODULES_PLAN.md §2 and the zustand-selector rule in §6 (select raw
  * state, derive in useMemo, never inside the selector) — followed here
  * throughout. */
 interface BankStoreState {
   workbook: BankWorkbook;
-  setWorkbook: (wb: BankWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: BankWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addAccount: (account: BankAccount) => void;
   updateAccount: (id: string, patch: Partial<BankAccount>) => void;
   deleteAccount: (id: string) => void;
@@ -37,44 +33,19 @@ interface BankStoreState {
   setBudget: (category: string, amount: number) => void;
 }
 
-function loadFromLocalStorage(): BankWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeBankWorkbook(JSON.parse(raw));
-  } catch (e) {
-    console.warn('Failed to load workbook from localStorage', e);
-  }
-  return createEmptyBankWorkbook();
-}
-
-function persist(workbook: BankWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save workbook to localStorage — your last change may not have persisted.', e);
-  });
-}
-
-const initialBankWorkbook = loadFromLocalStorage();
-// Phase 2 migration: copy the legacy workbook into individually-addressable
-// repository records. This never removes or rewrites the legacy blob; a
-// failed migration therefore leaves the user's recovery data untouched.
-void migrateBankWorkbook(initialBankWorkbook).catch((error) => {
-  console.warn('Bank repository migration deferred; legacy data remains available.', error);
-});
 
 export const useBankWorkbookStore = create<BankStoreState>((set, get) => {
   const mutate = (updater: (wb: BankWorkbook) => BankWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
-    workbook: initialBankWorkbook,
+    workbook: createEmptyBankWorkbook(),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = normalizeBankWorkbook(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     addAccount: (account) =>

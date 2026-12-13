@@ -1,8 +1,8 @@
 # WealthCrescent for Android
 
-[Open the live web app](https://ranamrameez.github.io/WealthCrescent/) · [Download the latest Android preview APK](https://github.com/ranamrameez/WealthCrescent/releases/download/android-preview/WealthCrescent-native-preview.apk) · [Publishing and version details](../docs/APP_LINKS.md)
+[Open the supported live web app](https://ranamrameez.github.io/WealthCrescent/) · [Publishing and version details](../docs/APP_LINKS.md)
 
-The Kotlin and Jetpack Compose preview installs on Android 8.0 or later. It supports an offline cash ledger without sign-in. The former WebView wrapper has been retired.
+**Not a supported financial client:** the Kotlin/Jetpack Compose app is an incomplete development preview. The current supported client is web only. Do not use this preview with real financial data or infer production readiness from a successful build. The former WebView wrapper has been retired.
 
 For signed-in device testing, use the [account APK build](native-app/SIGNED_BUILD.md).
 
@@ -14,6 +14,6 @@ Use JDK 17 and Android SDK 35. Open `android/` in Android Studio or run from thi
 ./gradlew :native-app:assembleDebug
 ```
 
-Gradle writes the APK to `native-app/build/outputs/apk/debug/native-app-debug.apk`. [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) builds it and verifies the packaged manifest. Successful builds on `main` update the direct download.
+Gradle writes the development APK to `native-app/build/outputs/apk/debug/native-app-debug.apk`. [GitHub Actions](https://github.com/ranamrameez/WealthCrescent/actions/workflows/android-build.yml) builds and verifies it. Publishing a preview is manual-only and is not triggered automatically by merges.
 
 See the [delivery register](DELIVERY_REGISTER.md) for native sign-in, backend integration and release readiness.

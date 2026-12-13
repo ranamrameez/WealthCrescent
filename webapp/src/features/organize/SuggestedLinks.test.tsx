@@ -11,6 +11,15 @@ import { scanSuggestedLinks } from '../../services/finance/suggestedLinksService
 import { SuggestedLinksActions, SuggestedLinksPage, SuggestedLinksProvider } from './SuggestedLinks';
 
 vi.mock('../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'fixture' }) }));
+const preferenceState = vi.hoisted(() => ({ value: { popup: false, rejected: [] as string[] }, fail: false }));
+vi.mock('../../services/finance/suggestedLinkPreferencesService', () => ({
+  readSuggestedLinkPreferences: () => preferenceState.value,
+  loadSuggestedLinkPreferences: async () => preferenceState.value,
+  saveSuggestedLinkPreferences: async (_owner: string, value: { popup: boolean; rejected: string[] }) => {
+    if (preferenceState.fail) throw new Error('Cloud preference write denied.');
+    preferenceState.value = value;
+  },
+}));
 const cards = useCreditCardWorkbookStore.getState().workbook;
 const subscriptions = useSubscriptionsWorkbookStore.getState().workbook;
 const bank = useBankWorkbookStore.getState().workbook;
@@ -26,7 +35,7 @@ afterEach(() => {
   useInterEntityTransfersStore.setState({ workbook: links });
   useCreditCardWorkbookStore.setState({ workbook: cards });
   useSubscriptionsWorkbookStore.setState({ workbook: subscriptions });
-  localStorage.removeItem('wc:suggested-links:fixture');
+  preferenceState.value = { popup: false, rejected: [] }; preferenceState.fail = false;
 });
 function show() {
   return render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={owners}>
@@ -77,11 +86,11 @@ it('automatically scans new transfer records and accepts them through the shared
   expect(screen.getByText('Linked the existing transfer records.')).toBeVisible();
 });
 
-it('keeps a rejection pending when saving review preferences fails', () => {
+it('keeps a rejection pending when the cloud preference write fails', async () => {
   fixture();
   show();
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+  preferenceState.fail = true;
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-  expect(screen.getByRole('button', { name: 'Accept' })).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('Preferences could not be saved on this device.');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Accept' })).toBeVisible());
+  expect(screen.getByRole('status')).toHaveTextContent('Cloud preference write denied.');
 });

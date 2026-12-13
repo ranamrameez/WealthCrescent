@@ -2,9 +2,9 @@ package com.WealthCrescent.nativepreview
 
 import android.content.Context
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import org.json.JSONArray
-import org.json.JSONObject
 
 internal data class CashEntry(
     val id: String,
@@ -25,9 +25,43 @@ internal fun List<CashEntry>.cashBalance(): BigDecimal = fold(BigDecimal.ZERO.se
 
 internal fun formatCash(amount: BigDecimal): String = "QAR ${amount.toPlainString()}"
 
-internal class CashLedger(context: Context) {
-    private val preferences = context.getSharedPreferences("local_cash_ledger", Context.MODE_PRIVATE)
+/** Device-only legacy data is exported as a recovery archive, never as a cloud backup. */
+internal fun encodeLegacyCashRecovery(
+    entries: List<CashEntry>,
+    createdAt: String = Instant.now().toString(),
+): String {
+    val rows = entries.joinToString(",") { entry ->
+        """{"id":${jsonString(entry.id)},"description":${jsonString(entry.description)},"amount":${jsonString(entry.amount.toPlainString())},"date":${jsonString(entry.date.toString())}}"""
+    }
+    return """{"_backup":{"version":1,"scope":"legacy-device-recovery","createdAt":${jsonString(createdAt)}},"cashEntries":[${rows}]}"""
+}
 
+private fun jsonString(value: String): String = buildString {
+    append('"')
+    value.forEach { character ->
+        when (character) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> if (character.code < 0x20) {
+                append("\\u").append(character.code.toString(16).padStart(4, '0'))
+            } else {
+                append(character)
+            }
+        }
+    }
+    append('"')
+}
+
+internal class CashLedger(context: Context) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("local_cash_ledger", Context.MODE_PRIVATE)
+
+    /** Read-only access to the pre-cloud local ledger, retained only for recovery. */
     fun load(): List<CashEntry> {
         val rows = JSONArray(preferences.getString("entries", "[]") ?: "[]")
         return List(rows.length()) { index ->
@@ -41,15 +75,8 @@ internal class CashLedger(context: Context) {
         }
     }
 
-    fun save(entries: List<CashEntry>): Boolean {
-        val rows = JSONArray()
-        entries.forEach { entry ->
-            rows.put(JSONObject()
-                .put("id", entry.id)
-                .put("description", entry.description)
-                .put("amount", entry.amount.toPlainString())
-                .put("date", entry.date.toString()))
-        }
-        return preferences.edit().putString("entries", rows.toString()).commit()
-    }
+    fun exportJson(entries: List<CashEntry>): String = encodeLegacyCashRecovery(entries)
+
+    /** Clear only after the user has successfully exported and confirmed the recovery file. */
+    fun clear(): Boolean = appContext.deleteSharedPreferences("local_cash_ledger")
 }

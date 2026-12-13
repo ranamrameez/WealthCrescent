@@ -1,10 +1,7 @@
 import { create } from 'zustand';
-import { scheduleLocalStorageWrite } from '../lib/localStoragePersistence';
 import { toast } from '../components/Toast';
 import { createEmptyCategoryGroupsWorkbook } from './defaultCategoryGroupsWorkbook';
 import type { CategoryGroup, CategoryGroupsWorkbook } from '../types/finance';
-
-const STORAGE_KEY = 'WealthCrescent_category_groups_v1';
 
 /** Backfills `serialNumber` onto any group missing it, same idiom as
  * `categoryStore.ts`'s own `normalize()`. */
@@ -24,28 +21,13 @@ function normalize(wb: CategoryGroupsWorkbook): CategoryGroupsWorkbook {
 
 interface CategoryGroupStoreState {
   workbook: CategoryGroupsWorkbook;
-  setWorkbook: (wb: CategoryGroupsWorkbook, opts?: { skipPersist?: boolean }) => void;
+  setWorkbook: (wb: CategoryGroupsWorkbook, _opts?: { skipPersist?: boolean }) => void;
   addGroup: (name: string) => CategoryGroup;
   renameGroup: (id: string, name: string) => void;
   deleteGroup: (id: string) => void;
   setGroupCategories: (id: string, categoryIds: string[]) => void;
 }
 
-function loadFromLocalStorage(): CategoryGroupsWorkbook {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalize({ ...createEmptyCategoryGroupsWorkbook(), ...JSON.parse(raw) });
-  } catch (e) {
-    console.warn('Failed to load category groups from localStorage', e);
-  }
-  return createEmptyCategoryGroupsWorkbook();
-}
-
-function persist(workbook: CategoryGroupsWorkbook) {
-  scheduleLocalStorageWrite(STORAGE_KEY, workbook, (e) => {
-    console.error('Failed to save category groups to localStorage — your last change may not have persisted.', e);
-  });
-}
 
 /** User-configurable named buckets over the Category registry (README
  * Pending item 5 / `CategoryGroup`'s own doc comment in `types/finance.ts`
@@ -60,16 +42,14 @@ export const useCategoryGroupStore = create<CategoryGroupStoreState>((set, get) 
   const mutate = (updater: (wb: CategoryGroupsWorkbook) => CategoryGroupsWorkbook) => {
     const next = updater(get().workbook);
     set({ workbook: next });
-    persist(next);
   };
 
   return {
-    workbook: loadFromLocalStorage(),
+    workbook: normalize(createEmptyCategoryGroupsWorkbook()),
 
-    setWorkbook: (wb, opts) => {
+    setWorkbook: (wb) => {
       const next = normalize(wb);
       set({ workbook: next });
-      if (!opts?.skipPersist) persist(next);
     },
 
     addGroup: (name) => {

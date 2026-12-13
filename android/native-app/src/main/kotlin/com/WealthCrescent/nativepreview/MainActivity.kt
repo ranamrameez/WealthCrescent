@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -63,6 +65,29 @@ private fun PreviewApp() {
     val ledger = remember(context) { CashLedger(context) }
     val initialEntries = remember(ledger) { runCatching { ledger.load() } }
     var cashEntries by remember(ledger) { mutableStateOf(initialEntries.getOrDefault(emptyList())) }
+    var exportCompleted by remember(ledger) { mutableStateOf(false) }
+    var exportStatus by remember(ledger) { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) {
+            exportCompleted = false
+            exportStatus = "Export cancelled. The device copy has not been changed."
+        } else {
+            val result = runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Could not open the selected recovery file.")
+                output.use { it.write(ledger.exportJson(cashEntries).toByteArray(Charsets.UTF_8)) }
+            }
+            if (result.isSuccess) {
+                exportCompleted = true
+                exportStatus = "Recovery JSON saved. Review the file before clearing the device copy."
+            } else {
+                exportCompleted = false
+                exportStatus = "Export failed: ${result.exceptionOrNull()?.message ?: "unknown error"}. Device data remains unchanged."
+            }
+        }
+    }
     val tabState = rememberSaveableStateHolder()
     BackHandler(enabled = page != PreviewPage.Overview) { page = PreviewPage.Overview }
 
@@ -99,16 +124,39 @@ private fun PreviewApp() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(page.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-                if (page == PreviewPage.Accounts) AccountSignIn()
-                if (initialEntries.isFailure) {
-                    Text("The local cash ledger could not be opened.", color = colors.error)
-                } else {
-                    when (page) {
-                        PreviewPage.Overview -> BalanceCard("Local cash balance", formatCash(cashEntries.cashBalance()))
-                        PreviewPage.Accounts -> CashLedgerScreen(cashEntries) { updated ->
-                            runCatching { ledger.save(updated) }.getOrDefault(false).also { saved ->
-                                if (saved) cashEntries = updated
-                            }
+                when (page) {
+                    PreviewPage.Overview -> {
+                        BalanceCard("Financial records", "Cloud only")
+                        Text("Sign in on the Accounts tab to access your Cash and Bank data. Offline financial editing is disabled.")
+                        if (cashEntries.isNotEmpty()) {
+                            Text(
+                                "This device still contains ${cashEntries.size} legacy Cash entries. Export them from Accounts before clearing the old device copy.",
+                                color = colors.error,
+                            )
+                        }
+                    }
+                    PreviewPage.Accounts -> {
+                        AccountSignIn()
+                        if (initialEntries.isFailure) {
+                            Text("Legacy device Cash data could not be opened. Do not clear app data; contact support for recovery.", color = colors.error)
+                        } else if (cashEntries.isNotEmpty()) {
+                            CashLedgerScreen(
+                                entries = cashEntries,
+                                exportCompleted = exportCompleted,
+                                exportStatus = exportStatus,
+                                onExport = { exportLauncher.launch("wealthcrescent-local-cash-recovery.json") },
+                                onClear = {
+                                    val cleared = runCatching { ledger.clear() }.getOrDefault(false)
+                                    if (cleared) {
+                                        cashEntries = emptyList()
+                                        exportCompleted = false
+                                        exportStatus = "Legacy device Cash data cleared."
+                                    }
+                                    cleared
+                                },
+                            )
+                        } else {
+                            Text("No legacy device-only Cash data found. Cash and Bank records are cloud-only.")
                         }
                     }
                 }
