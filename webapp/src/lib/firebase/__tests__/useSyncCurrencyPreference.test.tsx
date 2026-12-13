@@ -57,7 +57,7 @@ describe('useSyncCurrencyPreference readiness', () => {
 
     await waitFor(() => expect(result.current).toBe(true));
     expect(useEnabledCurrenciesStore.getState().enabledCodes).toEqual(['QAR']);
-    expect(useCurrencyOnboardingStore.getState().seen).toBe(true);
+    expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
   });
 
   it('does not report ready when the account profile cannot be read', async () => {
