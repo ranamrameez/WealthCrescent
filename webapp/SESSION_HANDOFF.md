@@ -11,6 +11,7 @@ Changes on `fix/startup-sync-loading-and-currency-prompt`:
 - Report startup waiting/failure through one concise toast rather than a module-status start page. A failed cloud read still hides financial data and retains the recovery export route.
 - Expose account-preference readiness from `useSyncCurrencyPreference`. Show currency onboarding only after the active signed-in account profile has loaded and the terms gate is accepted. A non-empty saved currency selection is treated as already configured, preventing a redundant prompt.
 - Added regression coverage for delayed/failed profile reads, saved currency preferences, prompt visibility and startup skeleton behavior.
+- The Suggested Links auto-popup now also waits for the signed-in account's cloud preference read. A stale cached `popup=true` cannot open a dialog before the current cloud value is confirmed; the preference control and review scan remain disabled until that read succeeds. Added a regression for cached-true/cloud-false.
 
 Validation and publication are pending. Do not merge until the exact PR head passes the full test suite, both TypeScript projects, production build and documentation checks; then verify the deployed UI read-only. No live Firebase financial data was read or changed for this work.
 

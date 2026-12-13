@@ -20,6 +20,7 @@
 - One toast for startup wait/failure; failed reads still hide financial data and expose recovery export.
 - `useSyncCurrencyPreference` returns readiness for the current UID; currency onboarding waits for it.
 - A non-empty saved currency selection counts as configured.
+- Suggested Links auto-popup waits for its cloud preference read; cached popup state cannot trigger a dialog before confirmation.
 
 ## Acceptance
 
@@ -30,5 +31,6 @@
 - [ ] Exact PR head CI passes.
 - [ ] Read-only browser verifies normal shell + skeleton while loading, then normal dashboard after cloud readiness.
 - [ ] Read-only browser verifies returning account does not see the currency prompt flash.
+- [ ] Read-only browser verifies stale cached Suggested Links popup state cannot override the cloud preference.
 - [ ] No live financial writes, imports, resets, or account data experiments.
 
