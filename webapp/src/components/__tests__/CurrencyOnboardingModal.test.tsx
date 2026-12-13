@@ -19,13 +19,18 @@ afterEach(cleanup);
 
 describe('CurrencyOnboardingModal', () => {
   it('waits for the signed-in account profile before showing the preference prompt', () => {
-    render(<CurrencyOnboardingModal user={user} preferencesReady={false} />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady={false} accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
   it('shows the prompt after the account profile confirms onboarding is still needed', () => {
-    render(<CurrencyOnboardingModal user={user} preferencesReady />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady />);
     expect(screen.getByText('Which currencies do you use?')).toBeInTheDocument();
+  });
+
+  it('waits until workbook data is ready even when the profile preference has loaded', () => {
+    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady={false} />);
+    expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
   it('does not show onboarding when the account already has a saved currency selection', () => {
@@ -35,7 +40,7 @@ describe('CurrencyOnboardingModal', () => {
   });
 
   it('does not ask signed-out visitors to set an account-owned currency preference', () => {
-    render(<CurrencyOnboardingModal user={null} preferencesReady />);
+    render(<CurrencyOnboardingModal user={null} preferencesReady accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 });
