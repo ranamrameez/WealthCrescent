@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { User } from 'firebase/auth';
 import { CurrencyQuickAdd } from './CurrencyQuickAdd';
 import { XIcon } from './icons';
 import { Modal } from './Modal';
@@ -45,7 +46,7 @@ import { useTermsStore } from '../store/termsStore';
  * chips, plus `CurrencyQuickAdd`'s type-ahead input to add more — the same
  * shared component and pattern the Account page uses, so there's one
  * "add a currency" UX in the app, not two. */
-export function CurrencyOnboardingModal() {
+export function CurrencyOnboardingModal({ user, preferencesReady }: { user: User | null; preferencesReady: boolean }) {
   const termsAccepted = useTermsStore((s) => s.accepted);
   const seen = useCurrencyOnboardingStore((s) => s.seen);
   const dismiss = useCurrencyOnboardingStore((s) => s.dismiss);
@@ -53,7 +54,11 @@ export function CurrencyOnboardingModal() {
   const setEnabledCodes = useEnabledCurrenciesStore((s) => s.setEnabledCodes);
   const toggle = useEnabledCurrenciesStore((s) => s.toggle);
 
-  const shouldShow = termsAccepted && !seen;
+  // This preference belongs to the signed-in account. Wait for its cloud
+  // profile before deciding whether onboarding is still needed; otherwise
+  // every fresh device can flash the prompt before the saved `seen` value
+  // arrives. Signed-out visitors can configure currencies after signing in.
+  const shouldShow = !!user && preferencesReady && termsAccepted && !seen;
   useEffect(() => {
     if (shouldShow && enabledCodes === null) setEnabledCodes([detectPrimaryCurrency()]);
   }, [shouldShow, enabledCodes, setEnabledCodes]);
