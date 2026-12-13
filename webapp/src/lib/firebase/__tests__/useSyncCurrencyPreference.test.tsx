@@ -37,12 +37,13 @@ describe('useSyncCurrencyPreference readiness', () => {
 
     const { result } = renderHook(() => useSyncCurrencyPreference(user));
 
-    expect(result.current).toBe(false);
+    expect(result.current.ready).toBe(false);
     await act(async () => {
       resolveProfile({ displayName: '', avatarEmoji: '', currencyOnboardingSeen: true });
     });
 
-    await waitFor(() => expect(result.current).toBe(true));
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.hasSavedCurrencySelection).toBe(false);
     expect(useCurrencyOnboardingStore.getState().seen).toBe(true);
   });
 
@@ -57,6 +58,7 @@ describe('useSyncCurrencyPreference readiness', () => {
 
     await waitFor(() => expect(result.current).toBe(true));
     expect(useEnabledCurrenciesStore.getState().enabledCodes).toEqual(['QAR']);
+    expect(result.current.hasSavedCurrencySelection).toBe(true);
     expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
   });
 
