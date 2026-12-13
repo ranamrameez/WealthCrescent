@@ -26,7 +26,7 @@ export function parseStatementAmount(raw: string): number | null {
   if (!value || /^[-—–]$/.test(value)) return 0;
   let negative = false;
   if (/^\\(.*\\)$/.test(value)) { negative = true; value = value.slice(1, -1); }
-  if (value.startsWith('-')) { negative = !negative; value = value.slice(1); }
+  if (value.startsWith('-') || value.endsWith('-')) { negative = !negative; value = value.startsWith('-') ? value.slice(1) : value.slice(0, -1); }
   else if (value.startsWith('+')) value = value.slice(1);
   value = value.replace(/[Qq][Aa][Rr]|[Uu][Ss][Dd]|[Pp][Kk][Rr]|[$€£₹₨]/g, '');
   if (!/^\\d[\\d.,']*$/.test(value)) return null;
