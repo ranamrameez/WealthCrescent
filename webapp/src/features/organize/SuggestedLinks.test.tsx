@@ -48,10 +48,12 @@ afterEach(() => {
   preferenceState.value = { popup: false, rejected: [] }; preferenceState.fail = false;
   preferenceState.pending = false; preferenceState.resolveLoad = null;
 });
-function show() {
-  return render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={owners}>
+async function show() {
+  const view = render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={owners}>
     <SuggestedLinksActions /><SuggestedLinksPage />
   </SuggestedLinksProvider></MemoryRouter>);
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled());
+  return view;
 }
 function fixture() {
   useCreditCardWorkbookStore.setState({ workbook: { ...cards, cards: [{ id: 'card', name: 'Card', currencyCode: 'QAR' }], transactions: [payment] } });
@@ -61,9 +63,9 @@ function fixture() {
   }] } });
 }
 
-it('links the existing native payment without adding a duplicate', () => {
+it('links the existing native payment without adding a duplicate', async () => {
   fixture();
-  show();
+  await show();
   expect(screen.getByText(/Matching identifier/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
   expect(useCreditCardWorkbookStore.getState().workbook.transactions).toEqual([
@@ -72,10 +74,10 @@ it('links the existing native payment without adding a duplicate', () => {
   expect(scanSuggestedLinks('fixture', owners)).toEqual([]);
 });
 
-it('ignores workbooks of another owner and remembers rejection across reopening', () => {
+it('ignores workbooks of another owner and remembers rejection across reopening', async () => {
   fixture();
   expect(scanSuggestedLinks('fixture', { ...owners, cards: 'another' })).toEqual([]);
-  const page = show();
+  const page = await show();
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
   page.unmount();
   show();
@@ -88,7 +90,7 @@ it('automatically scans new transfer records and accepts them through the shared
   useBankWorkbookStore.setState({ workbook: { ...bank, settings: { ...bank.settings, accounts: [{ id: 'a', name: 'Savings', currencyCode: 'QAR', openingBalance: 0 }] }, transactions: [] } });
   useCashWorkbookStore.setState({ workbook: { ...cash, entries: [{ id: 'in', timestamp: '2026-11-19T00:00:00Z', date: '2026-11-19', amount: 100, currencyCode: 'QAR', isDeposit: true, source: 'manual', note: 'ATM [5678]' }] } });
   render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={{ bank: 'fixture', cash: 'fixture', transfers: 'fixture' }}><SuggestedLinksPage /></SuggestedLinksProvider></MemoryRouter>);
-  expect(screen.getByText('No suggestions to review.')).toBeVisible();
+  await waitFor(() => expect(screen.getByText('No suggestions to review.')).toBeVisible());
   useBankWorkbookStore.getState().addTransaction({ id: 'out', timestamp: '2026-11-19T00:00:00Z', accountId: 'a', date: '2026-11-19', amount: -100, isDeposit: false, source: 'manual', description: 'ATM [5678]' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Accept' })).toBeVisible());
   expect(screen.getByRole('heading', { name: 'Savings → QAR Cash' })).toBeVisible();
@@ -120,7 +122,7 @@ it('does not auto-open from a stale cached popup preference before cloud setting
 
 it('keeps a rejection pending when the cloud preference write fails', async () => {
   fixture();
-  show();
+  await show();
   preferenceState.fail = true;
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Accept' })).toBeVisible());
