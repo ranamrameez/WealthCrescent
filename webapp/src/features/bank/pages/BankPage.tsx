@@ -1446,7 +1446,7 @@ export function ImportStatementSection({ account, compact = false }: { account: 
 
   const colIndex = (col: string) => headers.indexOf(col);
   const parseImportedDate = (raw: string): string | null => {
-    const iso = /^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/.exec(raw.trim());
+    const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw.trim());
     if (iso) {
       const parsed = parseDateInput(`${iso[3]}-${iso[2]}-${iso[1]}`, 'DD-MM-YYYY');
       if (parsed) return parsed;
