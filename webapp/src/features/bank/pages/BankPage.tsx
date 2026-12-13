@@ -1446,7 +1446,7 @@ export export function ImportStatementSection({ account, compact = false }: { ac
 
   const colIndex = (col: string) => headers.indexOf(col);
   const parseImportedDate = (raw: string): string | null => {
-    const formats = ['DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY','DD/MM/YYYY','MM/DD/YYYY'] as const;
+    const formats = ['YYYY-MM-DD','YYYY/MM/DD','DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY','DD/MM/YYYY','MM/DD/YYYY'] as const;
     for (const format of formats) { const parsed = parseDateInput(raw, format); if (parsed) return parsed; }
     return null;
   };
