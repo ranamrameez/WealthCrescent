@@ -94,8 +94,8 @@ export function SuggestedLinksProvider({ owner, owners, children }: { owner?: st
   }, [scan, prefs.popup, preferencesReady]);
   const inbox: Inbox = {
     owner, ready, preferencesReady, repeatTransferReady: !!owner && bank === owner && transfers === owner,
-    repeatTransferCategoriesReady: !!owner && categories === owner, rows: ready && preferencesReady ? rows : [], status,
-    reviewed: ready && preferencesReady && owner ? getReviewedSubscriptionPayments(owner, owners) : [],
+    repeatTransferCategoriesReady: !!owner && categories === owner, rows: ready ? rows : [], status,
+    reviewed: ready && owner ? getReviewedSubscriptionPayments(owner, owners) : [],
     autoPopup: preferencesReady && prefs.popup, open: () => setOpen(true), close: () => setOpen(false),
     setAutoPopup: popup => { void updatePrefs({ ...prefs, popup }); },
     scan: () => {
@@ -174,8 +174,8 @@ function InboxContent({ inbox }: { inbox: Inbox }) {
       </>}
       <p>{row.reasons.join(' · ')}</p>
       <div className="row gap-sm">
-        <StandardButton size="small" onClick={() => inbox.decide(row, true)}>Accept</StandardButton>
-        <StandardButton size="small" tone="secondary" onClick={() => inbox.decide(row, false)}>Reject</StandardButton>
+        <StandardButton size="small" disabled={!inbox.preferencesReady} onClick={() => inbox.decide(row, true)}>Accept</StandardButton>
+        <StandardButton size="small" tone="secondary" disabled={!inbox.preferencesReady} onClick={() => inbox.decide(row, false)}>Reject</StandardButton>
       </div>
     </article>)}
   </div>;
