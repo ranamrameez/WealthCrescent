@@ -17,6 +17,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('keeps startup content behind the normal page skeleton until cloud readiness is confirmed', async () => {
+  const { container, rerender } = render(
+    <LoadingSurface className="page-loading-surface" pending>
+      <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
+    </LoadingSurface>,
+  );
+  const surface = container.firstElementChild!;
+  expect(surface).toHaveAttribute('aria-busy', 'true');
+  expect(container.querySelector('.content-load-mask')).toHaveClass('is-loading');
+
+  rerender(
+    <LoadingSurface className="page-loading-surface" pending={false}>
+      <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
+    </LoadingSurface>,
+  );
+  await waitFor(() => expect(surface).toHaveAttribute('aria-busy', 'false'));
+  expect(container.querySelector('.content-load-mask')).not.toHaveClass('is-loading');
+});
+
 it('keeps the mask until async content and its paint are ready without remounting it', async () => {
   let mounts = 0;
   function Content() { const [value] = useState(() => ++mounts); return <p>Content {value}</p>; }
