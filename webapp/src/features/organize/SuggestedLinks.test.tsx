@@ -99,6 +99,20 @@ it('automatically scans new transfer records and accepts them through the shared
   expect(screen.getByText('Linked the existing transfer records.')).toBeVisible();
 });
 
+it('auto-opens only after cloud confirms the account popup preference is enabled', async () => {
+  preferenceState.value = { popup: true, rejected: [] };
+  useInterEntityTransfersStore.setState({ workbook: { ...links, entries: [] } });
+  useBankWorkbookStore.setState({ workbook: { ...bank, settings: { ...bank.settings, accounts: [{ id: 'a', name: 'Savings', currencyCode: 'QAR', openingBalance: 0 }] }, transactions: [] } });
+  useCashWorkbookStore.setState({ workbook: { ...cash, entries: [{ id: 'in', timestamp: '2026-11-19T00:00:00Z', date: '2026-11-19', amount: 100, currencyCode: 'QAR', isDeposit: true, source: 'manual', note: 'ATM [5678]' }] } });
+
+  render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={{ bank: 'fixture', cash: 'fixture', transfers: 'fixture' }}><SuggestedLinksPage /></SuggestedLinksProvider></MemoryRouter>);
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked());
+  act(() => {
+    useBankWorkbookStore.getState().addTransaction({ id: 'out', timestamp: '2026-11-19T00:00:00Z', accountId: 'a', date: '2026-11-19', amount: -100, isDeposit: false, source: 'manual', description: 'ATM [5678]' });
+  });
+  await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
+});
+
 it('does not auto-open from a stale cached popup preference before cloud settings load', async () => {
   preferenceState.value = { popup: true, rejected: [] };
   preferenceState.pending = true;
