@@ -76,3 +76,10 @@ Current implementation on `work/data-management-center`:
 - Per-module Clear is intentionally disabled until durable before-image, atomic scoped mutation, rollback and linked-transfer counterpart preservation are implemented. Scanned-PDF OCR and legacy binary XLS are unsupported.
 
 Exact code head `706b33320220c30ffeb80d00457f82b8e3f4c66e` passed Actions #49080163536: 221 test files / 1,625 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Documentation links #49080163511 passed. Documentation checkpoint updates follow the tested code tree. Read-only browser review of the deployed UI remains after merge; no live account data was changed.
+
+
+## Bank import spaced month-name dates — PR #201
+
+Follow-up to the merged Data Management Center. Some common bank CSV exports use dates with spaces, for example `01 Nov 2026` or `Nov 01 2026`. The Bank importer normalizes both layouts into the existing strict date parser, preserving ISO and previously supported date formats. Synthetic UI regression proves `01 Nov 2026` imports as `2026-11-01`.
+
+Exact code head `266f9ca0523dfd7356ac4f2a8d8c0ac7f8f53639`: Actions #49080844574 passed 221 test files / 1,626 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. PR #201 merge/deployment remains pending.

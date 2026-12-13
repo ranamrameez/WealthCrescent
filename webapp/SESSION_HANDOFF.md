@@ -1,3 +1,11 @@
+## 2026-12-13 — Bank statement spaced month-name dates (PR #201)
+
+The Bank import follow-up accepts common month-name dates with spaces, including `01 Nov 2026` and `Nov 01 2026`, in addition to ISO and the previously supported date formats. It normalizes them through the existing strict date parser. Synthetic regression verifies the first form imports as `2026-11-01`.
+
+PR [#201](https://github.com/ranamrameez/WealthCrescent/pull/201), branch `fix/bank-import-spaced-dates`, code head `266f9ca0523dfd7356ac4f2a8d8c0ac7f8f53639`. Actions #49080844574 passed 221 test files / 1,626 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Merge/deploy remains pending.
+
+---
+
 ## 2026-12-13 — Data Management Center (PR #200)
 
 Continue on branch `work/data-management-center`, draft PR [#200](https://github.com/ranamrameez/WealthCrescent/pull/200). Current exact code head: `706b33320220c30ffeb80d00457f82b8e3f4c66e`. Main base: `9c6e17d83a92f90a733abab48817dd46edfd5e77`; branch is based on current main after PR #199 documentation merge.

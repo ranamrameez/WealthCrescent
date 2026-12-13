@@ -11599,3 +11599,6 @@ Collection-aware movement/budget identities now preserve same-ID records from di
 ### Data Management Center — PR #200 (in progress)
 
 The Bank statement review now separates the scrollable preview from a persistent action footer. The mapper supports one signed Amount column or separate Debit/Credit columns, common grouped/decimal amount formats, and ISO dates. Bank imports require an explicit confirmation and recheck the signed-in owner and current account rows before writing. The new Organize → Data Management routes provide Import, Export and Clear actions. Current adapters: Bank transaction import/export and full-account JSON backup/restore. Account-wide reset downloads a full backup and requires typed plus final confirmation. Per-module Clear remains disabled until recoverable before-images and linked-transfer counterpart preservation are implemented. See `SESSION_HANDOFF.md` and `docs/claims/data-management-center.md`.
+
+
+- **Bank statement date compatibility (2026-12-13, PR #201):** the importer now accepts spaced month-name dates such as `01 Nov 2026` and `Nov 01 2026`, alongside ISO and existing formats. Synthetic import regression passes; merge/deploy pending.

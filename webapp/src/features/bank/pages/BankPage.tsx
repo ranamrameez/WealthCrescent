@@ -1446,13 +1446,23 @@ export function ImportStatementSection({ account, compact = false }: { account: 
 
   const colIndex = (col: string) => headers.indexOf(col);
   const parseImportedDate = (raw: string): string | null => {
-    const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw.trim());
+    const value = raw.trim();
+    const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(value);
     if (iso) {
       const parsed = parseDateInput(`${iso[3]}-${iso[2]}-${iso[1]}`, 'DD-MM-YYYY');
       if (parsed) return parsed;
     }
+    // Bank exports commonly render dates as "01 Nov 2026" or "Nov 01 2026".
+    const spaced = value.replace(/\s+/g, '-');
+    const dayFirst = parseDateInput(spaced, 'DD-MMM-YYYY');
+    if (dayFirst) return dayFirst;
+    const monthFirst = /^([A-Za-z]{3})-(\d{1,2})-(\d{4})$/.exec(spaced);
+    if (monthFirst) {
+      const parsed = parseDateInput(`${monthFirst[2]}-${monthFirst[1]}-${monthFirst[3]}`, 'DD-MMM-YYYY');
+      if (parsed) return parsed;
+    }
     const formats = ['DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY','DD/MM/YYYY','MM/DD/YYYY'] as const;
-    for (const format of formats) { const parsed = parseDateInput(raw, format); if (parsed) return parsed; }
+    for (const format of formats) { const parsed = parseDateInput(value, format); if (parsed) return parsed; }
     return null;
   };
 

@@ -618,8 +618,9 @@ licensing is required for that, so it's manual entry or statement import only).
   while keeping the plan around, now shown as "Done."
 - **Import transactions**: open the target bank account, go to its Transactions section,
   and choose **Import transactions**. Browse or drop a supported CSV, TSV, TXT, XLSX/XLSM,
-  HTML, JSON or selectable-text PDF file. Map Date and Description, then choose either a
-  signed Amount column or separate Debit and Credit columns. Debit imports negative and
+  HTML, JSON or selectable-text PDF file. Dates may be ISO or month-name forms such as
+  01 Nov 2026. Map Date and Description, then choose either a signed Amount column or
+  separate Debit and Credit columns. Debit imports negative and
   Credit positive; ambiguous rows with both columns non-zero are rejected. Review the
   scrollable preview and the fixed action footer before confirming.
   Choose **Import Unique Only** to add rows not matched one-to-one by posting date, signed

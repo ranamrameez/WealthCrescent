@@ -17,7 +17,9 @@ vi.mock('../../../../lib/statementImportFile', async importOriginal => ({
   ...await importOriginal<typeof import('../../../../lib/statementImportFile')>(),
   readStatementImportFile: async (file: File) => file.name === 'signed.csv'
     ? [['Date', 'Description', 'Amount'], ['2026-09-12', 'Market purchase', '-25.50']]
-    : [['Date', 'Description', 'Debit', 'Credit'], ['2026-09-12', 'Cash withdrawal', '25.50', ''], ['2026-09-13', 'Salary', '', '120.00']],
+    : file.name === 'spaced-date.csv'
+      ? [['Date', 'Description', 'Amount'], ['01 Nov 2026', 'Monthly salary', '100.00']]
+      : [['Date', 'Description', 'Debit', 'Credit'], ['2026-09-12', 'Cash withdrawal', '25.50', ''], ['2026-09-13', 'Salary', '', '120.00']],
 }));
 vi.mock('react-chartjs-2', () => ({ Bar: () => <div>Bar chart</div>, Line: () => <div>Line chart</div>, Doughnut: () => <div>Doughnut chart</div> }));
 const session = vi.hoisted(() => ({ owner: undefined as string | undefined }));
@@ -211,5 +213,20 @@ it('imports separate Debit and Credit columns with the correct signs', async () 
       expect.objectContaining({ accountId: 'a1', description: 'Salary', amount: 120, isDeposit: true }),
     ]));
   });
+  session.owner = undefined;
+});
+
+
+it('accepts common day-month-name bank statement dates', async () => {
+  session.owner = 'fixture';
+  show('/bank/account/a1?section=transactions');
+  const file = new File(['fixture'], 'spaced-date.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
+  await waitFor(() => expect(document.querySelector('.bank-import-actions')).toBeTruthy());
+  const footer = document.querySelector('.bank-import-actions') as HTMLElement;
+  fireEvent.click(within(footer).getByRole('button', { name: /Import Unique Only/ }));
+  await waitFor(() => expect(useBankWorkbookStore.getState().workbook.transactions.some(row =>
+    row.accountId === 'a1' && row.description === 'Monthly salary' && row.date === '2026-11-01',
+  )).toBe(true));
   session.owner = undefined;
 });
