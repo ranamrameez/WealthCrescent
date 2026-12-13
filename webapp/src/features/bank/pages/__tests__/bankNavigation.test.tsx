@@ -164,3 +164,41 @@ it('saves a reviewed bank bill override without editing the underlying ledger', 
     store.setState({ workbook: previous });
   }
 });
+
+
+it('keeps the import action in a stable footer and imports a signed Amount CSV', async () => {
+  session.owner = 'fixture';
+  show('/bank/account/a1?section=transactions');
+  const file = new File([
+    'Date,Description,Amount\\n2026-09-12,Market purchase,-25.50',
+  ], 'bank.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
+  expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
+  const footer = document.querySelector('.bank-import-actions');
+  expect(footer).toBeTruthy();
+  expect(within(footer as HTMLElement).getByRole('button', { name: /Import Unique Only/ })).toBeVisible();
+  fireEvent.click(within(footer as HTMLElement).getByRole('button', { name: /Import Unique Only/ }));
+  await waitFor(() => expect(useBankWorkbookStore.getState().workbook.transactions.some(row =>
+    row.accountId === 'a1' && row.description === 'Market purchase' && row.amount === -25.5,
+  )).toBe(true));
+  session.owner = undefined;
+});
+
+it('imports separate Debit and Credit columns with the correct signs', async () => {
+  session.owner = 'fixture';
+  show('/bank/account/a1?section=transactions');
+  const file = new File([
+    'Date,Description,Debit,Credit\\n2026-09-12,Cash withdrawal,25.50,\\n2026-09-13,Salary,,120.00',
+  ], 'bank.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
+  expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Import Unique Only/ }));
+  await waitFor(() => {
+    const rows = useBankWorkbookStore.getState().workbook.transactions.filter(row => row.source === 'statement-import');
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ accountId: 'a1', description: 'Cash withdrawal', amount: -25.5, isDeposit: false }),
+      expect.objectContaining({ accountId: 'a1', description: 'Salary', amount: 120, isDeposit: true }),
+    ]));
+  });
+  session.owner = undefined;
+});
