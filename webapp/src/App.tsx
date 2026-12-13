@@ -145,7 +145,8 @@ function App() {
   // which is wrong" — mirrors the enabled-currencies/onboarding-seen
   // preference into the account's real cloud profile so it follows the
   // account, not the browser. See that hook's own doc comment.
-  const currencyPreferencesReady = useSyncCurrencyPreference(user);
+  const currencyPreferenceState = useSyncCurrencyPreference(user);
+  const currencyPreferencesReady = currencyPreferenceState.ready;
   // Keeps the native Android app's SMS-detection feature in sync with which Bank accounts
   // have an smsSenderId/smsSenderNumber configured — see lib/nativeBridge.ts. A no-op outside
   // the Android app's own WebView (window.AndroidBridge never exists in a normal browser).
@@ -237,7 +238,7 @@ function App() {
   return (
     <ErrorBoundary>
       <TermsGateModal />
-      <CurrencyOnboardingModal user={user} preferencesReady={currencyPreferencesReady} accountDataReady={accountDataReady} />
+      <CurrencyOnboardingModal user={user} preferencesReady={currencyPreferencesReady} hasSavedCurrencySelection={currencyPreferenceState.hasSavedCurrencySelection} accountDataReady={accountDataReady} />
       <ConfirmDialogHost />
       <LinkedEditChoiceDialogHost />
       <SignInModalHost />
