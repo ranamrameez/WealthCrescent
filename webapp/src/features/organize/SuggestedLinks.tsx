@@ -139,7 +139,7 @@ export function SuggestedLinksActions() {
   if (!inbox?.owner) return null;
   return <>
     <StandardButton size="small" tone="secondary" onClick={inbox.open}>Suggested links{inbox.rows.length ? ` (${inbox.rows.length})` : ''}</StandardButton>
-    <StandardButton size="small" tone="secondary" disabled={!inbox.ready} onClick={() => { inbox.scan(); inbox.open(); }}>Scan now</StandardButton>
+    <StandardButton size="small" tone="secondary" disabled={!inbox.ready || !inbox.preferencesReady} onClick={() => { inbox.scan(); inbox.open(); }}>Scan now</StandardButton>
   </>;
 }
 
