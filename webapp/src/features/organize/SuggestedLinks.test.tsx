@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useBankWorkbookStore } from '../../store/bankWorkbookStore';
@@ -11,10 +11,20 @@ import { scanSuggestedLinks } from '../../services/finance/suggestedLinksService
 import { SuggestedLinksActions, SuggestedLinksPage, SuggestedLinksProvider } from './SuggestedLinks';
 
 vi.mock('../../lib/firebase/useAuthState', () => ({ getCurrentUser: () => ({ uid: 'fixture' }) }));
-const preferenceState = vi.hoisted(() => ({ value: { popup: false, rejected: [] as string[] }, fail: false }));
+const preferenceState = vi.hoisted(() => ({
+  value: { popup: false, rejected: [] as string[] },
+  fail: false,
+  pending: false,
+  resolveLoad: null as ((value: { popup: boolean; rejected: string[] }) => void) | null,
+}));
 vi.mock('../../services/finance/suggestedLinkPreferencesService', () => ({
   readSuggestedLinkPreferences: () => preferenceState.value,
-  loadSuggestedLinkPreferences: async () => preferenceState.value,
+  loadSuggestedLinkPreferences: async () => {
+    if (preferenceState.pending) {
+      return await new Promise<{ popup: boolean; rejected: string[] }>(resolve => { preferenceState.resolveLoad = resolve; });
+    }
+    return preferenceState.value;
+  },
   saveSuggestedLinkPreferences: async (_owner: string, value: { popup: boolean; rejected: string[] }) => {
     if (preferenceState.fail) throw new Error('Cloud preference write denied.');
     preferenceState.value = value;
@@ -36,6 +46,7 @@ afterEach(() => {
   useCreditCardWorkbookStore.setState({ workbook: cards });
   useSubscriptionsWorkbookStore.setState({ workbook: subscriptions });
   preferenceState.value = { popup: false, rejected: [] }; preferenceState.fail = false;
+  preferenceState.pending = false; preferenceState.resolveLoad = null;
 });
 function show() {
   return render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={owners}>
@@ -84,6 +95,27 @@ it('automatically scans new transfer records and accepts them through the shared
   fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
   expect(useInterEntityTransfersStore.getState().workbook.entries).toHaveLength(1);
   expect(screen.getByText('Linked the existing transfer records.')).toBeVisible();
+});
+
+it('does not auto-open from a stale cached popup preference before cloud settings load', async () => {
+  preferenceState.value = { popup: true, rejected: [] };
+  preferenceState.pending = true;
+  useInterEntityTransfersStore.setState({ workbook: { ...links, entries: [] } });
+  useBankWorkbookStore.setState({ workbook: { ...bank, settings: { ...bank.settings, accounts: [{ id: 'a', name: 'Savings', currencyCode: 'QAR', openingBalance: 0 }] }, transactions: [] } });
+  useCashWorkbookStore.setState({ workbook: { ...cash, entries: [{ id: 'in', timestamp: '2026-11-19T00:00:00Z', date: '2026-11-19', amount: 100, currencyCode: 'QAR', isDeposit: true, source: 'manual', note: 'ATM [5678]' }] } });
+
+  show();
+  act(() => {
+    useBankWorkbookStore.getState().addTransaction({ id: 'out', timestamp: '2026-11-19T00:00:00Z', accountId: 'a', date: '2026-11-19', amount: -100, isDeposit: false, source: 'manual', description: 'ATM [5678]' });
+  });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 420)); });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  await act(async () => {
+    preferenceState.resolveLoad?.({ popup: false, rejected: [] });
+  });
+  await waitFor(() => expect(screen.getByRole('checkbox')).not.toBeChecked());
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('keeps a rejection pending when the cloud preference write fails', async () => {
