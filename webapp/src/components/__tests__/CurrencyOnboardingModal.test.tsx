@@ -12,7 +12,7 @@ const user = { uid: 'account-a' } as User;
 beforeEach(() => {
   useTermsStore.setState({ accepted: true });
   useCurrencyOnboardingStore.setState({ seen: false });
-  useEnabledCurrenciesStore.setState({ enabledCodes: ['QAR'] });
+  useEnabledCurrenciesStore.setState({ enabledCodes: null });
 });
 
 afterEach(cleanup);
@@ -26,6 +26,12 @@ describe('CurrencyOnboardingModal', () => {
   it('shows the prompt after the account profile confirms onboarding is still needed', () => {
     render(<CurrencyOnboardingModal user={user} preferencesReady />);
     expect(screen.getByText('Which currencies do you use?')).toBeInTheDocument();
+  });
+
+  it('does not show onboarding when the account already has a saved currency selection', () => {
+    useEnabledCurrenciesStore.setState({ enabledCodes: ['QAR'] });
+    render(<CurrencyOnboardingModal user={user} preferencesReady />);
+    expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
   it('does not ask signed-out visitors to set an account-owned currency preference', () => {
