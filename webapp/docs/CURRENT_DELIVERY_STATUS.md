@@ -117,3 +117,8 @@ Implemented core/service/Planning UI now includes optional definitions/allocatio
 ## 2026-12-13 — bank statement-import action follow-up (PR #198)
 
 The account-level **Import transactions** action was losing its event when the Transactions card was collapsed: the file-input listener lived inside the card body, which is unmounted while closed. The compact account-scoped import component now stays mounted beside the collapsible page sections, preserving the direct user-gesture file picker and the existing statement review/import workflow. This is combined with the cloud-only web persistence change in PR #198; local browser snapshots are not automatically uploaded to Firebase. Exact-head CI is running. Do not merge until all required checks and read-only signed-out browser acceptance pass. UBL PDF parser support remains isolated in PR #197.
+
+
+## 2026-12-13 — Data Management Center
+
+PR #200 is in progress on `work/data-management-center`. It repairs the Bank statement import review footer, adds signed Amount and separate Debit/Credit mapping, confirmed additive imports, and initial Organize → Data Management Import/Export/Clear routes. Bank transaction import/export and full-account backup/restore are available in the branch. Account-wide reset is backup-first and requires typed plus final confirmation; per-module Clear remains disabled pending scoped recovery and linked-transfer preservation. Exact-head CI and read-only browser review remain outstanding.
