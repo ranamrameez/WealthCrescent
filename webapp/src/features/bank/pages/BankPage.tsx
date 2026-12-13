@@ -1454,11 +1454,11 @@ export function ImportStatementSection({ account, compact = false }: { account: 
     }
     // Bank exports commonly render dates as "01 Nov 2026" or "Nov 01 2026".
     const spaced = value.replace(/\s+/g, '-');
-    for (const [candidate, format] of [
-      [spaced, 'DD-MMM-YYYY'],
-      [spaced, 'MMM-DD-YYYY'],
-    ] as const) {
-      const parsed = parseDateInput(candidate, format);
+    const dayFirst = parseDateInput(spaced, 'DD-MMM-YYYY');
+    if (dayFirst) return dayFirst;
+    const monthFirst = /^([A-Za-z]{3})-(\d{1,2})-(\d{4})$/.exec(spaced);
+    if (monthFirst) {
+      const parsed = parseDateInput(`${monthFirst[2]}-${monthFirst[1]}-${monthFirst[3]}`, 'DD-MMM-YYYY');
       if (parsed) return parsed;
     }
     const formats = ['DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY','DD/MM/YYYY','MM/DD/YYYY'] as const;
