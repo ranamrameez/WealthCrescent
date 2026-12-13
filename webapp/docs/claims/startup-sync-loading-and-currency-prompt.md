@@ -17,6 +17,7 @@
 ## Implementation
 
 - Startup shell + existing opaque `LoadingSurface` skeleton; original cloud-readiness gate remains unchanged.
+- Quick-add FAB is hidden during auth/cloud startup; shell navigation stays available without exposing create actions.
 - One toast for startup wait/failure; failed reads still hide financial data and expose recovery export.
 - `useSyncCurrencyPreference` returns readiness for the current UID; currency onboarding waits for it.
 - A non-empty saved currency selection counts as configured.

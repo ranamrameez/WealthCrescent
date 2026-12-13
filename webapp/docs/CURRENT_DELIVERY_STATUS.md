@@ -9,6 +9,7 @@ Source findings:
 Changes on `fix/startup-sync-loading-and-currency-prompt`:
 - Keep the normal sidebar/top bar mounted during auth and cloud startup; use the existing page skeleton as an opaque mask until all account-owned cloud snapshots are ready. The financial data gate is unchanged.
 - Report startup waiting/failure through one concise toast rather than a module-status start page. A failed cloud read still hides financial data and retains the recovery export route.
+- Hide the quick-add FAB while authentication or cloud data is unresolved, so no financial create action is available behind the startup skeleton. The normal shell navigation remains visible.
 - Expose account-preference readiness from `useSyncCurrencyPreference`. Show currency onboarding only after the active signed-in account profile has loaded and the terms gate is accepted. A non-empty saved currency selection is treated as already configured, preventing a redundant prompt.
 - Added regression coverage for delayed/failed profile reads, saved currency preferences, prompt visibility and startup skeleton behavior.
 - The Suggested Links auto-popup now also waits for the signed-in account's cloud preference read. A stale cached `popup=true` cannot open a dialog before the current cloud value is confirmed; the preference control and review scan remain disabled until that read succeeds. Added a regression for cached-true/cloud-false.
