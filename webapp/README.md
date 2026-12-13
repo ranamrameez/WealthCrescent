@@ -40,7 +40,7 @@ App Data can export a complete cloud account snapshot including payment executio
 
 ## QSE statement quick import
 
-Use **Import QSE trades** on the main Dashboard or the QSE Dashboard to review and selectively apply The Group trades for the active broker. See [Importing The Group statements](docs/the-group-import.md).
+Use **Import QSE trades** on the main Dashboard or the QSE Dashboard to review and selectively apply The Group trades for the active broker. See [Importing The Group statements](docs/the-group-import.md). The reviewed-import commit now shares the same canonical Firebase workbook path as QSE sync; see [QSE import data integrity](docs/qse-import-data-integrity.md) for the fail-closed review and conflict safeguards.
 
 ## Current session handoff
 

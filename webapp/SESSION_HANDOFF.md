@@ -1,3 +1,9 @@
+## 2026-12-13 — QSE reviewed-import cloud path mismatch
+
+The reported QSE import error (“Cloud sync is not ready for this account…”) was caused by a path-key mismatch: `useFirebaseSync` registered the reviewed-commit handler for RTDB node `workbook`, while `applyQseStatementTrades` requested `qse`. The import therefore could not find the already-running QSE sync session. Added shared `QSE_WORKBOOK_CLOUD_PATH` and used it for both sync registration and reviewed imports; added a regression test for the canonical node. This is a configuration fix only: UID checks, reviewed snapshot fingerprints, RTDB transaction conflict checks, and fail-closed behavior remain intact. Branch `fix/qse-import-cloud-workbook-path`, code commit `c08f0f69b578284b228ef9b30c882dfcd3a17298`. Exact-head CI and read-only browser acceptance are pending; do not treat the fix as deployed until those checks pass and Pages deployment is verified.
+
+---
+
 ## 2026-12-13 — Bank statement spaced month-name dates (PR #201)
 
 The Bank import follow-up accepts common month-name dates with spaces, including `01 Nov 2026` and `Nov 01 2026`, in addition to ISO and the previously supported date formats. It normalizes them through the existing strict date parser. Synthetic regression verifies the first form imports as `2026-11-01`.
