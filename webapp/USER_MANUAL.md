@@ -618,10 +618,13 @@ licensing is required for that, so it's manual entry or statement import only).
   while keeping the plan around, now shown as "Done."
 - **Import transactions**: open the target bank account, go to its Transactions section,
   and choose **Import transactions**. Select a CSV or supported selectable-text PDF, map
-  Date/Description/Amount when needed, review the preview and duplicate summary, then
-  import. UBL-style PDF statements with separate Debit and Credit columns are supported:
-  debits become negative amounts, credits become positive amounts, wrapped particulars are
-  joined, and the opening/running balances are excluded.
+  Date/Description/Amount when needed, and review the preview and duplicate summary.
+  Choose **Import Unique Only** to add rows not matched one-to-one by posting date, signed
+  amount and exact normalized narration, or **Import All Rows** to add every valid reviewed
+  row. Both choices are additive; existing transactions are never overwritten. UBL-style
+  PDF statements with separate Debit and Credit columns are supported: debits become
+  negative amounts, credits become positive amounts, wrapped particulars are joined, and
+  opening/running balances are excluded.
 - **Analytics tab**: pick an account (each chart is scoped to it, not a currency, since a
   bank account's history is naturally one account's own data) — a balance-over-time chart, a
   category breakdown of your spend (income categories aren't mixed in, since a doughnut of
