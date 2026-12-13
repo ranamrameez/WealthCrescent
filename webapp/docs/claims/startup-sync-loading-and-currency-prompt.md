@@ -25,13 +25,13 @@
 
 ## Acceptance
 
-- [ ] Focused hook/component/loading tests pass.
-- [ ] Full webapp test suite passes.
-- [ ] Both TypeScript projects and production build pass.
-- [ ] Documentation link checks pass.
-- [ ] Exact PR head CI passes.
+- [x] Focused hook/component/loading tests pass.
+- [x] Full webapp test suite passes.
+- [x] Both TypeScript projects and production build pass.
+- [x] Documentation link checks pass.
+- [x] Exact PR head CI passes.
 - [ ] Read-only browser verifies normal shell + skeleton while loading, then normal dashboard after cloud readiness.
 - [ ] Read-only browser verifies returning account does not see the currency prompt flash.
 - [ ] Read-only browser verifies stale cached Suggested Links popup state cannot override the cloud preference.
-- [ ] No live financial writes, imports, resets, or account data experiments.
+- [x] No live financial writes, imports, resets, or account data experiments; browser inspection was read-only.
 

@@ -14,7 +14,7 @@ Changes on `fix/startup-sync-loading-and-currency-prompt`:
 - Added regression coverage for delayed/failed profile reads, saved currency preferences, prompt visibility and startup skeleton behavior.
 - The Suggested Links auto-popup now also waits for the signed-in account's cloud preference read. A stale cached `popup=true` cannot open a dialog before the current cloud value is confirmed; the preference control and review scan remain disabled until that read succeeds. Added a regression for cached-true/cloud-false.
 
-Validation and publication are pending. Do not merge until the exact PR head passes the full test suite, both TypeScript projects, production build and documentation checks; then verify the deployed UI read-only. No live Firebase financial data was read or changed for this work.
+Exact-head GitHub Actions validation passes: full webapp test suite; both TypeScript projects; production build; standalone Node valuation build; authenticated account-summary HTTP service check; and documentation-link validation. Read-only branch-preview browser acceptance remains outstanding. No live financial data was mutated; browser inspection was read-only.
 
 The live production app was checked in a fresh signed-out browser session: the required “Before you continue” terms gate appeared over the normal Dashboard, not a module-sync console. The connected signed-in browser tab also showed the normal app shell and BLDN Analytics. Neither read is a branch-preview acceptance test; the signed-in tab was not reloaded.
 
