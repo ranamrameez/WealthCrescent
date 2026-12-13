@@ -44,7 +44,7 @@ Use **Import QSE trades** on the main Dashboard or the QSE Dashboard to review a
 
 ## Current session handoff
 
-For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-12-06 — UBL bank PDF import and bank-statement matching are in progress on draft PR #197.** The current branch supports UBL debit/credit PDF parsing and conservatively matches existing Bank transactions by posting date, signed amount and exact normalized narration/description. Date + amount alone is not treated as identity. Account clear/reimport remains blocked on durable before-image recovery and safe linked-transfer unlinking; see `SESSION_HANDOFF.md`.
+For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Latest checkpoint: 2026-12-13 — UBL bank PDF import is implemented and validated on PR #197.** The parser supports UBL Debit/Credit tables, wrapped particulars, repeated headers, opening-balance exclusion and running-balance exclusion. Bank statement matching is conservative and one-to-one; **Import Unique Only** and **Import All Rows** are additive and never overwrite existing transactions. Account-scoped clear/reimport remains a separate safety task requiring a durable before-image and atomic linked-transfer unlink/preserve behavior; see `SESSION_HANDOFF.md`.
 
 - **Planning service migration (2026-11-04, PR #51):** PlanningPage and FinancePlansHierarchy obtain activities, recurring items, summary amounts, statuses and chart data through cached application queries and CalculationEngine. Shared payment/group editors dispatch authenticated service commands for saves, deletions and finance relinking, retaining stale-edit and completed-history checks. Monthly category and module totals now stay separate by currency and follow category/direction filters. This is a feature-branch checkpoint, not a completed app-wide migration or auto-pay release.
 
@@ -10137,6 +10137,8 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 
 ## Done
 
+- **UBL bank PDF import (2026-12-13, PR #197):** selectable-text UBL Date / Particulars / Inst. No. / Debit / Credit / Balance statements are parsed with wrapped particulars, repeated page headers, signed debit/credit values, opening-balance exclusion and running-balance exclusion. Blank/dash zero cells are accepted; malformed dated rows and ambiguous amounts fail closed. Existing transactions are matched one-to-one by posting date, signed amount and exact normalized narration. Import Unique Only and Import All Rows are additive; the importer no longer offers an overwrite/Replace duplicates action. Exact PR-head Actions #1037 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and the documentation-link check. The supplied UBL statement remains private and is not in the repository.
+
 - Currency budgets can review and add new budget definitions from CSV in a single batch. Each row must specify its native currency and a unique ID. The shared batch editor can set multiple month-specific limits without changing default limits or currencies.
 
 - Currency budgets exports monthly balances and contributing allocation details for the selected report dates.
@@ -10169,7 +10171,7 @@ For new sessions, read [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) first. **Lates
 
 ## Pending
 
-- **UBL bank PDF import — PR [#197](https://github.com/ranamrameez/WealthCrescent/pull/197):** the existing parser is being extended for UBL's separate Debit/Credit columns, wrapped particulars and repeated page headers. Debit/credit direction, opening-balance exclusion and running-balance exclusion have regression coverage in progress; exact-head CI and browser acceptance are still pending. The supplied statement remains private and is not stored in the repository.
+- **Account-scoped bank clear/reimport safety:** implement Clear This Account and Clear All and Import only after a durable account-scoped before-image and atomic transfer unlink/preserve workflow are available. Preserve the other side of each linked transfer as a standalone record; abort if recovery cannot be saved. See `docs/DELIVERY_REGISTER.md`.
 
 - Verify the receipt archive restore flow on desktop and mobile. Then complete the remaining [delivery acceptance](docs/CURRENT_DELIVERY_STATUS.md) for PR #51.
 
