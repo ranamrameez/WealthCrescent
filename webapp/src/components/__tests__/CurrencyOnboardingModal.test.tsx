@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 describe('CurrencyOnboardingModal', () => {
   it('waits for the signed-in account profile before showing the preference prompt', () => {
-    render(<CurrencyOnboardingModal user={user} preferencesReady={false} accountDataReady />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady={false} hasSavedCurrencySelection={false} accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
@@ -31,23 +31,23 @@ describe('CurrencyOnboardingModal', () => {
     expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
     expect(useEnabledCurrenciesStore.getState().enabledCodes).toBeNull();
 
-    render(<CurrencyOnboardingModal user={user} preferencesReady={true} accountDataReady={true} />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady={true} hasSavedCurrencySelection={false} accountDataReady={true} />);
     expect(screen.getByText('Which currencies do you use?')).toBeInTheDocument();
   });
 
   it('waits until workbook data is ready even when the profile preference has loaded', () => {
-    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady={false} />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady hasSavedCurrencySelection={false} accountDataReady={false} />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
   it('does not show onboarding when the account already has a saved currency selection', () => {
     useEnabledCurrenciesStore.setState({ enabledCodes: ['QAR'] });
-    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady hasSavedCurrencySelection={true} accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
   it('does not ask signed-out visitors to set an account-owned currency preference', () => {
-    render(<CurrencyOnboardingModal user={null} preferencesReady accountDataReady />);
+    render(<CurrencyOnboardingModal user={null} preferencesReady hasSavedCurrencySelection={false} accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 });
