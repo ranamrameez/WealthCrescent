@@ -1054,6 +1054,8 @@ export function AccountDetailPage() {
       <PageHeading back={<BackButton to="/bank">All banks</BackButton>}><h1 className="pagetitle m-0">{accountDisplayName(account)}{account.isActive === false && <span className="pill-warn fs-11">Closed</span>}</h1></PageHeading>
       {account.migratedToCreditCardId && <Notice tone="info" className="mb-md">This account was migrated to a real Credit Card record — its transactions and balance now live there.{' '}<Link to={`/bank/card/${account.migratedToCreditCardId}`}>View the Credit Card →</Link></Notice>}
       <StandardPageSections key={`sections:${account.id}`} sections={sections} defaultKey="summary" />
+      {/* Keep the file input and its event listener mounted even when the Transactions card is collapsed. */}
+      <ImportStatementSection account={account} compact />
       {batchEditor === 'transactions' && <BankTransactionsBatchEditor key={`batch-transactions:${account.id}`} account={account} rows={[...filteredLedger].reverse().map(row => row.tx)} onClose={() => setBatchEditor(null)} />}
       {batchEditor === 'plans' && <BankPlansBatchEditor key={`batch-plans:${account.id}`} account={account} rows={batchPlans} onClose={() => setBatchEditor(null)} />}
       {editAccountOpen && (
@@ -1213,7 +1215,6 @@ function TransactionsList({ account, ledger, allLedgerCount, showActions }: { ac
   };
 
   return <>
-    <div className="section-toolbar"><ImportStatementSection account={account} compact /></div>
     <div className="table-responsive"><table>
       <thead><tr><th>#</th><dateSort.Th rows={dateSortInput} column="date">Date</dateSort.Th><th>Description</th><th>Category</th><th>Amount</th><th>Balance</th><th>Source</th>{showActions && <th></th>}</tr></thead>
       <tbody>
