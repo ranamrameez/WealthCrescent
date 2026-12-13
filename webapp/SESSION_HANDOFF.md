@@ -1,10 +1,10 @@
 ## 2026-12-13 — UBL bank PDF import and conservative matching (PR #197)
 
-- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. Current exact head: `1c762f8fef20f7c9c8459060f8a897bbb59f8304`.
+- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. The code-bearing tree at `fd144e5cc11a32b805b0964983fdbb40bac4cef8` passed exact-head Actions #1039: **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. Subsequent handoff updates are documentation-only.
 - UBL parser supports Date / Particulars / Inst. No. / Debit / Credit / Balance, repeated page headers, positioned columns, wrapped particulars, blank/dash zero cells, negative debit / positive credit, and opening/running-balance exclusion. Malformed dated rows, missing columns, invalid amounts and ambiguous debit/credit rows fail closed.
 - Bank matching is one-to-one by posting date, signed amount and exact normalized narration. Date + amount alone is not identity. **Import Unique Only** and **Import All Rows** only add records; the unsafe **Replace duplicates** action was removed.
 - Corrected the prior CI regression expectation: the valid 60,000 debit row was parsed correctly but omitted from the expected fixture.
-- Exact-head Actions: Webapp checks #1037 passed **221 test files / 1,621 tests**, both TypeScript projects and production build; documentation links #239 passed. The private UBL statement was not added to the repository.
+- Exact-head Actions: Webapp checks #1039 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #241 passed. The private UBL statement was not added to the repository.
 - Account-scoped **Clear This Account** and **Clear All and Import** remain separate work. They require a durable account-scoped before-image and an atomic unlink operation that removes only the selected account's transfer side/link while preserving the counterpart as an unlinked record. Do not add destructive controls until rollback and linked-counterpart regression tests pass.
 - PR #197 is validated and ready for merge; do not merge until the PR head remains unchanged and GitHub reports it mergeable.
 
