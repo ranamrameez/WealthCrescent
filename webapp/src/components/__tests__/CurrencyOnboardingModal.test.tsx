@@ -24,7 +24,14 @@ describe('CurrencyOnboardingModal', () => {
   });
 
   it('shows the prompt after the account profile confirms onboarding is still needed', () => {
-    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady />);
+    useTermsStore.setState({ accepted: true });
+    useCurrencyOnboardingStore.setState({ seen: false });
+    useEnabledCurrenciesStore.setState({ enabledCodes: null });
+    expect(useTermsStore.getState().accepted).toBe(true);
+    expect(useCurrencyOnboardingStore.getState().seen).toBe(false);
+    expect(useEnabledCurrenciesStore.getState().enabledCodes).toBeNull();
+
+    render(<CurrencyOnboardingModal user={user} preferencesReady={true} accountDataReady={true} />);
     expect(screen.getByText('Which currencies do you use?')).toBeInTheDocument();
   });
 
