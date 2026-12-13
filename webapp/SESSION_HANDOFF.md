@@ -1,10 +1,19 @@
+## 2026-12-13 — UBL bank PDF import and conservative matching (PR #197)
+
+- Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. Current exact head: `1c762f8fef20f7c9c8459060f8a897bbb59f8304`.
+- UBL parser supports Date / Particulars / Inst. No. / Debit / Credit / Balance, repeated page headers, positioned columns, wrapped particulars, blank/dash zero cells, negative debit / positive credit, and opening/running-balance exclusion. Malformed dated rows, missing columns, invalid amounts and ambiguous debit/credit rows fail closed.
+- Bank matching is one-to-one by posting date, signed amount and exact normalized narration. Date + amount alone is not identity. **Import Unique Only** and **Import All Rows** only add records; the unsafe **Replace duplicates** action was removed.
+- Corrected the prior CI regression expectation: the valid 60,000 debit row was parsed correctly but omitted from the expected fixture.
+- Exact-head Actions: Webapp checks #1037 passed **221 test files / 1,621 tests**, both TypeScript projects and production build; documentation links #239 passed. The private UBL statement was not added to the repository.
+- Account-scoped **Clear This Account** and **Clear All and Import** remain separate work. They require a durable account-scoped before-image and an atomic unlink operation that removes only the selected account's transfer side/link while preserving the counterpart as an unlinked record. Do not add destructive controls until rollback and linked-counterpart regression tests pass.
+- PR #197 is validated and ready for merge; do not merge until the PR head remains unchanged and GitHub reports it mergeable.
+
 ## 2026-12-13 — reliable account statement-import action
 
 - Fixed the account Transactions card's **Import transactions** action. The action dispatched `bank:open-import`, but its listener and file input were mounted inside the collapsible Transactions card. When that card was closed, `StandardCard` unmounted its children and the event had no listener.
 - The compact `ImportStatementSection` now mounts as a sibling of `StandardPageSections` in `AccountDetailPage`. It remains account-scoped and mounted while the Transactions card is collapsed, so the existing user-gesture file picker, column mapping, duplicate review and import flow remain unchanged.
-- Combined with this branch's cloud-only web persistence changes; no localStorage recovery snapshot is automatically uploaded. Existing authenticated UID isolation and cloud conflict guards remain in place.
-- Commit: `a5bbfe4ada1bcddfccdebbaf0bc9bc8b7cb31ce5`. Exact-head CI is running; do not merge until web tests, both TypeScript projects, production build, docs links and Android verification complete successfully. Signed-out browser smoke and deployed Pages verification remain separate release gates.
-- UBL PDF parser PR #197 remains separate and is not included in this fix; its last recorded full test run had one failing UBL opening-balance regression test.
+- Included in merged PR #198 (`e144d3f06ce33a890c8715afab19c84e5052d53c`) with cloud-only web persistence, UID-scoped RTDB data and cloud conflict guards. GitHub Pages deployment run #295 completed successfully. No legacy local recovery snapshot is automatically uploaded.
+- The separate UBL PDF parser and safe matching work is in PR #197; its current exact-head validation passed 221 test files / 1,621 tests, both TypeScript projects, production build and documentation links. See the 2026-12-13 section below.
 # 2026-12-08 — Web-only cloud-only persistence release checkpoint
 
 ## User and release boundary
