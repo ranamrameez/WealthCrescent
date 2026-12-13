@@ -42,6 +42,7 @@ Use the same claim ID across platform work and cross-link dependencies in PRs. A
 | `module-services` | Remaining legacy UI-to-service migration | Claim one module and named workflow at a time, including Planning, Cash, Banking, card, Rental, loan, Subscriptions, Funds or exchange slices. Preserve compatibility and native semantics. Keep changes owned by the specialist groups above out of a generic migration PR. |
 | `ux-acceptance` | Page templates, shared controls, charts, themes, densities and keyboard/mobile checks | Claim one module or one shared control at a time. Include responsive transfer groups and fullscreen controls as applicable. Use fixture data, record browser evidence and merge each fixes PR independently. |
 | `trading-acceptance` | AHL broker-export and desktop/mobile verification for merged trading tools | Verify reviewed order and cash imports, Trade Journal and PSX Profiler with authorized local fixtures. Keep private statements and values out of PRs. Merge focused fixes independently. |
+| `data-management-center` | Bank import footer/mapping repair and reusable Organize > Data Management Import/Export/Clear center | Start with Bank signed Amount and separate Debit/Credit mapping. Reuse existing readers and module services. Expose only verified adapters; clear/reset must have durable scoped before-images, atomic writes and linked-transfer preservation. Full suite/build/docs links and fixture browser acceptance required. See [claim](claims/data-management-center.md). |
 
 ## P0 cross-platform claim
 
