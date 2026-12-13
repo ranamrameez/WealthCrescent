@@ -51,3 +51,14 @@ When clearing an account, remove the selected account's side of each inter-entit
 
 
 Account-scoped **Clear This Account**, **Clear All and Import**, and **Import Unique Only** are not yet implemented across import-owning modules. Destructive clearing is gated on a dedicated durable account-scoped before-image and an atomic linked-transfer unlink/preserve transaction. The cloud-only persistence and full cloud backup introduced in PR #198 do not by themselves implement that account-scoped destructive workflow. Linked-transfer cleanup must remove only the selected account's side and link record while retaining the counterpart as an unlinked standalone record. Do not use a date-and-amount-only matching or clearing workaround.
+
+
+## 2026-12-13 — Bank import review and Data Management
+
+PR #200 addresses the Bank statement review footer: the preview now scrolls independently while the import/cancel actions remain in a stable footer. The mapper accepts either one signed Amount column or separate Debit and Credit columns. Debit values import negative, Credit values positive; blank/dash values are zero. Rows with both non-zero Debit and Credit are rejected rather than guessed. Common thousands/decimal separators, currency markers, parenthesized negatives and trailing minus values are normalized. ISO dates are accepted alongside the existing date formats.
+
+Bank statement import now asks for explicit confirmation, checks the signed-in owner and destination account again after confirmation, and re-evaluates duplicate matches immediately before adding rows. Existing transactions are not overwritten.
+
+The reusable Bank importer is available under **Organize → Data Management → Import** and accepts browse or drag/drop for the shared reader's supported formats: CSV, TSV, TXT, XLSX/XLSM, HTML, JSON and selectable-text PDF. Scanned PDFs require OCR and are not supported by this reader; legacy binary XLS is not supported.
+
+**Organize → Data Management → Export** supports Bank transaction CSV and full cloud account JSON backup. Full-account restore is reviewed and confirmed. **Clear** currently offers only a full account reset: a cloud backup is downloaded first, then the user must type DELETE ALL DATA and approve a final confirmation. Module-specific Clear stays disabled until durable account-scoped before-images and atomic linked-transfer unlink/preserve behavior are available. This is deliberate; do not substitute broad deletion or date-and-amount matching.

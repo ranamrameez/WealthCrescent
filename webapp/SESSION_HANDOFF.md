@@ -1,3 +1,30 @@
+## 2026-12-13 — Data Management Center (PR #200)
+
+Continue on branch `work/data-management-center`, draft PR [#200](https://github.com/ranamrameez/WealthCrescent/pull/200). Current exact code head: `706b33320220c30ffeb80d00457f82b8e3f4c66e`. Main base: `9c6e17d83a92f90a733abab48817dd46edfd5e77`; branch is based on current main after PR #199 documentation merge.
+
+Implemented:
+- Bank statement review preview has its own bounded scroll container; Import Unique Only / Import All Rows / Cancel sit in a stable footer, not over the preview.
+- Bank import maps either one signed Amount column or separate Debit and Credit columns. Debit is negative, Credit positive. Blank/dash cells count as zero; both non-zero Debit and Credit on one row are rejected. Amount parsing handles comma/dot decimal and grouping formats, currency markers, parentheses and leading/trailing minus. ISO and existing display-date formats are accepted.
+- Import is explicitly confirmed. Before and after confirmation it revalidates signed-in UID, target account existence and current one-to-one duplicate matches; it remains additive and never overwrites existing rows.
+- ImportStatementSection is reusable from Organize → Data Management and supports browse plus drag/drop through the existing file reader.
+- Organize navigation now exposes Data Management with Import, Export and Clear routes. The workspace provides Bank transactions import/export and full-account JSON backup/restore.
+- Clear currently exposes account-wide reset only: it requires typing DELETE ALL DATA, downloads a full cloud backup first, rechecks UID and asks for final confirmation. Bank-account-only clear is deliberately disabled pending durable account-scoped before-image and atomic linked-transfer unlink/preserve support.
+
+Supported existing statement formats are CSV, TSV, TXT, XLSX/XLSM, HTML and selectable-text PDF; JSON is accepted by the shared reader. Scanned PDF OCR, legacy binary XLS and arbitrary multi-sheet workbook selection are not claimed. Use synthetic fixtures only; no real Firebase data was modified.
+
+Validation:
+- Exact code head `706b33320220c30ffeb80d00457f82b8e3f4c66e`: Webapp checks run [#49080163536](https://github.com/ranamrameez/WealthCrescent/actions/runs/49080163536) passed 221 test files / 1,625 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Documentation links run [#49080163511](https://github.com/ranamrameez/WealthCrescent/actions/runs/49080163511) passed. The subsequent documentation-only checkpoint update still needs its link check; full code tests are already green on the exact code tree.
+- No browser branch preview was available. After merge/deploy, inspect the live Data Management modal and Bank import review read-only; do not submit a real account import/reset for acceptance.
+
+Next:
+1. Wait for exact-head Actions on the latest documentation head; fix any failures and rerun.
+2. Mark PR #200 ready only after exact-head tests/build/docs links pass.
+3. Merge via squash only if mergeable and exact head unchanged.
+4. Verify GitHub Pages deployment, then use the connected browser read-only to inspect Organize → Data Management, Bank mapping, footer position and responsive layout.
+5. Keep per-module Clear disabled until its recovery/transfer unlink transaction is implemented and tested. Preserve broker/profile isolation and PR #197/#198 history.
+
+---
+
 ## 2026-12-13 — UBL bank PDF import and conservative matching (PR #197)
 
 - Rebased the existing `work/bank-pdf-import-ubl` branch onto current `main` using a merge commit with both histories preserved. PR #197 squash-merged into `main` as `13ae0d0a01642a9386c3249cde397131cff6eadf` from code-bearing head `5c091f6bd04eb8db59fa67959d9821bdf273e0ef`. Merge-head Actions #1040 passed **221 test files / 1,621 tests**, both TypeScript projects, production build and standalone Node/account-summary service checks; documentation links #242 passed. GitHub Pages deployment #296 succeeded.

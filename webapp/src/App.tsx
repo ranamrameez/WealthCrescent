@@ -1,5 +1,6 @@
 import { SuggestedLinksPage, SuggestedLinksProvider } from './features/organize/SuggestedLinks';
 import { CategoriesPage } from './features/categories/CategoriesPage';
+import { DataManagementPage } from './features/organize/pages/DataManagementPage';
 import { RecordSearchPage } from './features/search/RecordSearchPage';
 import { TradeJournalPage as QseTradeJournalPage } from './features/qse/pages/TradeJournalPage';
 import { TradeJournalPage as PsxTradeJournalPage } from './features/psx/pages/TradeJournalPage';
@@ -243,6 +244,8 @@ function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/search" element={<RecordSearchPage owner={user?.uid} workbookOwners={searchWorkbookOwners} />} />
               <Route path="/organize/suggested-links" element={<SuggestedLinksPage />} />
+              <Route path="/organize/data-management" element={<Navigate to="/organize/data-management/import" replace />} />
+              <Route path="/organize/data-management/:action" element={<DataManagementPage />} />
               <Route path="/organize/categories/:categoryId?" element={<CategoriesPage
                 owner={user?.uid} categoryOwner={categorySync.workbookOwner} groupOwner={categoryGroupSync.workbookOwner} workbookOwners={searchWorkbookOwners} />} />
               <Route path="/net-worth" element={<Navigate to="/dashboard" replace />} />

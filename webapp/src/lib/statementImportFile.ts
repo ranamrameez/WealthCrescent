@@ -7,7 +7,9 @@ export const STATEMENT_FILE_FORMATS = 'PDF, Excel, CSV, TSV, text, HTML, or JSON
 const aliases = {
   date: ['date', 'transaction date', 'posting date', 'value date', 'payment date'],
   description: ['description', 'details', 'narration', 'particulars', 'memo'],
-  amount: ['amount', 'transaction amount', 'net amount', 'signed amount', 'payment amount'],
+  amount: ['amount', 'transaction amount', 'net amount', 'signed amount', 'payment amount', 'transaction value'],
+  debit: ['debit', 'debit amount', 'withdrawal', 'withdrawal amount', 'money out', 'paid out'],
+  credit: ['credit', 'credit amount', 'deposit', 'deposit amount', 'money in', 'paid in'],
   category: ['category', 'transaction category'],
 };
 
@@ -16,6 +18,45 @@ export function suggestStatementColumn(headers: string[], field: keyof typeof al
     header.replace(/ \(column \d+\)+$/, '').toLowerCase().trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' '),
   ));
   return matches.length === 1 ? matches[0] : '';
+}
+
+/** Parse common bank amount notation without guessing when the value is ambiguous. */
+export function parseStatementAmount(raw: string): number | null {
+  let value = raw.trim().replace(/[\s\u00a0]/g, '');
+  if (!value || /^[-—–]$/.test(value)) return 0;
+  let negative = false;
+  if (/^\(.*\)$/.test(value)) { negative = true; value = value.slice(1, -1); }
+  if (value.startsWith('-') || value.endsWith('-')) { negative = !negative; value = value.startsWith('-') ? value.slice(1) : value.slice(0, -1); }
+  else if (value.startsWith('+')) value = value.slice(1);
+  value = value.replace(/[Qq][Aa][Rr]|[Uu][Ss][Dd]|[Pp][Kk][Rr]|[$€£₹₨]/g, '');
+  if (!/^\d[\d.,']*$/.test(value)) return null;
+  value = value.replace(/'/g, '');
+  const comma = value.lastIndexOf(',');
+  const dot = value.lastIndexOf('.');
+  if (comma >= 0 && dot >= 0) {
+    const decimal = comma > dot ? ',' : '.';
+    const grouping = decimal === ',' ? /\./g : /,/g;
+    value = value.replace(grouping, '').replace(decimal, '.');
+  } else if (comma >= 0) {
+    const parts = value.split(',');
+    if (parts.length > 2) {
+      const last = parts.at(-1) ?? '';
+      value = last.length > 0 && last.length <= 2 ? parts.slice(0, -1).join('') + '.' + last : parts.join('');
+    } else {
+      value = parts[1].length > 0 && parts[1].length <= 2 ? parts[0] + '.' + parts[1] : parts.join('');
+    }
+  } else if (dot >= 0) {
+    const parts = value.split('.');
+    if (parts.length > 2) {
+      const last = parts.at(-1) ?? '';
+      value = last.length > 0 && last.length <= 2 ? parts.slice(0, -1).join('') + '.' + last : parts.join('');
+    } else if (parts[1].length === 3) {
+      value = parts.join('');
+    }
+  }
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return null;
+  return negative ? -amount : amount;
 }
 
 export function statementColumnLabel(header: string, index: number, rows: string[][]): string {

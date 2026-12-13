@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { CreditCardDetailPage } from '../CreditCardsSection';
 import { useCreditCardWorkbookStore } from '../../../../store/creditCardWorkbookStore';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -8,6 +9,16 @@ import { TopBar } from '../../../../components/TopBar';
 import { useBankWorkbookStore } from '../../../../store/bankWorkbookStore';
 import { createEmptyBankWorkbook } from '../../../../store/defaultBankWorkbook';
 
+vi.mock('../../../../components/ConfirmDialog', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../components/ConfirmDialog')>(),
+  confirmDialog: async () => true,
+}));
+vi.mock('../../../../lib/statementImportFile', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../lib/statementImportFile')>(),
+  readStatementImportFile: async (file: File) => file.name === 'signed.csv'
+    ? [['Date', 'Description', 'Amount'], ['2026-09-12', 'Market purchase', '-25.50']]
+    : [['Date', 'Description', 'Debit', 'Credit'], ['2026-09-12', 'Cash withdrawal', '25.50', ''], ['2026-09-13', 'Salary', '', '120.00']],
+}));
 vi.mock('react-chartjs-2', () => ({ Bar: () => <div>Bar chart</div>, Line: () => <div>Line chart</div>, Doughnut: () => <div>Doughnut chart</div> }));
 const session = vi.hoisted(() => ({ owner: undefined as string | undefined }));
 vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => !!session.owner }));
@@ -33,7 +44,7 @@ beforeEach(() => {
   ];
   useBankWorkbookStore.setState({ workbook });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); session.owner = undefined; vi.useRealTimers(); });
 
 function show(url: string) {
   return render(<MemoryRouter initialEntries={[url]}><TopBar /><Routes>
@@ -163,4 +174,42 @@ it('saves a reviewed bank bill override without editing the underlying ledger', 
     session.owner = undefined;
     store.setState({ workbook: previous });
   }
+});
+
+
+it('keeps the import action in a stable footer and imports a signed Amount CSV', async () => {
+  session.owner = 'fixture';
+  show('/bank/account/a1?section=transactions');
+  const file = new File([
+    'Date,Description,Amount\\n2026-09-12,Market purchase,-25.50',
+  ], 'signed.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
+  expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
+  const footer = document.querySelector('.bank-import-actions');
+  expect(footer).toBeTruthy();
+  expect(within(footer as HTMLElement).getByRole('button', { name: /Import Unique Only/ })).toBeVisible();
+  fireEvent.click(within(footer as HTMLElement).getByRole('button', { name: /Import Unique Only/ }));
+  await waitFor(() => expect(useBankWorkbookStore.getState().workbook.transactions.some(row =>
+    row.accountId === 'a1' && row.description === 'Market purchase' && row.amount === -25.5,
+  )).toBe(true));
+  session.owner = undefined;
+});
+
+it('imports separate Debit and Credit columns with the correct signs', async () => {
+  session.owner = 'fixture';
+  show('/bank/account/a1?section=transactions');
+  const file = new File([
+    'Date,Description,Debit,Credit\\n2026-09-12,Cash withdrawal,25.50,\\n2026-09-13,Salary,,120.00',
+  ], 'split.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
+  expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Import Unique Only/ }));
+  await waitFor(() => {
+    const rows = useBankWorkbookStore.getState().workbook.transactions.filter(row => row.source === 'statement-import');
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ accountId: 'a1', description: 'Cash withdrawal', amount: -25.5, isDeposit: false }),
+      expect.objectContaining({ accountId: 'a1', description: 'Salary', amount: 120, isDeposit: true }),
+    ]));
+  });
+  session.owner = undefined;
 });

@@ -110,6 +110,12 @@ export function CategoryNav({ onNavigate, stocksSubnav }: { onNavigate?: () => v
           {c.key === 'organize' && active === 'organize' && <div className="category-stocks-subnav">
             <NavLink className="navbtn" to="/organize/suggested-links" onClick={onNavigate}>Suggested links</NavLink>
             <NavLink className="navbtn" to="/organize/categories" onClick={onNavigate}>Categories</NavLink>
+            <NavLink className="navbtn" to="/organize/data-management" onClick={onNavigate}>Data Management</NavLink>
+            <div className="category-stocks-subnav" style={{ paddingLeft: 12, marginTop: -2 }}>
+              <NavLink className="navbtn" to="/organize/data-management/import" onClick={onNavigate}>Import</NavLink>
+              <NavLink className="navbtn" to="/organize/data-management/export" onClick={onNavigate}>Export</NavLink>
+              <NavLink className="navbtn" to="/organize/data-management/clear" onClick={onNavigate}>Clear</NavLink>
+            </div>
           </div>}
         </Fragment>
       ))}

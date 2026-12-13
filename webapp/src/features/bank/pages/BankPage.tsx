@@ -1,4 +1,4 @@
-import { mappedStatementDate, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
+import { mappedStatementDate, parseStatementAmount, readStatementImportFile, STATEMENT_FILE_ACCEPT, STATEMENT_FILE_FORMATS, statementColumnLabel, suggestStatementColumn } from '../../../lib/statementImportFile';
 import { matchBankStatementRowsOneToOne } from '../../../lib/bankStatementMatching';
 import { fulfillManualPlan } from '../../../services/finance/manualPlanPaymentService';
 import { saveLegacyBankBudget } from '../../../services/finance/bankService';
@@ -73,6 +73,7 @@ import { dateOnlyMs } from '../../../lib/datetime';
 import { confirmAndDeleteLinkable, hasIndependentInstallmentLinks, propagateLinkedEdit, resolveLinkedEdit } from '../../../lib/linkCascade';
 import { isValidIbanFormat, lookupIban } from '../../../lib/ibanLookup';
 import { useEnsureSignedIn } from '../../../lib/firebase/useEnsureSignedIn';
+import { getCurrentUser } from '../../../lib/firebase/useAuthState';
 import { firebaseReady } from '../../../lib/firebase/client';
 import { useAppearanceStore } from '../../../store/appearanceStore';
 import { createEmptyBankWorkbook } from '../../../store/defaultBankWorkbook';
@@ -1400,7 +1401,7 @@ function BankingScopeTransactions({ accounts, filters }: { accounts: BankAccount
  * selectboxes to alter info" pattern the user separately called out).
  * Scoped to the account whose detail page it's embedded in — no picker,
  * since there's nothing to pick, the account is already known. */
-function ImportStatementSection({ account, compact = false }: { account: BankAccount; compact?: boolean }) {
+export function ImportStatementSection({ account, compact = false }: { account: BankAccount; compact?: boolean }) {
   const dateSort = useDateTableSort();
   const dateFormat = useAppearanceStore((s) => s.appearance.dateFormat ?? 'DD-MMM-YYYY');
   const transactions = useBankWorkbookStore((s) => s.workbook.transactions);
@@ -1414,6 +1415,8 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   const [dateCol, setDateCol] = useState('');
   const [descCol, setDescCol] = useState('');
   const [amountCol, setAmountCol] = useState('');
+  const [debitCol, setDebitCol] = useState('');
+  const [creditCol, setCreditCol] = useState('');
   const [flipSign, setFlipSign] = useState(false);
 
   useEffect(() => {
@@ -1422,7 +1425,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
     return () => window.removeEventListener('bank:open-import', openImport);
   }, []);
 
-  const reset = () => { setOpen(false); setFileName(''); setHeaders([]); setRows([]); setDateCol(''); setDescCol(''); setAmountCol(''); setFlipSign(false); };
+  const reset = () => { setOpen(false); setFileName(''); setHeaders([]); setRows([]); setDateCol(''); setDescCol(''); setAmountCol(''); setDebitCol(''); setCreditCol(''); setFlipSign(false); };
 
   const readVersion = useRef(0);
   useEffect(() => () => { readVersion.current++; }, [account.id]);
@@ -1435,7 +1438,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
       if (parsed.length < 2) return toast('Could not find any data rows in that file.');
       const [head, ...body] = parsed;
       setFileName(file.name); setHeaders(head); setRows(body);
-      setDateCol(suggestStatementColumn(head, 'date')); setDescCol(suggestStatementColumn(head, 'description')); setAmountCol(suggestStatementColumn(head, 'amount')); setOpen(true);
+      setDateCol(suggestStatementColumn(head, 'date')); setDescCol(suggestStatementColumn(head, 'description')); setAmountCol(suggestStatementColumn(head, 'amount')); setDebitCol(suggestStatementColumn(head, 'debit')); setCreditCol(suggestStatementColumn(head, 'credit')); setOpen(true);
     } catch (cause) {
       if (version === readVersion.current) toast(cause instanceof Error ? cause.message : 'Could not read that statement.');
     }
@@ -1443,6 +1446,11 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
 
   const colIndex = (col: string) => headers.indexOf(col);
   const parseImportedDate = (raw: string): string | null => {
+    const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(raw.trim());
+    if (iso) {
+      const parsed = parseDateInput(`${iso[3]}-${iso[2]}-${iso[1]}`, 'DD-MM-YYYY');
+      if (parsed) return parsed;
+    }
     const formats = ['DD-MMM-YYYY','YYYY-MMM-DD','DD-MM-YYYY','MM-DD-YYYY','DD/MM/YYYY','MM/DD/YYYY'] as const;
     for (const format of formats) { const parsed = parseDateInput(raw, format); if (parsed) return parsed; }
     return null;
@@ -1452,9 +1460,19 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
     const rawDate = mappedStatementDate(r, colIndex(dateCol));
     const date = parseImportedDate(rawDate);
     const description = (r[colIndex(descCol)] ?? '').trim();
-    const amount = Number(r[colIndex(amountCol)] ?? 0) * (flipSign ? -1 : 1);
-    return { index, rawDate, date, description, amount, valid: Boolean(date && description && Number.isFinite(amount) && amount !== 0) };
-  }), [rows, dateCol, descCol, amountCol, flipSign]);
+    const signedValue = amountCol ? parseStatementAmount(r[colIndex(amountCol)] ?? '') : null;
+    const debitValue = debitCol ? parseStatementAmount(r[colIndex(debitCol)] ?? '') : 0;
+    const creditValue = creditCol ? parseStatementAmount(r[colIndex(creditCol)] ?? '') : 0;
+    let separateAmount: number | null = null;
+    if ((debitCol || creditCol) && debitValue !== null && creditValue !== null &&
+      debitValue >= 0 && creditValue >= 0 && !(debitValue > 0 && creditValue > 0) &&
+      (debitValue !== 0 || creditValue !== 0)) {
+      separateAmount = creditValue > 0 ? creditValue : -Math.abs(debitValue);
+    }
+    const parsedAmount = amountCol ? signedValue : separateAmount;
+    const amount = (parsedAmount ?? Number.NaN) * (flipSign ? -1 : 1);
+    return { index, rawDate, date, description, amount, valid: Boolean(date && description && parsedAmount !== null && parsedAmount !== 0 && Number.isFinite(amount)) };
+  }), [rows, dateCol, descCol, amountCol, debitCol, creditCol, flipSign]);
 
   // Manual descriptions are user-authored labels, not reliable bank identifiers.
   // Match only on posting date, signed amount and exact normalized narration.
@@ -1480,16 +1498,49 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
   }));
 
   const doImport = async (mode: 'new-only' | 'keep-all') => {
-    if (!dateCol || !descCol || !amountCol) return toast('Map all three columns before importing.');
+    if (!dateCol || !descCol || (!amountCol && !debitCol && !creditCol) || (amountCol && (debitCol || creditCol))) return toast('Map Date, Description, and either one signed Amount column or Debit/Credit columns.');
     if (!validRows.length) return toast('No valid rows found. Check the date, description and amount mappings.');
-    if (!(await ensureSignedIn('Sign in to import transactions.'))) return;
-    const rowsToImport = mode === 'new-only'
-      ? validRows.filter((row) => !matchedExistingByIndex.has(row.index))
-      : validRows;
-    addTransactions(buildTransactions(rowsToImport));
-    const skipped = validRows.length - rowsToImport.length;
-    toast('Imported ' + rowsToImport.length + ' transaction' + (rowsToImport.length === 1 ? '' : 's') + (skipped ? '; skipped ' + skipped + ' duplicate' + (skipped === 1 ? '' : 's') : '') + '.');
-    reset();
+    try {
+      if (!(await ensureSignedIn('Sign in to import transactions.'))) return;
+      const owner = getCurrentUser()?.uid;
+      if (!owner) throw new Error('Sign in again before importing this statement.');
+      const currentRows = () => {
+        const workbook = useBankWorkbookStore.getState().workbook;
+        if (!workbook.settings.accounts.some(item => item.id === account.id)) throw new Error('This bank account is no longer available. Review the import again.');
+        return workbook.transactions.filter(transaction => transaction.accountId === account.id);
+      };
+      const beforeMatches = matchBankStatementRowsOneToOne(validRows, currentRows());
+      const beforeImport = mode === 'new-only'
+        ? validRows.filter(row => !beforeMatches.has(row.index))
+        : validRows;
+      if (!beforeImport.length) {
+        toast('No new transactions to import. All valid rows already match this account.');
+        reset();
+        return;
+      }
+      if (!(await confirmDialog(
+        `Import ${beforeImport.length} reviewed transaction(s) into ${accountDisplayName(account)}? Existing records will not be overwritten.`,
+        'Confirm statement import?',
+      ))) return;
+      if (!(await ensureSignedIn('Sign in again to confirm this import.')) || getCurrentUser()?.uid !== owner) {
+        throw new Error('Your signed-in account changed. Review the statement again before importing.');
+      }
+      const latestMatches = matchBankStatementRowsOneToOne(validRows, currentRows());
+      const rowsToImport = mode === 'new-only'
+        ? validRows.filter(row => !latestMatches.has(row.index))
+        : validRows;
+      if (!rowsToImport.length) {
+        toast('No new transactions remain after rechecking the account. Nothing was imported.');
+        reset();
+        return;
+      }
+      addTransactions(buildTransactions(rowsToImport));
+      const skipped = validRows.length - rowsToImport.length;
+      toast('Imported ' + rowsToImport.length + ' transaction' + (rowsToImport.length === 1 ? '' : 's') + (skipped ? '; skipped ' + skipped + ' duplicate' + (skipped === 1 ? '' : 's') : '') + '.');
+      reset();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'Could not import the reviewed statement.');
+    }
   };
 
   return (
@@ -1499,17 +1550,24 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
         <span className="text-muted">Import into {accountDisplayName(account)} from {STATEMENT_FILE_FORMATS}.</span>
         <Tooltip text="Choose a statement file, map its columns, review the import, then confirm. Existing transactions are matched one-to-one by date, signed amount and exact normalized narration. Differently labelled manual entries are preserved." />
       </div>}
-      {!compact && <button className="btn secondary" onClick={() => fileInput.current?.click()}>Choose statement file</button>}
+      {!compact && <div className="bank-import-dropzone" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files?.[0]; if (file) void onFile(file); }}>
+        <button type="button" className="btn secondary" onClick={() => fileInput.current?.click()}>Choose statement file</button>
+        <span className="text-muted">or drop a supported statement file here ({STATEMENT_FILE_FORMATS})</span>
+      </div>}
       <input ref={fileInput} type="file" accept={STATEMENT_FILE_ACCEPT} aria-label={`Statement file (${STATEMENT_FILE_FORMATS})`} className="hidden-file-input" onChange={(e) => { const file = e.target.files?.[0]; if (file) onFile(file); e.target.value = ''; }} />
 
       {open && (
         <Modal title={`Import statement — ${fileName}`} onClose={reset} width="900px">
-          <div className="row gap-sm">
-            <Field label="Date column" width={180}><Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
-            <Field label="Description column" width={220}><Select value={descCol} onChange={(e) => setDescCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
-            <Field label="Amount column" width={180}><Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
-            <ToggleChip checked={flipSign} onChange={next => setFlipSign(next)}  label={<>Flip sign</>} />
+          <div className="bank-import-review" style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
+          <div className="row gap-sm" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
+            <Field label="Date column" width={170}><Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Description column" width={200}><Select value={descCol} onChange={(e) => setDescCol(e.target.value)}><option value="">Select a column</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Signed Amount column" width={175}><Select value={amountCol} onChange={(e) => { setAmountCol(e.target.value); if (e.target.value) { setDebitCol(''); setCreditCol(''); } }}><option value="">Not used</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Debit column" width={155}><Select value={debitCol} onChange={(e) => { setDebitCol(e.target.value); if (e.target.value) setAmountCol(''); }}><option value="">Not used</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <Field label="Credit column" width={155}><Select value={creditCol} onChange={(e) => { setCreditCol(e.target.value); if (e.target.value) setAmountCol(''); }}><option value="">Not used</option>{headers.map((h, index) => <option key={h} value={h}>{statementColumnLabel(h, index, rows)}</option>)}</Select></Field>
+            <ToggleChip checked={flipSign} onChange={next => setFlipSign(next)} label={<>Flip sign</>} />
           </div>
+          <p className="text-muted">Use either a signed Amount column or separate Debit/Credit columns. Debit imports as negative; Credit imports as positive. Blank or dash cells count as zero.</p>
           <div className="grid-auto mt-md" style={gridAutoStyle(150, 8)}>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Statement rows</div><strong>{rows.length}</strong></div>
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Valid rows</div><strong>{validRows.length}</strong></div>
@@ -1517,7 +1575,7 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
             <div className="stat-card card" style={hueStyle('var(--accent)')}><div className="label">Existing duplicates</div><strong className={duplicateRows.length ? 'pill-negative' : 'pill-positive'}>{duplicateRows.length}</strong></div>
           </div>
           <h4>Preview</h4>
-          <div style={{ maxHeight: 360 }}>
+          <div className="bank-import-preview" style={{ maxHeight: "min(42vh, 360px)", overflow: "auto", minHeight: 0 }}>
             <table className="table-responsive"><thead><tr><th>#</th><dateSort.Th rows={mappedRows} column="date">Date</dateSort.Th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
               <tbody>{dateSort.rows(mappedRows, { date: row => row }).slice(0, 100).map((r) => {
                 const duplicate = r.valid && r.date ? matchedExistingByIndex.has(r.index) : false;
@@ -1527,15 +1585,11 @@ function ImportStatementSection({ account, compact = false }: { account: BankAcc
           </div>
           {rows.length > 100 && <p className="text-muted">Showing first 100 of {rows.length} rows in the preview.</p>}
           {duplicateRows.length > 0 && <Notice tone="warning" className="mt-md"><strong>{duplicateRows.length} matching transaction{duplicateRows.length === 1 ? '' : 's'} already exist.</strong><div className="text-muted mt-sm">Import Unique Only skips matched rows. Import All Rows keeps every valid row; existing transactions are never overwritten.</div></Notice>}
-          <div className="row gap-sm" style={{ justifyContent: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
-            <button className="btn secondary" onClick={reset}>Cancel</button>
-            <Tooltip text="Import only rows not already matched in this account by date, signed amount and exact normalized narration. Differently labelled manual entries remain untouched.">
-              <button className="btn" disabled={!validRows.length} onClick={() => doImport('new-only')}><PlusIcon />Import Unique Only</button>
-            </Tooltip>
-            
-            {duplicateRows.length > 0 && <Tooltip text="Import every valid CSV row, including rows already detected as duplicates. Use this when you want to review and handle duplicates yourself after import.">
-              <button className="btn secondary" disabled={!validRows.length} onClick={() => doImport('keep-all')}>Import All Rows</button>
-            </Tooltip>}
+          <div className="bank-import-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--border)', background: 'var(--panel)', position: 'sticky', bottom: 0, zIndex: 2 }}>
+            <button type="button" className="btn secondary" onClick={reset}>Cancel</button>
+            <button type="button" className="btn" disabled={!validRows.length} onClick={() => void doImport('new-only')}><PlusIcon />Import Unique Only</button>
+            {duplicateRows.length > 0 && <button type="button" className="btn secondary" disabled={!validRows.length} onClick={() => void doImport('keep-all')}>Import All Rows</button>}
+          </div>
           </div>
         </Modal>
       )}

@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from 'vitest';
-import { mappedStatementDate, readStatementImportFile, statementColumnLabel, suggestStatementColumn } from '../statementImportFile';
+import { mappedStatementDate, parseStatementAmount, readStatementImportFile, statementColumnLabel, suggestStatementColumn } from '../statementImportFile';
 
 describe('shared statement intake', () => {
   it('preserves quoted delimiters and maps reordered headers by name', async () => {
@@ -19,6 +19,16 @@ describe('shared statement intake', () => {
     expect(new Set(headers).size).toBe(4);
     expect(suggestStatementColumn(headers, 'date')).toBe('');
     expect(suggestStatementColumn(headers, 'amount')).toBe('');
+  });
+
+  it('suggests separate debit and credit columns and parses common amount formats', () => {
+    expect(suggestStatementColumn(['Posting Date', 'Details', 'Debit Amount', 'Credit Amount'], 'debit')).toBe('Debit Amount');
+    expect(suggestStatementColumn(['Posting Date', 'Details', 'Debit Amount', 'Credit Amount'], 'credit')).toBe('Credit Amount');
+    expect(parseStatementAmount('1,234.56')).toBe(1234.56);
+    expect(parseStatementAmount('1.234,56')).toBe(1234.56);
+    expect(parseStatementAmount('(QAR 1,234.56)')).toBe(-1234.56);
+    expect(parseStatementAmount('1.234,56-')).toBe(-1234.56);
+    expect(parseStatementAmount('—')).toBe(0);
   });
 
   it('keeps JSON object keys aligned', async () => {
