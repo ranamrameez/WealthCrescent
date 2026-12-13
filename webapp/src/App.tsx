@@ -7,8 +7,10 @@ import { TradeJournalPage as PsxTradeJournalPage } from './features/psx/pages/Tr
 import { ProfilerPage } from './features/psx/pages/ProfilerPage';
 import { TradingToolPage } from './features/stocks/pages/TradingToolPage';
 import { MarketPricesPage } from './features/qse/pages/MarketPricesPage';
+import { useEffect, useRef } from 'react';
 import { HashRouter, Navigate, Route } from 'react-router-dom';
 import { PageContent } from './components/PageContent';
+import { LoadingSurface } from './components/LoadingSurface';
 import { AppShell } from './components/AppShell';
 import { CalculatorLauncher } from './components/CalculatorLauncher';
 import { ConfirmDialogHost } from './components/ConfirmDialog';
@@ -22,7 +24,7 @@ import { PartialTradeAlertsPopup } from './components/PartialTradeAlertsPopup';
 import { TermsGateModal } from './components/TermsGateModal';
 import { CurrencyOnboardingModal } from './components/CurrencyOnboardingModal';
 import { TickerDatalist } from './components/TickerDatalist';
-import { Toast } from './components/Toast';
+import { Toast, toast } from './components/Toast';
 import { useFirebaseSync } from './lib/firebase/useFirebaseSync';
 import { usePSXFirebaseSync } from './lib/firebase/usePSXFirebaseSync';
 import { useCategoryFirebaseSync } from './lib/firebase/useCategoryFirebaseSync';
@@ -143,7 +145,7 @@ function App() {
   // which is wrong" — mirrors the enabled-currencies/onboarding-seen
   // preference into the account's real cloud profile so it follows the
   // account, not the browser. See that hook's own doc comment.
-  useSyncCurrencyPreference(user);
+  const currencyPreferencesReady = useSyncCurrencyPreference(user);
   // Keeps the native Android app's SMS-detection feature in sync with which Bank accounts
   // have an smsSenderId/smsSenderNumber configured — see lib/nativeBridge.ts. A no-op outside
   // the Android app's own WebView (window.AndroidBridge never exists in a normal browser).
@@ -210,30 +212,55 @@ function App() {
     plannedRentalsSync.cloudReady,
   ];
   const accountDataReady = !user || cloudStatesReady.every(Boolean);
-  const pendingCloudModule = syncStatuses.find(item => item.status === 'Syncing…' || item.status === 'Not signed in');
   const failedCloudModule = user ? syncStatuses.find(item => /sync error|unavailable|failed/i.test(item.status)) : undefined;
+
+  // Keep the normal app shell visible while cloud snapshots are loading, but
+  // cover all account pages with the existing skeleton surface until every
+  // UID-owned workbook is confirmed. The module-by-module detail stays out of
+  // the start page; one concise toast reports the wait or a failed module.
+  const startupToastState = useRef<{ uid: string; kind: 'loading' | 'failed' } | null>(null);
+  useEffect(() => {
+    if (!user || accountDataReady) {
+      startupToastState.current = null;
+      return;
+    }
+    const kind = failedCloudModule ? 'failed' : 'loading';
+    if (startupToastState.current?.uid === user.uid && startupToastState.current.kind === kind) return;
+    startupToastState.current = { uid: user.uid, kind };
+    toast(kind === 'failed'
+      ? `${failedCloudModule.name} sync issue. Your financial data remains hidden.`
+      : 'Syncing your account data securely…');
+  }, [user?.uid, accountDataReady, failedCloudModule?.name, failedCloudModule?.status]);
 
   return (
     <ErrorBoundary>
       <TermsGateModal />
-      <CurrencyOnboardingModal />
+      <CurrencyOnboardingModal user={user} preferencesReady={currencyPreferencesReady} />
       <ConfirmDialogHost />
       <LinkedEditChoiceDialogHost />
       <SignInModalHost />
       <HashRouter useTransitions={false}>
+        <div className="app-notification-stack"><Toast /></div>
         {!authResolved ? (
-          <div className="standard-page" role="status" aria-live="polite"><h1 className="pagetitle">Checking sign-in…</h1><p className="text-muted">Resolving your WealthCrescent account before showing financial data.</p></div>
+          <AppShell user={null}>
+            <LoadingSurface className="page-loading-surface" pending>
+              <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
+            </LoadingSurface>
+          </AppShell>
         ) : user && !accountDataReady ? (
           failedCloudModule ? (
-            <div className="standard-page">
-              <Notice tone="warning" dismissible={false}><span role="alert">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</span></Notice>
-              <AppDataPage />
-            </div>
+            <AppShell user={user}>
+              <div className="standard-page">
+                <Notice tone="warning" dismissible={false}><span role="alert">{failedCloudModule.name}: {failedCloudModule.status}. Financial data remains hidden. You can still export a local recovery file below before retrying cloud access.</span></Notice>
+                <AppDataPage />
+              </div>
+            </AppShell>
           ) : (
-            <div className="standard-page" role="status" aria-live="polite">
-              <h1 className="pagetitle">Loading your cloud data…</h1>
-              <p className="text-muted">Waiting for {pendingCloudModule?.name ?? 'your account'} to confirm its cloud snapshot. This may take a moment.</p>
-            </div>
+            <AppShell user={user}>
+              <LoadingSurface className="page-loading-surface" pending>
+                <div style={{ minHeight: 'calc(100dvh - 120px)' }} />
+              </LoadingSurface>
+            </AppShell>
           )
         ) : (
         <>
@@ -432,7 +459,6 @@ function App() {
         <div className="app-notification-stack">
           <SubscriptionAlertsPopup />
           <PartialTradeAlertsPopup />
-          <Toast />
         </div>
         <TickerDatalist />
         <PSXTickerDatalist />
