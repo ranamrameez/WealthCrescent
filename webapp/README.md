@@ -11593,4 +11593,9 @@ Currency-owned budgets are now in Planning: category/project scopes, monthly lim
 
 Collection-aware movement/budget identities now preserve same-ID records from different native collections. Legacy allocation aliases resolve only when unique; explicit link matching cannot hide an unrelated same-ID trade or plan. Identity checks: 44 focused tests and final build passed. Actions 444 passed the preceding budget head (170 files / 1,297 tests).
 
-- **Bank statement matching correction (2026-12-06, PR #197):** Bank import no longer requires manually entered descriptions to equal bank narration. Matching uses posting date + signed amount and consumes existing rows one-to-one, so multiple same-day transactions with the same amount are not collapsed. Added focused matching tests; full validation is pending.
+- **Bank statement import safety (2026-12-13, PR #197 merged):** UBL Debit/Credit parsing and conservative one-to-one matching use posting date, signed amount and exact normalized narration; imports are additive and never overwrite existing transactions. PR #200 is extending the importer with a stable review footer, signed Amount / separate Debit-Credit mapping and an Organize → Data Management center.
+
+
+### Data Management Center — PR #200 (in progress)
+
+The Bank statement review now separates the scrollable preview from a persistent action footer. The mapper supports one signed Amount column or separate Debit/Credit columns, common grouped/decimal amount formats, and ISO dates. Bank imports require an explicit confirmation and recheck the signed-in owner and current account rows before writing. The new Organize → Data Management routes provide Import, Export and Clear actions. Current adapters: Bank transaction import/export and full-account JSON backup/restore. Account-wide reset downloads a full backup and requires typed plus final confirmation. Per-module Clear remains disabled until recoverable before-images and linked-transfer counterpart preservation are implemented. See `SESSION_HANDOFF.md` and `docs/claims/data-management-center.md`.
