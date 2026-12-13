@@ -244,6 +244,7 @@ function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/search" element={<RecordSearchPage owner={user?.uid} workbookOwners={searchWorkbookOwners} />} />
               <Route path="/organize/suggested-links" element={<SuggestedLinksPage />} />
+              <Route path="/organize/data-management" element={<Navigate to="/organize/data-management/import" replace />} />
               <Route path="/organize/data-management/:action" element={<DataManagementPage />} />
               <Route path="/organize/categories/:categoryId?" element={<CategoriesPage
                 owner={user?.uid} categoryOwner={categorySync.workbookOwner} groupOwner={categoryGroupSync.workbookOwner} workbookOwners={searchWorkbookOwners} />} />
