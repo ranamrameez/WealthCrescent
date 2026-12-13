@@ -80,7 +80,7 @@ it('ignores workbooks of another owner and remembers rejection across reopening'
   const page = await show();
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
   page.unmount();
-  show();
+  await show();
   expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   expect(useCreditCardWorkbookStore.getState().workbook.transactions).toEqual([payment]);
 });
@@ -106,7 +106,8 @@ it('does not auto-open from a stale cached popup preference before cloud setting
   useBankWorkbookStore.setState({ workbook: { ...bank, settings: { ...bank.settings, accounts: [{ id: 'a', name: 'Savings', currencyCode: 'QAR', openingBalance: 0 }] }, transactions: [] } });
   useCashWorkbookStore.setState({ workbook: { ...cash, entries: [{ id: 'in', timestamp: '2026-11-19T00:00:00Z', date: '2026-11-19', amount: 100, currencyCode: 'QAR', isDeposit: true, source: 'manual', note: 'ATM [5678]' }] } });
 
-  show();
+  render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={{ bank: 'fixture', cash: 'fixture', transfers: 'fixture' }}><SuggestedLinksPage /></SuggestedLinksProvider></MemoryRouter>);
+  expect(screen.getByRole('checkbox')).toBeDisabled();
   act(() => {
     useBankWorkbookStore.getState().addTransaction({ id: 'out', timestamp: '2026-11-19T00:00:00Z', accountId: 'a', date: '2026-11-19', amount: -100, isDeposit: false, source: 'manual', description: 'ATM [5678]' });
   });
@@ -116,7 +117,8 @@ it('does not auto-open from a stale cached popup preference before cloud setting
   await act(async () => {
     preferenceState.resolveLoad?.({ popup: false, rejected: [] });
   });
-  await waitFor(() => expect(screen.getByRole('checkbox')).not.toBeChecked());
+  await waitFor(() => expect(screen.getByRole('checkbox')).toBeEnabled());
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
