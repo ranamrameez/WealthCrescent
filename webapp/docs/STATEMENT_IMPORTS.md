@@ -62,3 +62,8 @@ Bank statement import now asks for explicit confirmation, checks the signed-in o
 The reusable Bank importer is available under **Organize → Data Management → Import** and accepts browse or drag/drop for the shared reader's supported formats: CSV, TSV, TXT, XLSX/XLSM, HTML, JSON and selectable-text PDF. Scanned PDFs require OCR and are not supported by this reader; legacy binary XLS is not supported.
 
 **Organize → Data Management → Export** supports Bank transaction CSV and full cloud account JSON backup. Full-account restore is reviewed and confirmed. **Clear** currently offers only a full account reset: a cloud backup is downloaded first, then the user must type DELETE ALL DATA and approve a final confirmation. Module-specific Clear stays disabled until durable account-scoped before-images and atomic linked-transfer unlink/preserve behavior are available. This is deliberate; do not substitute broad deletion or date-and-amount matching.
+
+
+## 2026-12-13 — Month-name dates with spaces
+
+The Bank CSV/Excel/text statement mapper also accepts common spaced month-name dates such as `01 Nov 2026` and `Nov 01 2026`. The month-first form is normalized to day-first before using the existing strict parser. ISO dates and all previously supported formats remain accepted. See [PR #201](https://github.com/ranamrameez/WealthCrescent/pull/201).
