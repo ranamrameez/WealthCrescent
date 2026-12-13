@@ -3,6 +3,7 @@ import { getAccountingEventRefs, syncAccountingEventCollections } from '../../li
 import { parseTheGroupStatement, type StatementRecord } from '../../lib/theGroupStatement';
 import { useWorkbookStore } from '../../store/workbookStore';
 import { commitReviewedCloudWorkbook } from '../../lib/firebase/useWorkbookCloudSync';
+import { QSE_WORKBOOK_CLOUD_PATH } from '../../lib/firebase/workbookCloudPaths';
 import { useInterEntityTransfersStore } from '../../store/interEntityTransfersStore';
 import { validateTransactionEdit } from '../../lib/calc/tradeValidation';
 import { reviewCoveredTrades, saveBrokerReconciliationBackup, type StatementCoverage } from './brokerStatementCoverage';
@@ -207,7 +208,7 @@ export async function applyQseStatementTrades(preview: QseStatementTradePreview,
     adjustments: reconcile(workbook.adjustments, 'adjustment'),
     dividends: workbook.dividends.map(row => withOrder(row, 'dividend')),
   };
-  await commitReviewedCloudWorkbook(user.uid, 'qse', JSON.parse(preview.workbookSnapshot) as Workbook, nextWorkbook,
+  await commitReviewedCloudWorkbook(user.uid, QSE_WORKBOOK_CLOUD_PATH, JSON.parse(preview.workbookSnapshot) as Workbook, nextWorkbook,
     saved => store.setWorkbook(saved as Workbook, { skipPersist: true, replaceActivePortfolio: true }));
   return { added: additions.size, updated: updates.size, removed: preview.removals.length };
 }
