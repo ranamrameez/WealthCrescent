@@ -32,3 +32,8 @@ The rounding rule applies specifically to QSE statements from The Group. For a c
 ## Required verification
 
 Test consecutive-day identical buys (QIBK, 20 shares at 21.75 on November 11 and 12), three same-day identical fills, a genuine wrong-date suggestion, idempotent re-import, preservation of manual amounts, visible conflicts, and audit entries for create, update, and delete. Verify audit persistence on reload and through backup export and restore. Replay the pre-fix ledger CSV and broker statement XLSX privately and verify the November 12 QIBK buy appears as new. See [PR #99](https://github.com/ranamrameez/WealthCrescent/pull/99) for the initial reward containment and its verification. The full regression list and private replay remain open.
+
+
+## 2026-12-13 — reviewed-import cloud path correction
+
+The QSE sync hook registers its reviewed-commit handler against the `workbook` RTDB node. The statement apply service previously requested the handler under `qse`, so a correctly signed-in account could receive “Cloud sync is not ready for this account” even after QSE loaded. Both callers now use the shared `QSE_WORKBOOK_CLOUD_PATH` constant (`workbook`). The fix does not relax readiness checks or cloud revision guards. Regression test added for the canonical path. Exact-head CI and read-only browser acceptance remain pending on branch `fix/qse-import-cloud-workbook-path`.
