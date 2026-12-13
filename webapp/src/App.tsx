@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { SuggestedLinksPage, SuggestedLinksProvider } from './features/organize/SuggestedLinks';
 import { CategoriesPage } from './features/categories/CategoriesPage';
 import { DataManagementPage } from './features/organize/pages/DataManagementPage';
@@ -7,7 +8,6 @@ import { TradeJournalPage as PsxTradeJournalPage } from './features/psx/pages/Tr
 import { ProfilerPage } from './features/psx/pages/ProfilerPage';
 import { TradingToolPage } from './features/stocks/pages/TradingToolPage';
 import { MarketPricesPage } from './features/qse/pages/MarketPricesPage';
-import { useEffect, useRef } from 'react';
 import { HashRouter, Navigate, Route } from 'react-router-dom';
 import { PageContent } from './components/PageContent';
 import { LoadingSurface } from './components/LoadingSurface';
@@ -218,19 +218,21 @@ function App() {
   // cover all account pages with the existing skeleton surface until every
   // UID-owned workbook is confirmed. The module-by-module detail stays out of
   // the start page; one concise toast reports the wait or a failed module.
+  const activeUid = user?.uid;
+  const failedCloudModuleName = failedCloudModule?.name;
   const startupToastState = useRef<{ uid: string; kind: 'loading' | 'failed' } | null>(null);
   useEffect(() => {
-    if (!user || accountDataReady) {
+    if (!activeUid || accountDataReady) {
       startupToastState.current = null;
       return;
     }
-    const kind = failedCloudModule ? 'failed' : 'loading';
-    if (startupToastState.current?.uid === user.uid && startupToastState.current.kind === kind) return;
-    startupToastState.current = { uid: user.uid, kind };
-    toast(failedCloudModule
-      ? `${failedCloudModule.name} sync issue. Your financial data remains hidden.`
+    const kind = failedCloudModuleName ? 'failed' : 'loading';
+    if (startupToastState.current?.uid === activeUid && startupToastState.current.kind === kind) return;
+    startupToastState.current = { uid: activeUid, kind };
+    toast(failedCloudModuleName
+      ? `${failedCloudModuleName} sync issue. Your financial data remains hidden.`
       : 'Syncing your account data securely…');
-  }, [user?.uid, accountDataReady, failedCloudModule?.name, failedCloudModule?.status]);
+  }, [activeUid, accountDataReady, failedCloudModuleName]);
 
   return (
     <ErrorBoundary>
