@@ -237,7 +237,7 @@ function App() {
   return (
     <ErrorBoundary>
       <TermsGateModal />
-      <CurrencyOnboardingModal user={user} preferencesReady={currencyPreferencesReady} />
+      <CurrencyOnboardingModal user={user} preferencesReady={currencyPreferencesReady} accountDataReady={accountDataReady} />
       <ConfirmDialogHost />
       <LinkedEditChoiceDialogHost />
       <SignInModalHost />
