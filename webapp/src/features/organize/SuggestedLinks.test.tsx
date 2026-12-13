@@ -120,8 +120,9 @@ it('does not auto-open from a stale cached popup preference before cloud setting
   useBankWorkbookStore.setState({ workbook: { ...bank, settings: { ...bank.settings, accounts: [{ id: 'a', name: 'Savings', currencyCode: 'QAR', openingBalance: 0 }] }, transactions: [] } });
   useCashWorkbookStore.setState({ workbook: { ...cash, entries: [{ id: 'in', timestamp: '2026-11-19T00:00:00Z', date: '2026-11-19', amount: 100, currencyCode: 'QAR', isDeposit: true, source: 'manual', note: 'ATM [5678]' }] } });
 
-  render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={{ bank: 'fixture', cash: 'fixture', transfers: 'fixture' }}><SuggestedLinksPage /></SuggestedLinksProvider></MemoryRouter>);
+  render(<MemoryRouter><SuggestedLinksProvider owner="fixture" owners={{ bank: 'fixture', cash: 'fixture', transfers: 'fixture' }}><SuggestedLinksActions /><SuggestedLinksPage /></SuggestedLinksProvider></MemoryRouter>);
   expect(screen.getByRole('checkbox')).toBeDisabled();
+  expect(screen.getAllByRole('button', { name: 'Scan now' }).every(button => (button as HTMLButtonElement).disabled)).toBe(true);
   act(() => {
     useBankWorkbookStore.getState().addTransaction({ id: 'out', timestamp: '2026-11-19T00:00:00Z', accountId: 'a', date: '2026-11-19', amount: -100, isDeposit: false, source: 'manual', description: 'ATM [5678]' });
   });
