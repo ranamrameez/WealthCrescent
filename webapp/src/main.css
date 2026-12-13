@@ -2920,3 +2920,8 @@ html[data-color][data-theme] input[type="checkbox"]:focus-visible {
 	outline: 2px solid var(--text);
 	outline-offset: 2px;
 }
+
+/* Bank statement import: keep the review controls outside the independently
+   scrollable preview so they remain visible and clickable on short screens. */
+.bank-import-actions { flex: 0 0 auto; }
+.bank-import-dropzone { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px; border:1px dashed var(--border); border-radius:10px; background:var(--panel-2); }

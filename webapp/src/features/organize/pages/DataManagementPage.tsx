@@ -116,14 +116,12 @@ export function DataManagementPage() {
 
   const title = action === 'import' ? 'Import data' : action === 'export' ? 'Export data' : 'Clear data';
 
-  return <div className="standard-page">
-    <PageHeading back={<BackButton to="/dashboard">← Overview</BackButton>}><h1 className="pagetitle">Data Management</h1></PageHeading>
-    <p className="text-muted">Manage data by module. Every import, export and reset is reviewed before it is applied.</p>
-    <div className="chip-tabs mb-md" aria-label="Data management actions">
-      {(['import', 'export', 'clear'] as const).map(item => <button type="button" key={item} className={action === item ? 'chip active' : 'chip'} onClick={() => navigate(`/organize/data-management/${item}`)}>{item[0].toUpperCase() + item.slice(1)}</button>)}
-    </div>
-    <Card>
-      <h3 className="mt-0">{title}</h3>
+  return <Modal title={`Data Management — ${title}`} onClose={close} width="720px">
+    <div className="stack-md">
+      <p className="text-muted">Choose a module, review the scope, and confirm before any data action.</p>
+      <div className="chip-tabs" aria-label="Data management actions">
+        {(['import', 'export', 'clear'] as const).map(item => <button type="button" key={item} className={action === item ? 'chip active' : 'chip'} onClick={() => navigate(`/organize/data-management/${item}`)}>{item[0].toUpperCase() + item.slice(1)}</button>)}
+      </div>
       <Field label="Choose module" width={320}>
         <Select value={moduleChoice} onChange={event => { setModuleChoice(event.target.value as ModuleChoice); setClearText(''); }}>
           {action === 'clear'
@@ -138,7 +136,7 @@ export function DataManagementPage() {
             {accounts.map(item => <option key={item.id} value={item.id}>{item.name} ({item.currencyCode}){item.isActive === false ? ' — Closed' : ''}</option>)}
           </Select>
         </Field>
-        {account ? <ImportStatementSection account={account} /> : <Notice tone="info">Choose the destination account. The importer accepts the formats supported by the shared statement reader and lets you map signed Amount or separate Debit/Credit columns.</Notice>}
+        {account ? <ImportStatementSection account={account} /> : <Notice tone="info">Choose the destination account. Supported formats include CSV, Excel, text and selectable-text PDF. Scanned PDFs still require OCR and are not accepted.</Notice>}
       </>}
       {action === 'import' && moduleChoice === 'full-account' && <>
         <Notice tone="warning">Full account restore replaces the selected cloud workbooks and payment history after review. This is not a per-module transaction import.</Notice>
@@ -152,7 +150,7 @@ export function DataManagementPage() {
             {accounts.map(item => <option key={item.id} value={item.id}>{item.name} ({item.currencyCode})</option>)}
           </Select>
         </Field>
-        <p className="text-muted">Exports all transactions for the selected account to a CSV file, including date, description, signed amount, direction, category and source reference.</p>
+        <p className="text-muted">Exports all transactions for the selected account to CSV, including date, description, signed amount, direction, category and source reference.</p>
         <button type="button" className="btn" disabled={!account || fileBusy} onClick={() => void exportBank()}>Export Bank transactions</button>
       </>}
       {action === 'export' && moduleChoice === 'full-account' && <>
@@ -165,10 +163,6 @@ export function DataManagementPage() {
         <TextInput aria-label="Clear confirmation" value={clearText} onChange={event => setClearText(event.target.value)} placeholder="DELETE ALL DATA" disabled={fileBusy} />
         <button type="button" className="btn danger mt-md" disabled={clearText !== 'DELETE ALL DATA' || fileBusy} onClick={() => void clearAll()}>{fileBusy ? 'Resetting…' : 'Clear all financial data'}</button>
       </>}
-    </Card>
-    <Modal title={title} onClose={close} width="720px">
-      <p className="text-muted">This workspace is also available from Organize → Data Management. Choose a module above and review the destination before confirming.</p>
-      <button type="button" className="btn secondary" onClick={close}>Close</button>
-    </Modal>
-  </div>;
+    </div>
+  </Modal>;
 }
