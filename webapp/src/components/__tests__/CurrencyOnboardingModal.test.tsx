@@ -35,7 +35,7 @@ describe('CurrencyOnboardingModal', () => {
 
   it('does not show onboarding when the account already has a saved currency selection', () => {
     useEnabledCurrenciesStore.setState({ enabledCodes: ['QAR'] });
-    render(<CurrencyOnboardingModal user={user} preferencesReady />);
+    render(<CurrencyOnboardingModal user={user} preferencesReady accountDataReady />);
     expect(screen.queryByText('Which currencies do you use?')).not.toBeInTheDocument();
   });
 
