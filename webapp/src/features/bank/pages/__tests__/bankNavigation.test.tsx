@@ -12,6 +12,12 @@ vi.mock('../../../../components/ConfirmDialog', async importOriginal => ({
   ...await importOriginal<typeof import('../../../../components/ConfirmDialog')>(),
   confirmDialog: async () => true,
 }));
+vi.mock('../../../../lib/statementImportFile', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../lib/statementImportFile')>(),
+  readStatementImportFile: async (file: File) => file.name === 'signed.csv'
+    ? [['Date', 'Description', 'Amount'], ['2026-09-12', 'Market purchase', '-25.50']]
+    : [['Date', 'Description', 'Debit', 'Credit'], ['2026-09-12', 'Cash withdrawal', '25.50', ''], ['2026-09-13', 'Salary', '', '120.00']],
+}));
 vi.mock('react-chartjs-2', () => ({ Bar: () => <div>Bar chart</div>, Line: () => <div>Line chart</div>, Doughnut: () => <div>Doughnut chart</div> }));
 const session = vi.hoisted(() => ({ owner: undefined as string | undefined }));
 vi.mock('../../../../lib/firebase/useEnsureSignedIn', () => ({ useEnsureSignedIn: () => async () => !!session.owner }));
@@ -175,7 +181,7 @@ it('keeps the import action in a stable footer and imports a signed Amount CSV',
   show('/bank/account/a1?section=transactions');
   const file = new File([
     'Date,Description,Amount\\n2026-09-12,Market purchase,-25.50',
-  ], 'bank.csv', { type: 'text/csv' });
+  ], 'signed.csv', { type: 'text/csv' });
   fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
   expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
   const footer = document.querySelector('.bank-import-actions');
@@ -193,7 +199,7 @@ it('imports separate Debit and Credit columns with the correct signs', async () 
   show('/bank/account/a1?section=transactions');
   const file = new File([
     'Date,Description,Debit,Credit\\n2026-09-12,Cash withdrawal,25.50,\\n2026-09-13,Salary,,120.00',
-  ], 'bank.csv', { type: 'text/csv' });
+  ], 'split.csv', { type: 'text/csv' });
   fireEvent.change(screen.getByLabelText(/Statement file/), { target: { files: [file] } });
   expect(await screen.findByRole('heading', { name: /Import statement/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Import Unique Only/ }));
