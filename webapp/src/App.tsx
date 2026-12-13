@@ -222,7 +222,7 @@ function App() {
   const failedCloudModuleName = failedCloudModule?.name;
   const startupToastState = useRef<{ uid: string; kind: 'loading' | 'failed' } | null>(null);
   useEffect(() => {
-    if (!activeUid || accountDataReady) {
+    if (!authResolved || !activeUid || accountDataReady) {
       startupToastState.current = null;
       return;
     }
@@ -232,7 +232,7 @@ function App() {
     toast(failedCloudModuleName
       ? `${failedCloudModuleName} sync issue. Your financial data remains hidden.`
       : 'Syncing your account data securely…');
-  }, [activeUid, accountDataReady, failedCloudModuleName]);
+  }, [authResolved, activeUid, accountDataReady, failedCloudModuleName]);
 
   return (
     <ErrorBoundary>
