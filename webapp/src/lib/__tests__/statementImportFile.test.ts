@@ -27,7 +27,7 @@ describe('shared statement intake', () => {
     expect(parseStatementAmount('1,234.56')).toBe(1234.56);
     expect(parseStatementAmount('1.234,56')).toBe(1234.56);
     expect(parseStatementAmount('(QAR 1,234.56)')).toBe(-1234.56);
-    expect(parseStatementAmount('1.234,56-')).toBeNull();
+    expect(parseStatementAmount('1.234,56-')).toBe(-1234.56);
     expect(parseStatementAmount('—')).toBe(0);
   });
 
