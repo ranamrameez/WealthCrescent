@@ -1,6 +1,6 @@
 ## 2026-12-13 — Data Management Center (PR #200)
 
-Continue on branch `work/data-management-center`, draft PR [#200](https://github.com/ranamrameez/WealthCrescent/pull/200). Current code head before documentation reconciliation: `837086e6e73de773b4b45c9b685c16e02bfcf749`. Main base: `9c6e17d83a92f90a733abab48817dd46edfd5e77`; branch is based on current main after PR #199 documentation merge.
+Continue on branch `work/data-management-center`, draft PR [#200](https://github.com/ranamrameez/WealthCrescent/pull/200). Current exact code head: `706b33320220c30ffeb80d00457f82b8e3f4c66e`. Main base: `9c6e17d83a92f90a733abab48817dd46edfd5e77`; branch is based on current main after PR #199 documentation merge.
 
 Implemented:
 - Bank statement review preview has its own bounded scroll container; Import Unique Only / Import All Rows / Cancel sit in a stable footer, not over the preview.
@@ -13,8 +13,7 @@ Implemented:
 Supported existing statement formats are CSV, TSV, TXT, XLSX/XLSM, HTML and selectable-text PDF; JSON is accepted by the shared reader. Scanned PDF OCR, legacy binary XLS and arbitrary multi-sheet workbook selection are not claimed. Use synthetic fixtures only; no real Firebase data was modified.
 
 Validation:
-- Exact code head `837086e6e73de773b4b45c9b685c16e02bfcf749`: Actions #1051 passed 221 test files / 1,625 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Documentation links #251 passed.
-- A subsequent documentation update is being checked on the latest PR head; recheck exact-head workflows before merge.
+- Exact code head `706b33320220c30ffeb80d00457f82b8e3f4c66e`: Webapp checks run [#49080163536](https://github.com/ranamrameez/WealthCrescent/actions/runs/49080163536) passed 221 test files / 1,625 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Documentation links run [#49080163511](https://github.com/ranamrameez/WealthCrescent/actions/runs/49080163511) passed. The subsequent documentation-only checkpoint update still needs its link check; full code tests are already green on the exact code tree.
 - No browser branch preview was available. After merge/deploy, inspect the live Data Management modal and Bank import review read-only; do not submit a real account import/reset for acceptance.
 
 Next:
