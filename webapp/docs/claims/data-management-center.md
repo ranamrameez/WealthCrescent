@@ -1,7 +1,7 @@
 # Data Management Center — claim
 
 Agent/session: ChatGPT · 2026-12-13
-Status: claimed; implementation begins after this scope-note PR.
+Status: implementation in progress on PR #200; exact-head validation and deployment remain outstanding.
 
 ## User request
 - Fix the Bank statement import review footer: Import Unique Only currently floats over the preview and does not reliably execute.
@@ -42,3 +42,11 @@ BankPage import section, shared statement import mapping utilities/tests, Sideba
 - OCR for scanned PDFs, arbitrary document extraction, legacy XLS/ODS or multi-sheet workbook selection unless a separately verified implementation is added.
 - Native Android parity (not a supported client).
 - Any changes to broker-profile isolation or unrelated financial calculations.
+
+
+## Current implementation checkpoint — 2026-12-13
+- Bank importer footer/mapping and confirmed additive import are implemented.
+- Data Management modal routes and initial Bank/full-account adapters are implemented.
+- Full reset is protected by a full cloud backup, typed phrase and final confirmation.
+- Per-module Clear remains disabled pending a recoverable scoped before-image and atomic linked-transfer unlink/preserve operation.
+- Latest code commit: `837086e6e73de773b4b45c9b685c16e02bfcf749`. Previous full suite result: 1,624 passed / 1 failed due missing jest-dom matcher import in the new test. That test setup is fixed in the latest commit; re-run exact-head CI before marking ready.
