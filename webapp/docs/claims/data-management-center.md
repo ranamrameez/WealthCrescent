@@ -49,4 +49,4 @@ BankPage import section, shared statement import mapping utilities/tests, Sideba
 - Data Management modal routes and initial Bank/full-account adapters are implemented.
 - Full reset is protected by a full cloud backup, typed phrase and final confirmation.
 - Per-module Clear remains disabled pending a recoverable scoped before-image and atomic linked-transfer unlink/preserve operation.
-- Latest code commit: `837086e6e73de773b4b45c9b685c16e02bfcf749`. Previous full suite result: 1,624 passed / 1 failed due missing jest-dom matcher import in the new test. That test setup is fixed in the latest commit; re-run exact-head CI before marking ready.
+- Latest code commit: `706b33320220c30ffeb80d00457f82b8e3f4c66e`. Exact code-head Actions #49080163536 passed 221 test files / 1,625 tests, both TypeScript projects, production build, standalone Node valuation and authenticated account-summary service. Documentation links #49080163511 passed. Only documentation checkpoint updates follow this code head.
