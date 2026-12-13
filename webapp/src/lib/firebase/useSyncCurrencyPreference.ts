@@ -63,10 +63,7 @@ export function useSyncCurrencyPreference(user: User | null): boolean {
         const local = useEnabledCurrenciesStore.getState().enabledCodes;
         if (local !== null) saveCurrencyPreference(user.uid, { enabledCurrencies: local }).catch(() => {});
       }
-      const hasSavedCurrencySelection = Array.isArray(cloud.enabledCurrencies) && cloud.enabledCurrencies.length > 0;
-      if (cloud.currencyOnboardingSeen || hasSavedCurrencySelection) {
-        // Existing account preferences are authoritative. Do not briefly show
-        // the onboarding prompt while this profile read is still resolving.
+      if (cloud.currencyOnboardingSeen) {
         useCurrencyOnboardingStore.getState().dismiss();
       } else if (useCurrencyOnboardingStore.getState().seen) {
         saveCurrencyPreference(user.uid, { currencyOnboardingSeen: true }).catch(() => {});
