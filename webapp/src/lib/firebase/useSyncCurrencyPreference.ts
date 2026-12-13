@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchProfile, saveAppearancePreference, saveCurrencyPreference } from './profile';
 import { useAppearanceStore } from '../../store/appearanceStore';
 import { useCurrencyOnboardingStore } from '../../store/currencyOnboardingStore';
@@ -29,7 +29,8 @@ import { useEnabledCurrenciesStore } from '../../store/enabledCurrenciesStore';
  * nothing real in the cloud yet to overwrite, unlike a workbook's own
  * financial data. On any later local change while signed in, push it to
  * the cloud so the next device picks it up too. */
-export function useSyncCurrencyPreference(user: User | null): void {
+export function useSyncCurrencyPreference(user: User | null): boolean {
+  const [readyUid, setReadyUid] = useState<string | null>(null);
   // The uid the initial cloud pull has actually completed for — guards the
   // "push on change" effects below from firing on stale/pre-pull state, and
   // from re-running the pull itself if `user` merely re-renders unchanged.
@@ -49,6 +50,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
     // a real, already-configured preference with "not configured" just
     // because of transition timing.
     readyForUid.current = null;
+    setReadyUid(null);
     if (!user) return;
     let cancelled = false;
     (async () => {
@@ -61,7 +63,10 @@ export function useSyncCurrencyPreference(user: User | null): void {
         const local = useEnabledCurrenciesStore.getState().enabledCodes;
         if (local !== null) saveCurrencyPreference(user.uid, { enabledCurrencies: local }).catch(() => {});
       }
-      if (cloud.currencyOnboardingSeen) {
+      const hasSavedCurrencySelection = Array.isArray(cloud.enabledCurrencies) && cloud.enabledCurrencies.length > 0;
+      if (cloud.currencyOnboardingSeen || hasSavedCurrencySelection) {
+        // Existing account preferences are authoritative. Do not briefly show
+        // the onboarding prompt while this profile read is still resolving.
         useCurrencyOnboardingStore.getState().dismiss();
       } else if (useCurrencyOnboardingStore.getState().seen) {
         saveCurrencyPreference(user.uid, { currencyOnboardingSeen: true }).catch(() => {});
@@ -72,6 +77,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
         saveAppearancePreference(user.uid, useAppearanceStore.getState().appearance).catch(() => {});
       }
       readyForUid.current = user.uid;
+      setReadyUid(user.uid);
       } catch (error) {
         console.warn('Account preferences were not synchronized; device defaults will not be written to cloud.', error);
       }
@@ -99,4 +105,8 @@ export function useSyncCurrencyPreference(user: User | null): void {
     if (!user || readyForUid.current !== user.uid) return;
     saveAppearancePreference(user.uid, appearance).catch(() => {});
   }, [user, appearance]);
+
+  // Consumers use this to keep account-specific setup prompts hidden until
+  // the active UID's profile has been read successfully.
+  return !!user && readyUid === user.uid;
 }
