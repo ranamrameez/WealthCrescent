@@ -1,6 +1,28 @@
+## 2026-12-13 — Startup cloud-loading and repeated currency prompt (in progress)
+
+User-reported UX: the startup screen exposed module-sync waiting text instead of the normal app shell, and the currency-preference prompt could appear again before the account's saved preference had loaded.
+
+Source findings:
+- `App.tsx` replaced the entire app shell with a plain status page while any UID-owned workbook snapshot was unresolved. The all-workbook cloud-readiness gate is a deliberate data-safety boundary and must remain; removing it could expose empty or stale financial state.
+- `CurrencyOnboardingModal` evaluated the in-memory `seen=false` before `useSyncCurrencyPreference` finished reading the signed-in UID's profile. That allowed the prompt to flash on a returning account/device. A saved currency selection could also exist without the onboarding marker.
+
+Changes on `fix/startup-sync-loading-and-currency-prompt`:
+- Keep the normal sidebar/top bar mounted during auth and cloud startup; use the existing page skeleton as an opaque mask until all account-owned cloud snapshots are ready. The financial data gate is unchanged.
+- Report startup waiting/failure through one concise toast rather than a module-status start page. A failed cloud read still hides financial data and retains the recovery export route.
+- Hide the quick-add FAB while authentication or cloud data is unresolved, so no financial create action is available behind the startup skeleton. The normal shell navigation remains visible.
+- Expose account-preference readiness from `useSyncCurrencyPreference`. Show currency onboarding only after the active signed-in account profile has loaded and the terms gate is accepted. A non-empty saved currency selection is treated as already configured, preventing a redundant prompt.
+- Added regression coverage for delayed/failed profile reads, saved currency preferences, prompt visibility and startup skeleton behavior.
+- The Suggested Links auto-popup now also waits for the signed-in account's cloud preference read. A stale cached `popup=true` cannot open a dialog before the current cloud value is confirmed; the preference control and review scan remain disabled until that read succeeds. Added a regression for cached-true/cloud-false.
+
+Exact-head GitHub Actions validation passes: full webapp test suite; both TypeScript projects; production build; standalone Node valuation build; authenticated account-summary HTTP service check; and documentation-link validation. Read-only production browser acceptance after the Pages deployment remains outstanding. No live financial data was mutated; browser inspection was read-only.
+
+The live production app was checked in a fresh signed-out browser session: the required “Before you continue” terms gate appeared over the normal Dashboard, not a module-sync console. The connected signed-in browser tab also showed the normal app shell and BLDN Analytics. Neither read is a branch-preview acceptance test; the signed-in tab was not reloaded.
+
+---
+
 ## 2026-12-13 — QSE reviewed-import cloud path mismatch
 
-The reported QSE import error (“Cloud sync is not ready for this account…”) was caused by a path-key mismatch: `useFirebaseSync` registered the reviewed-commit handler for RTDB node `workbook`, while `applyQseStatementTrades` requested `qse`. The import therefore could not find the already-running QSE sync session. Added shared `QSE_WORKBOOK_CLOUD_PATH` and used it for both sync registration and reviewed imports; added a regression test for the canonical node. This is a configuration fix only: UID checks, reviewed snapshot fingerprints, RTDB transaction conflict checks, and fail-closed behavior remain intact. Branch `fix/qse-import-cloud-workbook-path`, code commit `c08f0f69b578284b228ef9b30c882dfcd3a17298`. Exact-head CI and read-only browser acceptance are pending; do not treat the fix as deployed until those checks pass and Pages deployment is verified.
+The reported QSE import error (“Cloud sync is not ready for this account…”) was caused by a path-key mismatch: `useFirebaseSync` registered the reviewed-commit handler for RTDB node `workbook`, while `applyQseStatementTrades` requested `qse`. The import therefore could not find the already-running QSE sync session. Added shared `QSE_WORKBOOK_CLOUD_PATH` and used it for both sync registration and reviewed imports; added a regression test for the canonical node. This is a configuration fix only: UID checks, reviewed snapshot fingerprints, RTDB transaction conflict checks, and fail-closed behavior remain intact. Branch `fix/qse-import-cloud-workbook-path`, code commit `c08f0f69b578284b228ef9b30c882dfcd3a17298`. Exact-head CI passed; PR #202 was squash-merged as `5ccfd37b03af839f83d92c34b1b2cd3646931929` and GitHub Pages deployment run [#49085965813](https://github.com/ranamrameez/WealthCrescent/actions/runs/49085965813) succeeded. The connected signed-in browser tab shows the normal app shell; a fresh signed-out session shows the required terms gate over the normal Dashboard.
 
 ---
 

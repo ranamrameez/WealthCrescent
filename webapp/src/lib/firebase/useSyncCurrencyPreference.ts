@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchProfile, saveAppearancePreference, saveCurrencyPreference } from './profile';
 import { useAppearanceStore } from '../../store/appearanceStore';
 import { useCurrencyOnboardingStore } from '../../store/currencyOnboardingStore';
@@ -29,7 +29,8 @@ import { useEnabledCurrenciesStore } from '../../store/enabledCurrenciesStore';
  * nothing real in the cloud yet to overwrite, unlike a workbook's own
  * financial data. On any later local change while signed in, push it to
  * the cloud so the next device picks it up too. */
-export function useSyncCurrencyPreference(user: User | null): void {
+export function useSyncCurrencyPreference(user: User | null): { ready: boolean; hasSavedCurrencySelection: boolean } {
+  const [profileState, setProfileState] = useState<{ uid: string; hasSavedCurrencySelection: boolean } | null>(null);
   // The uid the initial cloud pull has actually completed for — guards the
   // "push on change" effects below from firing on stale/pre-pull state, and
   // from re-running the pull itself if `user` merely re-renders unchanged.
@@ -49,6 +50,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
     // a real, already-configured preference with "not configured" just
     // because of transition timing.
     readyForUid.current = null;
+    setProfileState(null);
     if (!user) return;
     let cancelled = false;
     (async () => {
@@ -72,6 +74,7 @@ export function useSyncCurrencyPreference(user: User | null): void {
         saveAppearancePreference(user.uid, useAppearanceStore.getState().appearance).catch(() => {});
       }
       readyForUid.current = user.uid;
+      setProfileState({ uid: user.uid, hasSavedCurrencySelection: Array.isArray(cloud.enabledCurrencies) && cloud.enabledCurrencies.length > 0 });
       } catch (error) {
         console.warn('Account preferences were not synchronized; device defaults will not be written to cloud.', error);
       }
@@ -99,4 +102,12 @@ export function useSyncCurrencyPreference(user: User | null): void {
     if (!user || readyForUid.current !== user.uid) return;
     saveAppearancePreference(user.uid, appearance).catch(() => {});
   }, [user, appearance]);
+
+  // Consumers use this to keep account-specific setup prompts hidden until
+  // the active UID's profile has been read successfully.
+  const profileReady = !!user && profileState?.uid === user.uid;
+  return {
+    ready: profileReady,
+    hasSavedCurrencySelection: profileReady && !!profileState?.hasSavedCurrencySelection,
+  };
 }

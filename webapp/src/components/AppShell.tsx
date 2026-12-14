@@ -12,7 +12,7 @@ import { PageFabGroup } from './PageFabGroup';
  * above 860px the sidebar is open by default and can be slid off-screen
  * on demand for the current page session only. Distinct from
  * the mobile drawer, which is closed by default and opens on demand. */
-export function AppShell({ user, children }: { user: User | null; children: ReactNode }) {
+export function AppShell({ user, children, showPageFab = true }: { user: User | null; children: ReactNode; showPageFab?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const location = useLocation();
@@ -56,7 +56,7 @@ export function AppShell({ user, children }: { user: User | null; children: Reac
       <div className={`main${desktopCollapsed ? ' sidebar-collapsed' : ''}`}>
         <TopBar onToggleNavigation={() => setMobileOpen(value => !value)} navigationOpen={mobileOpen} />
         {children}
-        <PageFabGroup />
+        {showPageFab && <PageFabGroup />}
       </div>
     </div>
   );

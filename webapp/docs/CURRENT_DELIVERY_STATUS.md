@@ -1,3 +1,25 @@
+## 2026-12-13 — Startup cloud-loading and repeated currency prompt (in progress)
+
+User-reported UX: the startup screen exposed module-sync waiting text instead of the normal app shell, and the currency-preference prompt could appear again before the account's saved preference had loaded.
+
+Source findings:
+- `App.tsx` replaced the entire app shell with a plain status page while any UID-owned workbook snapshot was unresolved. The all-workbook cloud-readiness gate is a deliberate data-safety boundary and must remain; removing it could expose empty or stale financial state.
+- `CurrencyOnboardingModal` evaluated the in-memory `seen=false` before `useSyncCurrencyPreference` finished reading the signed-in UID's profile. That allowed the prompt to flash on a returning account/device. A saved currency selection could also exist without the onboarding marker.
+
+Changes on `fix/startup-sync-loading-and-currency-prompt`:
+- Keep the normal sidebar/top bar mounted during auth and cloud startup; use the existing page skeleton as an opaque mask until all account-owned cloud snapshots are ready. The financial data gate is unchanged.
+- Report startup waiting/failure through one concise toast rather than a module-status start page. A failed cloud read still hides financial data and retains the recovery export route.
+- Hide the quick-add FAB while authentication or cloud data is unresolved, so no financial create action is available behind the startup skeleton. The normal shell navigation remains visible.
+- Expose account-preference readiness from `useSyncCurrencyPreference`. Show currency onboarding only after the active signed-in account profile has loaded and the terms gate is accepted. A non-empty saved currency selection is treated as already configured, preventing a redundant prompt.
+- Added regression coverage for delayed/failed profile reads, saved currency preferences, prompt visibility and startup skeleton behavior.
+- The Suggested Links auto-popup now also waits for the signed-in account's cloud preference read. A stale cached `popup=true` cannot open a dialog before the current cloud value is confirmed; the preference control and review scan remain disabled until that read succeeds. Added a regression for cached-true/cloud-false.
+
+Exact-head GitHub Actions validation passes: full webapp test suite; both TypeScript projects; production build; standalone Node valuation build; authenticated account-summary HTTP service check; and documentation-link validation. Read-only production browser acceptance after the Pages deployment remains outstanding. No live financial data was mutated; browser inspection was read-only.
+
+The live production app was checked in a fresh signed-out browser session: the required “Before you continue” terms gate appeared over the normal Dashboard, not a module-sync console. The connected signed-in browser tab also showed the normal app shell and BLDN Analytics. Neither read is a branch-preview acceptance test; the signed-in tab was not reloaded.
+
+---
+
 # Current delivery status
 
 ## User, client and release-safety boundary — 2026-12-07
