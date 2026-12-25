@@ -42,7 +42,14 @@ export function cashSummary(
   const totalDividends = dividends.reduce((sum, dividend) => sum + dividend.amount, 0);
   const unmatchedSellFees = positions.reduce((sum, position) => sum + (position.unmatchedSellFees ?? 0), 0);
   const tradingFees = positions.reduce((s, p) => s + p.buyFees + p.sellFees, 0);
-  const realizedPL = positions.reduce((s, p) => s + p.realized, 0);
+  const tradeRealizedPL = positions.reduce((s, p) => s + p.realized, 0);
+  // All-in realized P/L (restored 2026-12-25): trade realized already nets
+  // matched buy/sell trade fees via cost basis/proceeds; rewards and other
+  // adjustments, dividends, transfer fees and unmatched-sell fees are also
+  // realized money and must be counted here, not only in net P/L. Net worth
+  // already included them through the cash ledger; headline realized P/L
+  // had regressed to stock trades only.
+  const realizedPL = tradeRealizedPL + totalRewards + totalDividends - transferFees - unmatchedSellFees;
 
   let unrealizedPL = 0;
   let portfolioValue = 0;
@@ -64,7 +71,7 @@ export function cashSummary(
   const cashBalance = ledger.length ? ledger[ledger.length - 1].balance : 0;
   const netWorth = cashBalance + portfolioValue;
   const totalCharges = transferFees + tradingFees;
-  const netPL = realizedPL + unrealizedPL - transferFees + totalRewards + totalDividends - unmatchedSellFees;
+  const netPL = realizedPL + unrealizedPL;
 
   const pendingCashImpact = transactions.filter((t) => t.isPending).reduce((sum, t) => {
     const amount = t.shares * t.price;

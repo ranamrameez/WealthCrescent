@@ -148,7 +148,7 @@ function DashboardPositionsView({ workbook, rows, summary, realizedSeries }: Pos
   return (
     <div>
       <div className="grid-auto" style={{ ...gridAutoStyle(160, 12), marginBottom: 20 }}>
-        <StatCard label="Realized P/L" value={money(summary.realizedPL, currency)} title={fmtMoney(summary.realizedPL, currency)} hue={summary.realizedPL >= 0 ? 'var(--profit)' : 'var(--loss)'} labelTitle="Profit or loss already locked in — from stock you've fully sold." />
+        <StatCard label="Realized P/L" value={money(summary.realizedPL, currency)} title={fmtMoney(summary.realizedPL, currency)} hue={summary.realizedPL >= 0 ? 'var(--profit)' : 'var(--loss)'} labelTitle="Profit or loss already locked in — sold stock (net of trade fees), rewards/adjustments and dividends, minus transfer fees." />
         <StatCard label="Unrealized P/L" value={money(summary.unrealizedPL, currency)} title={fmtMoney(summary.unrealizedPL, currency)} hue={summary.unrealizedPL >= 0 ? 'var(--profit)' : 'var(--loss)'} labelTitle="Profit or loss on paper only — from stock you still hold, based on its current price." />
         <StatCard label="Net P/L" value={money(summary.netPL, currency)} title={fmtMoney(summary.netPL, currency)} hue={summary.netPL >= 0 ? 'var(--profit)' : 'var(--loss)'} labelTitle="Realized plus unrealized P/L combined — your total profit or loss so far." />
         <StatCard

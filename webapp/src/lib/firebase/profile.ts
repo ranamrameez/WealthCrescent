@@ -21,6 +21,9 @@ export interface UserProfile {
   /** Account-level UI settings, synced across devices. */
   appearance?: Partial<Appearance>;
   selectedModules?: string[] | null;
+  /** Versioned Disclaimer/Terms consent for this account. Returning users
+   * who accepted the current version are not re-prompted (2026-12-25). */
+  termsConsent?: { version: string; acceptedAt: string } | null;
   suggestedLinkPreferences?: { popup: boolean; rejected: string[] };
 }
 
@@ -79,4 +82,11 @@ export async function saveAppearancePreference(uid: string, appearance: Appearan
 export async function saveModulePreference(uid: string, selectedModules: string[]): Promise<void> {
   if (!db) throw new Error('Cloud sync is unavailable — Firebase failed to load in this browser.');
   await update(ref(db, profilePath(uid)), { selectedModules });
+}
+
+export async function saveTermsConsent(uid: string, version: string): Promise<void> {
+  if (!db) throw new Error('Cloud sync is unavailable — Firebase failed to load in this browser.');
+  await update(ref(db, profilePath(uid)), {
+    termsConsent: { version, acceptedAt: new Date().toISOString() },
+  });
 }

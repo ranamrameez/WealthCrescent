@@ -19,6 +19,18 @@ Chart.js dashboards. They travel with the repo;
 no global skill installation is needed. Start with [`AGENTS.md`](AGENTS.md) for
 project-specific constraints and when to use each skill.
 
+## Legacy support and successor
+
+Wealth Crescent is live and supported until the new Wealth Tracking app is
+ready: feature-complete against this app (feature parity is mandatory — every
+legacy feature is the baseline for the new app), with proven data migration.
+Until then this app is maintained and fixed, with minimal, surgical changes
+only: AI agents and contributors must not break working parts, redesign, or
+refactor as a side effect of a fix, and every regression fix needs a focused
+regression test. Reported regressions, root causes, and acceptance criteria
+for both apps are tracked in
+[docs/REGRESSIONS_AND_KNOWN_ISSUES.md](docs/REGRESSIONS_AND_KNOWN_ISSUES.md).
+
 ## Components in this repo
 
 | Component | What it is | Status |

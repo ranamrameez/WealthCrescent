@@ -30,6 +30,14 @@ export function normalizeInvestmentWorkbook<TWorkbook extends BaseWorkbook<unkno
     : value && typeof value === 'object'
       ? Object.values(value as Record<string, T>)
       : [];
+  // RTDB drops empty arrays and may return object-shaped collections.
+  // Assuming arrays here crashed workbook load / profile switching
+  // (blank pages, 2026-12-25), so coerce every collection first.
+  const topTransactions = asArray<Transaction>(wb.transactions);
+  const topTransfers = asArray<Transfer>(wb.transfers);
+  const topAdjustments = asArray<Adjustment>(wb.adjustments);
+  const topDividends = asArray<Dividend>(wb.dividends);
+  const topTradePlans = asArray<TradePlan>(wb.tradePlans);
   const rawProfiles = asArray<BrokerProfile<TWorkbook['settings']>>(wb.brokerProfiles);
   const profiles = rawProfiles.map((profile) => profile.data ? {
     ...profile,
@@ -48,9 +56,9 @@ export function normalizeInvestmentWorkbook<TWorkbook extends BaseWorkbook<unkno
   // are never reassigned.
   const shouldMigrateLegacy = (wb.brokerMigrationVersion ?? 0) < 1;
   const hasLegacyRecords = shouldMigrateLegacy && (
-    wb.transactions.length + wb.transfers.length + wb.adjustments.length + wb.dividends.length + wb.tradePlans.length > 0
+    topTransactions.length + topTransfers.length + topAdjustments.length + topDividends.length + topTradePlans.length > 0
   );
-  const zindigiProfile = profiles.find((p) => p.id === 'psx-js-zindigi' || /zindagi|zindigi/i.test(p.name));
+  const zindigiProfile = profiles.find((p) => p.id === 'psx-js-zindigi' || /zindagi|zindigi/i.test(p.name ?? ''));
   const migrationProfile = hasLegacyRecords ? (zindigiProfile ?? profiles.find((p) => p.id === wb.activeBrokerId && !p.archived && !p.deactivated) ?? profiles.find((p) => !p.archived && !p.deactivated)) : undefined;
   const activeProfile = migrationProfile
     ?? profiles.find((p) => p.id === wb.activeBrokerId && !p.archived && !p.deactivated)
@@ -59,7 +67,7 @@ export function normalizeInvestmentWorkbook<TWorkbook extends BaseWorkbook<unkno
   const brokerProfiles = hasLegacyRecords && migrationProfile
     ? profiles.map((p) => p.id === migrationProfile.id ? { ...p, settings: wb.settings } : p)
     : profiles;
-  const transactionsWithBroker = wb.transactions.map((t) => ({
+  const transactionsWithBroker = topTransactions.map((t) => ({
     ...t,
     ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : t.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }),
   }));
@@ -81,19 +89,24 @@ export function normalizeInvestmentWorkbook<TWorkbook extends BaseWorkbook<unkno
     return transactionsWithId.map(t => Number.isInteger(t.globalTransactionIndex) || Number.isInteger(t.transactionIndex) ? { ...t, globalTransactionIndex: t.globalTransactionIndex ?? t.transactionIndex, transactionIndex: t.globalTransactionIndex ?? t.transactionIndex } : byId.get(t.id)!);
   })();
   const syncedTransactions = syncTransactionIndexes(indexedTransactions);
-  const transfersWithId = wb.transfers.map((t) => ({ ...t, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : t.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(t.id ? {} : { id: crypto.randomUUID() }) }));
-  const adjustmentsWithId = wb.adjustments.map((a) => ({ ...a, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : a.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(a.id ? {} : { id: crypto.randomUUID() }) }));
-  const dividendsWithId = wb.dividends.map((d) => ({ ...d, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : d.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(d.id ? {} : { id: crypto.randomUUID() }) }));
-  const plansWithId = wb.tradePlans.map((p) => ({ ...p, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : p.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), id: p.id || crypto.randomUUID(), legs: p.legs || [] }));
+  const transfersWithId = topTransfers.map((t) => ({ ...t, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : t.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(t.id ? {} : { id: crypto.randomUUID() }) }));
+  const adjustmentsWithId = topAdjustments.map((a) => ({ ...a, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : a.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(a.id ? {} : { id: crypto.randomUUID() }) }));
+  const dividendsWithId = topDividends.map((d) => ({ ...d, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : d.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), ...(d.id ? {} : { id: crypto.randomUUID() }) }));
+  const plansWithId = topTradePlans.map((p) => ({ ...p, ...(shouldMigrateLegacy && migrationProfile?.id ? { brokerId: migrationProfile.id } : p.brokerId || !activeBrokerId ? {} : { brokerId: activeBrokerId }), id: p.id || crypto.randomUUID(), legs: p.legs || [] }));
   const accountingOrdered = syncAccountingEventCollections({
     transactions: syncedTransactions,
     transfers: backfillSeq(transfersWithId, chronologicalByInstant(transfersWithId)),
     adjustments: backfillSeq(adjustmentsWithId, chronologicalByInstant(adjustmentsWithId)),
     dividends: backfillSeq(dividendsWithId, chronologicalByInstant(dividendsWithId)),
   });
+  const brokerProfilesWithSettings = brokerProfiles.map((profile) => profile.settings ? profile : { ...profile, settings: wb.settings });
   const normalized = {
     ...wb,
-    ...(profiles.length ? { brokerProfiles, activeBrokerId } : {}),
+    watchlist: asArray<WatchlistItem>(wb.watchlist),
+    marketPrices: wb.marketPrices && typeof wb.marketPrices === 'object' ? wb.marketPrices : {},
+    priceHistory: wb.priceHistory && typeof wb.priceHistory === 'object' ? wb.priceHistory : {},
+    dividendEstimates: wb.dividendEstimates && typeof wb.dividendEstimates === 'object' ? wb.dividendEstimates : {},
+    ...(profiles.length ? { brokerProfiles: brokerProfilesWithSettings, activeBrokerId } : {}),
     ...(profiles.length ? { brokerMigrationVersion: 1 } : {}),
     ...accountingOrdered,
     transactions: syncTransactionIndexes(accountingOrdered.transactions),

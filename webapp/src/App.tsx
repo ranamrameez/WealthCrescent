@@ -30,6 +30,7 @@ import { usePSXFirebaseSync } from './lib/firebase/usePSXFirebaseSync';
 import { useCategoryFirebaseSync } from './lib/firebase/useCategoryFirebaseSync';
 import { useCategoryGroupFirebaseSync } from './lib/firebase/useCategoryGroupFirebaseSync';
 import { useSyncCurrencyPreference } from './lib/firebase/useSyncCurrencyPreference';
+import { useSyncTermsConsent } from './lib/firebase/useSyncTermsConsent';
 import { useNativeBridgeSync } from './lib/nativeBridge';
 import { useAppearanceStore } from './store/appearanceStore';
 import { AnalyticsPage } from './features/qse/pages/AnalyticsPage';
@@ -146,6 +147,7 @@ function App() {
   // preference into the account's real cloud profile so it follows the
   // account, not the browser. See that hook's own doc comment.
   const currencyPreferenceState = useSyncCurrencyPreference(user);
+  useSyncTermsConsent(user, authResolved);
   const currencyPreferencesReady = currencyPreferenceState.ready;
   // Keeps the native Android app's SMS-detection feature in sync with which Bank accounts
   // have an smsSenderId/smsSenderNumber configured — see lib/nativeBridge.ts. A no-op outside
@@ -454,6 +456,7 @@ function App() {
               <Route path="/app-data" element={<AppDataPage />} />
               <Route path="/account" element={<AccountPage syncStatuses={syncStatuses} />} />
               <Route path="/legal" element={<LegalPage />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </PageContent>
           </ErrorBoundary>
         </AppShell>

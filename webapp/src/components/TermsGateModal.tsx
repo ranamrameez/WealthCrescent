@@ -12,10 +12,10 @@ import { ToggleChip } from './ui/ToggleChip';
  * stays reachable anytime after via the sidebar's "Disclaimer & Privacy"
  * link to /legal — this is a condensed version, not a replacement. */
 export function TermsGateModal() {
-	const { accepted, accept } = useTermsStore();
+	const { accepted, resolved, accept } = useTermsStore();
 	const [checked, setChecked] = useState(false);
 
-	if (accepted) return null;
+	if (!resolved || accepted) return null;
 
 	return (
 		// z-index 1000, not the shared .modal-overlay's 100: this must sit above

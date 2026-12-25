@@ -234,18 +234,25 @@ export function createWorkbookStore<TWorkbook extends BaseWorkbook<unknown>>(
         const target = profiles?.find((p) => p.id === brokerId && !p.archived && !p.deactivated);
         if (!target) return wb;
         const targetData: Partial<BrokerPortfolioData> = target.data ?? {};
+        // RTDB may return object-shaped or missing collections and a
+        // profile without settings; switching to such a profile crashed
+        // the app (2026-12-25). Coerce collections, fall back to current
+        // settings rather than exposing undefined settings to pages.
+        const asArray = <T,>(value: unknown): T[] => Array.isArray(value)
+          ? value as T[]
+          : value && typeof value === 'object' ? Object.values(value as Record<string, T>) : [];
         const data: BrokerPortfolioData = {
-          transactions: targetData.transactions ?? [],
-          transfers: targetData.transfers ?? [],
-          adjustments: targetData.adjustments ?? [],
-          dividends: targetData.dividends ?? [],
-          tradePlans: targetData.tradePlans ?? [],
+          transactions: asArray(targetData.transactions),
+          transfers: asArray(targetData.transfers),
+          adjustments: asArray(targetData.adjustments),
+          dividends: asArray(targetData.dividends),
+          tradePlans: asArray(targetData.tradePlans),
         };
         return {
           ...wb,
           brokerProfiles: profiles,
           activeBrokerId: target.id,
-          settings: target.settings as TWorkbook['settings'],
+          settings: (target.settings ?? wb.settings) as TWorkbook['settings'],
           transactions: data.transactions,
           transfers: data.transfers,
           adjustments: data.adjustments,
