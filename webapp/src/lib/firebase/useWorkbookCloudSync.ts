@@ -103,7 +103,6 @@ export function useWorkbookCloudSync<TWorkbook>(
 
     const applyRemote = (remote: Snapshot) => {
       baseline = remote === null ? createEmpty() as Snapshot : remote;
-      setResolvedUid(user.uid);
       if (remote === null) {
         // The active UID has a confirmed empty cloud path. Clear any legacy
         // device workbook first, then use an empty in-memory baseline so the
@@ -116,6 +115,7 @@ export function useWorkbookCloudSync<TWorkbook>(
           applying = false;
         }
         setWorkbookOwner(user.uid);
+        setResolvedUid(user.uid);
         setStatus('Ready — new cloud workbook');
         return;
       }
@@ -127,6 +127,7 @@ export function useWorkbookCloudSync<TWorkbook>(
         applying = false;
       }
       setWorkbookOwner(user.uid);
+      setResolvedUid(user.uid);
       setStatus(`Synced${_updated ? ' · ' + new Date(_updated).toLocaleString() : ''}`);
     };
 
@@ -243,7 +244,14 @@ export function useWorkbookCloudSync<TWorkbook>(
       refreshEpoch();
       latest = snap.val() as Snapshot;
       remoteEvents++;
-      if (!workbookSyncPaused(cloudPathSuffix) && !writing && !pending && !conflict) applyRemote(latest);
+      if (!workbookSyncPaused(cloudPathSuffix) && !writing && !pending && !conflict) {
+        try {
+          applyRemote(latest);
+        } catch (error) {
+          console.error(`Failed to apply ${cloudPathSuffix} cloud snapshot`, error);
+          if (!conflict) setStatus('Sync error — cloud data could not be loaded');
+        }
+      }
     }, err => {
       if (closed) return;
       console.warn(`Firebase ${cloudPathSuffix} listener error`, err);

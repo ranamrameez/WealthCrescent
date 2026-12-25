@@ -95,6 +95,42 @@ describe('broker profile isolation', () => {
     localStorage.removeItem('test_broker_profile_transfer');
   });
 
+  it('switches to a sparse RTDB profile without settings or array collections (regression 2026-12-25)', () => {
+    const sparse = createEmptyBrokerTestWorkbook();
+    const useStore = createWorkbookStore('test_broker_profile_sparse', () => sparse);
+    useStore.setState({ workbook: {
+      ...sparse,
+      brokerProfiles: [
+        sparse.brokerProfiles![0],
+        // RTDB shape: settings dropped, collections object-shaped/missing.
+        { id: 'broker-b', name: 'Broker B', data: { transactions: { 0: { id: 'b1', date: '2026-10-02', ticker: 'BBB', action: 'BUY', shares: 2, price: 8 } } } },
+      ] as never,
+    } });
+    expect(() => useStore.getState().setActiveBroker('broker-b')).not.toThrow();
+    const wb = useStore.getState().workbook;
+    expect(wb.activeBrokerId).toBe('broker-b');
+    expect(wb.settings.currency).toBe('USD');
+    expect(wb.transactions.map((tx) => tx.ticker)).toEqual(['BBB']);
+    expect(wb.transfers).toEqual([]);
+    expect(wb.adjustments).toEqual([]);
+    expect(wb.dividends).toEqual([]);
+    expect(wb.tradePlans).toEqual([]);
+  });
+
+  it('normalizes a sparse cloud workbook with missing collections (blank-page regression 2026-12-25)', () => {
+    const useStore = createWorkbookStore('test_sparse_cloud_workbook', createEmptyBrokerTestWorkbook);
+    expect(() => useStore.getState().setWorkbook({
+      settings: { currency: 'QAR' },
+      brokerProfiles: [{ id: 'broker-a', name: 'Broker A' }],
+      activeBrokerId: 'broker-a',
+    } as never)).not.toThrow();
+    const wb = useStore.getState().workbook;
+    expect(wb.transactions).toEqual([]);
+    expect(wb.watchlist).toEqual([]);
+    expect(wb.marketPrices).toEqual({});
+    expect(wb.brokerProfiles?.[0].settings.currency).toBe('QAR');
+  });
+
   it('does not allow switching to a deactivated broker profile', () => {
     const useStore = createWorkbookStore('test_broker_profile_deactivated', () => ({
       ...createEmptyBrokerTestWorkbook(),

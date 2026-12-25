@@ -38,6 +38,8 @@ describe('central portfolio calculation pipeline', () => {
     const averageAgain = calculatePortfolio({ ...input, costBasisMethod: 'average' });
     expect(averageAgain.positions).toEqual(average.positions);
     expect(averageAgain.realizedSeries).toEqual(average.realizedSeries);
+    // All-in series final point equals headline realized P/L (2026-12-25).
+    expect(average.realizedSeries.at(-1)?.value).toBeCloseTo(average.cashSummary.realizedPL, 8);
     expect(JSON.stringify(input)).toBe(before);
   });
 });

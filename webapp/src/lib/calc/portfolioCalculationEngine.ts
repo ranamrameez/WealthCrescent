@@ -91,8 +91,32 @@ export function calculatePortfolio(input: PortfolioCalculationInput): PortfolioC
     positionRows,
   );
 
+  // All-in realized series (2026-12-25): final point must equal
+  // cashSummary.realizedPL, so rewards/adjustments, dividends, transfer
+  // fees and unmatched-sell fees join trade realized deltas by date.
+  const realizedDeltas: { date: string; delta: number }[] = [];
+  let previousTradeRealized = 0;
+  for (const point of stock.realizedSeries) {
+    realizedDeltas.push({ date: point.date, delta: point.value - previousTradeRealized });
+    previousTradeRealized = point.value;
+  }
+  adjustments.forEach((a) => realizedDeltas.push({ date: a.date, delta: a.amount }));
+  dividends.forEach((d) => realizedDeltas.push({ date: d.date, delta: d.amount }));
+  transfers.forEach((t) => { if (t.fee) realizedDeltas.push({ date: t.date, delta: -t.fee }); });
+  transactions.forEach((tx) => {
+    const unmatchedFee = tx.id ? stock.sellReconciliationByTxId[tx.id]?.unmatchedFee : undefined;
+    if (unmatchedFee) realizedDeltas.push({ date: tx.date, delta: -unmatchedFee });
+  });
+  realizedDeltas.sort((a, b) => a.date.localeCompare(b.date));
+  let runningRealized = 0;
+  const realizedSeries = realizedDeltas.map(({ date, delta }) => {
+    runningRealized += delta;
+    return { date, value: runningRealized };
+  });
+
   return {
     ...stock,
+    realizedSeries,
     positionRows,
     cashLedger,
     cashSummary: summary,
